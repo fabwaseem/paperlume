@@ -66,7 +66,7 @@ and the restore itself is an undo step, so going back never loses anything.
 Verification: `pnpm build` clean, `pnpm lint` clean, all 8 Playwright
 tests pass in 30 s (`pnpm test`).
 
-Commit: (see below)
+Commit: fda287c
 
 ## 2026-12-12 — Feature 2: Ask the browser for persistent storage, show how much is used
 
