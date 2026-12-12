@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test"
-import { normalize } from "../src/lib/store"
+import { normalize } from "../src/lib/design"
 import { pruneVersions, type DesignVersion } from "../src/lib/versions"
 
 /**
@@ -68,7 +68,7 @@ test("save a version, rename the design, restore the version", async ({ page }) 
   await page.keyboard.press("Escape")
   await page.locator("header").getByTitle("Rename").click()
   await page.getByRole("textbox", { name: "Name" }).fill("Changed name")
-  await page.getByRole("button", { name: "Save", exact: true }).click()
+  await page.getByRole("dialog", { name: "Rename design" }).getByRole("button", { name: "Save", exact: true }).click()
   await expect(page.getByText("Changed name", { exact: true }).first()).toBeVisible()
 
   await page.getByRole("button", { name: "Designs", exact: true }).click()
@@ -138,15 +138,13 @@ test("restoring twice never stacks the auto-version name", async ({ page }) => {
 })
 
 test("the modal shows only the latest 15 versions, each with a preview", async ({ page }) => {
-  // Seed a known design (the way canvas.spec.ts seeds one) so the
-  // versions can be written for its id straight into IndexedDB.
+  // Seed a known design straight into the saved library (the current
+  // IndexedDB shape) so the versions can be written for its id, then
+  // open it from the Designs list.
   const design = { ...normalize({ templateId: "editorial" } as never), id: "versions-1", name: "Seed design", updatedAt: Date.now() }
-  await page.addInitScript(
-    (v) => localStorage.setItem("paperlume", v),
-    JSON.stringify({ state: { designs: [design], currentId: "versions-1" }, version: 4 }),
-  )
   await page.goto("/")
   await waitForStudio(page)
+  await idbPut(page, "paperlume", JSON.stringify({ version: 1, designs: [design], currentId: "versions-1" }))
   const versions = Array.from({ length: 17 }, (_, i) => ({
     id: `v${i}`,
     designId: "versions-1",
@@ -156,10 +154,10 @@ test("the modal shows only the latest 15 versions, each with a preview", async (
     design,
   }))
   await idbPut(page, "versions:versions-1", JSON.stringify(versions))
-  await page.reload()
-  await waitForStudio(page)
-
   await page.getByRole("button", { name: "Designs" }).click()
+  await page.locator("li", { hasText: "Seed design" }).locator("button").first().click()
+  await expect(page.getByText("Seed design", { exact: true }).first()).toBeVisible()
+
   await openHistory(page)
   const dialog = page.getByRole("dialog", { name: "Version history" })
   await expect(dialog.getByText("Showing the latest 15 of 17 versions.")).toBeVisible()

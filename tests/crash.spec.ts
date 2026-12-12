@@ -57,23 +57,18 @@ test("a stored crash rebuilds the same report", () => {
   expect(record.id.length).toBeGreaterThan(0)
 })
 
-test("a damaged save shows the crash screen with copyable debug info", async ({ page }) => {
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+test("a damaged save does not crash the editor; the Designs panel explains and lets it be cleared", async ({ page }) => {
   await waitForStudio(page)
   await idbPut(page, "paperlume", JSON.stringify({ state: { designs: "oops", currentId: "x" }, version: 3 }))
   await page.reload()
-  await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible({ timeout: 10_000 })
-  await expect(page.getByText("Your saved designs are still in this browser")).toBeVisible()
-  await page.getByRole("button", { name: "Copy debug info" }).click()
-  await expect(page.getByText("Debug info copied")).toBeVisible({ timeout: 5000 })
-  const clip = await page.evaluate(() => navigator.clipboard.readText())
-  // The save is damaged, so migration fails before anything renders.
-  expect(clip).toContain("map is not a function")
-  expect(clip).toContain(`App version: ${APP_VERSION}`)
-  expect(clip).not.toContain("Software that does real work")
-  // The data is still damaged, so trying again lands on the same screen.
-  await page.getByRole("button", { name: "Try again" }).click()
-  await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible({ timeout: 10_000 })
+  // Load reads nothing, so the default design is there, untouched.
+  await expect(page.getByTitle("Rename")).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText("My first flyer", { exact: true }).first()).toBeVisible()
+  // The damage only shows when the saved designs are asked for.
+  await page.getByRole("button", { name: "Designs", exact: true }).click()
+  await expect(page.getByText(/couldn't be read/)).toBeVisible()
+  await page.getByRole("button", { name: "Clear saved designs" }).click()
+  await expect(page.getByText(/No saved designs yet/)).toBeVisible()
 })
 
 test("an uncaught error is logged only when the log is on", async ({ page }) => {

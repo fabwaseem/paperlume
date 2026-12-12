@@ -1,12 +1,11 @@
 "use client"
 
 import { create } from "zustand"
-import { tabId } from "./session"
 
 /**
- * Two tabs, one library. The store is saved as a whole, so edits in two
- * tabs overwrite each other and the last save wins, even when the tabs are
- * editing different designs. There is no merge here: this module only
+ * Two tabs, one library. Saving writes the library as a whole, so edits in
+ * two tabs overwrite each other and the last save wins, even when the tabs
+ * are editing different designs. There is no merge here: this module only
  * notices, over a BroadcastChannel, that another tab is alive and what it
  * has open, so the studio can warn before work is lost. Version history is
  * the safety net underneath.
@@ -14,6 +13,12 @@ import { tabId } from "./session"
  * A tab that crashes never sends its goodbye, so entries go stale and are
  * dropped when no heartbeat arrives for a while.
  */
+
+/** Identifies this tab on the tab channel. */
+export const tabId =
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `tab-${Math.random().toString(36).slice(2, 10)}`
 
 const CHANNEL = "paperlume"
 const HEARTBEAT_MS = 5_000

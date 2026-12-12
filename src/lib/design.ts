@@ -1,5 +1,7 @@
 import type { CustomSize } from "./formats"
 import type { CanvasElement } from "./elements"
+import { getTemplate } from "@/templates/registry"
+import { KINDS } from "@/templates/types"
 
 export type IconName =
   | "bot"
@@ -265,3 +267,41 @@ export const PALETTES: { name: string; accent: string; accent2: string; paper: s
   { name: "Cobalt", accent: "#2563eb", accent2: "#93c5fd", paper: "#f6f9ff", ink: "#0a1226" },
   { name: "Mint", accent: "#0d9488", accent2: "#ccfbf1", paper: "#f5fdfb", ink: "#062421" },
 ]
+
+/** Fills fields an older save or a hand-edited file is missing. */
+export function normalize(d: Design): Design {
+  const base = createDesign(d.templateId)
+  return {
+    ...base,
+    ...d,
+    style: { ...base.style, ...d.style },
+    content: {
+      ...base.content,
+      ...d.content,
+      photo: { ...base.content.photo, ...d.content?.photo },
+      socials: { ...base.content.socials, ...d.content?.socials },
+      qr: { ...base.content.qr, ...d.content?.qr },
+      event: { ...base.content.event, ...d.content?.event },
+    },
+    hidden: Array.isArray(d.hidden) ? d.hidden : [],
+    overrides: d.overrides && typeof d.overrides === "object" ? d.overrides : {},
+    elements: Array.isArray(d.elements) ? d.elements : [],
+  }
+}
+
+/** A new design from a template, with the sample copy and that template's look. */
+export function createDesign(templateId = "editorial", name?: string): Design {
+  const t = getTemplate(templateId)
+  return {
+    id: uid(),
+    name: name ?? t.name,
+    templateId: t.id,
+    format: KINDS[t.kind].defaultFormat,
+    style: { ...BASE_STYLE, ...t.style },
+    content: structuredClone(SAMPLE_CONTENT),
+    // QR starts off; one tap in Content turns it on.
+    hidden: ["qr"],
+    elements: [],
+    updatedAt: Date.now(),
+  }
+}

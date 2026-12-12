@@ -43,7 +43,7 @@ export function DocTitle({ compact }: { compact?: boolean }) {
 
 function RenameForm({ onDone }: { onDone: () => void }) {
   const design = useCurrent()
-  const { rename, duplicate } = useStudio.getState()
+  const { renameDesign, duplicateDesign } = useStudio.getState()
   const [name, setName] = useState(design.name)
   const t = getTemplate(design.templateId)
   const format = formatOf(design)
@@ -63,7 +63,7 @@ function RenameForm({ onDone }: { onDone: () => void }) {
   const save = () => {
     const next = name.trim() || "Untitled"
     if (next !== design.name) {
-      rename(design.id, next)
+      renameDesign(next)
       toast(`Renamed to “${next}”`, { tone: "success" })
     }
     onDone()
@@ -112,7 +112,7 @@ function RenameForm({ onDone }: { onDone: () => void }) {
           type="button"
           variant="ghost"
           onClick={() => {
-            duplicate(design.id)
+            duplicateDesign()
             toast("Duplicated. You’re now editing the copy.", { tone: "success" })
             onDone()
           }}

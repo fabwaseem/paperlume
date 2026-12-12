@@ -1,10 +1,11 @@
 "use client"
 
 import { Archive, ArchiveRestore, Copy, FileDown, FileUp, Plus, Search, Trash2 } from "lucide-react"
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { backupFileName, buildBackup, readAllVersions, totalVersions, validateBackup, writeBackupVersions, type BackupFile } from "@/lib/backup"
 import type { Design } from "@/lib/design"
 import { download, fileNameFor } from "@/lib/exporter"
+import { clearLibrary, readLibrary, useLibrary, writeLibrary } from "@/lib/library"
 import { useCurrent, useStudio } from "@/lib/store"
 import { ago } from "@/lib/time"
 import { toast } from "@/lib/toast"
@@ -15,34 +16,71 @@ import { StorageMeter } from "../StorageMeter"
 import { VersionHistory } from "../VersionHistory"
 import { Button, cx, fieldCls, Modal, PanelHeader, Segmented } from "../ui"
 
+/**
+ * The saved library. The list is read when this panel opens, never on page
+ * load, and only an explicit Save, a download, or a backup restore writes
+ * to it. Picking a design opens it in the editor; the editor holds it in
+ * memory until it is saved again.
+ */
 export function DesignsPanel() {
-  const designs = useStudio((s) => s.designs)
   const current = useCurrent()
-  const { add, duplicate, remove, open, importDesign, restore, replaceAll } = useStudio.getState()
+  const { newDesign, duplicateDesign, openDesign, importDesign, save, markUnsaved } = useStudio.getState()
+  const library = useLibrary()
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<"recent" | "name">("recent")
   const [pendingBackup, setPendingBackup] = useState<BackupFile | null>(null)
   const file = useRef<HTMLInputElement>(null)
   const backupFile = useRef<HTMLInputElement>(null)
 
+  useEffect(() => {
+    void library.load()
+    // The panel mounts fresh each time its tab opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const designs = library.designs
   const list = useMemo(() => {
     const q = query.trim().toLowerCase()
     const found = designs.filter((d) => !q || d.name.toLowerCase().includes(q) || getTemplate(d.templateId).name.toLowerCase().includes(q))
     return sort === "name" ? [...found].sort((a, b) => a.name.localeCompare(b.name)) : [...found].sort((a, b) => b.updatedAt - a.updatedAt)
   }, [designs, query, sort])
 
-  const del = (d: Design) => {
-    const index = designs.findIndex((x) => x.id === d.id)
-    remove(d.id)
-    toast(`Deleted “${d.name}”`, { action: { label: "Undo", run: () => restore(d, index) } })
+  const del = async (d: Design) => {
+    const lib = await readLibrary().catch(() => null)
+    if (!lib) return toast("Couldn't read your saved designs.", { tone: "error" })
+    const index = lib.designs.findIndex((x) => x.id === d.id)
+    await writeLibrary({
+      designs: lib.designs.filter((x) => x.id !== d.id),
+      currentId: lib.currentId === d.id ? null : lib.currentId,
+    })
+    if (d.id === current.id) markUnsaved()
+    await useLibrary.getState().load()
+    toast(`Deleted “${d.name}”`, {
+      action: {
+        label: "Undo",
+        run: () => {
+          void (async () => {
+            const back = await readLibrary().catch(() => null)
+            if (!back) return
+            const restored = [...back.designs]
+            restored.splice(Math.min(index, restored.length), 0, d)
+            await writeLibrary({ designs: restored, currentId: back.currentId })
+            await useLibrary.getState().load()
+          })()
+        },
+      },
+    })
   }
 
   const backUpAll = async () => {
-    const { designs: all, currentId } = useStudio.getState()
-    const versions = await readAllVersions(all)
-    const backup = buildBackup(all, currentId, versions)
+    // A backup is a download, so the open design is saved first.
+    await save()
+    const lib = await readLibrary().catch(() => null)
+    if (!lib) return toast("Couldn't read your saved designs.", { tone: "error" })
+    const versions = await readAllVersions(lib.designs)
+    const backup = buildBackup(lib.designs, current.id, versions)
     download(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }), backupFileName())
-    toast(`Backed up ${all.length} design${all.length === 1 ? "" : "s"}`, { tone: "success" })
+    toast(`Backed up ${lib.designs.length} design${lib.designs.length === 1 ? "" : "s"}`, { tone: "success" })
   }
 
   const confirmRestore = async () => {
@@ -50,29 +88,36 @@ export function DesignsPanel() {
     if (!backup) return
     setPendingBackup(null)
     await writeBackupVersions(backup)
-    replaceAll(backup.designs, backup.currentId)
+    await writeLibrary({ designs: backup.designs, currentId: backup.currentId })
+    await useLibrary.getState().load()
     const openId = backup.designs.find((d) => d.id === backup.currentId)?.id ?? backup.designs[0]?.id
-    if (openId) await useVersions.getState().load(openId)
+    const open = backup.designs.find((d) => d.id === openId)
+    if (open) {
+      useStudio.getState().openDesign(open)
+      await useVersions.getState().load(openId)
+    }
     toast(`Restored ${backup.designs.length} design${backup.designs.length === 1 ? "" : "s"} from backup`, { tone: "success" })
   }
 
   return (
     <div>
-      <PanelHeader title="Designs" sub="Saved in this browser as you work, and available offline. Save a file to back one up or move it." />
+      <PanelHeader title="Designs" sub="Saved in this browser only when you press Save. Pick one to open it." />
       <div className="grid grid-cols-2 gap-2 px-5">
-        <Button variant="primary" onClick={() => add(current.templateId)}>
+        <Button variant="primary" onClick={() => newDesign(current.templateId, `Untitled ${designs.length + 1}`)}>
           <Plus size={15} /> New design
         </Button>
         <Button
           onClick={() => {
-            duplicate(current.id)
+            duplicateDesign()
             toast("Duplicated", { tone: "success" })
           }}
         >
           <Copy size={15} /> Duplicate
         </Button>
         <Button
-          onClick={() => {
+          onClick={async () => {
+            // A download saves the design too.
+            await save()
             download(new Blob([JSON.stringify(current, null, 2)], { type: "application/json" }), `${fileNameFor(current.name)}.paperlume.json`)
             toast("Design file saved", { tone: "success" })
           }}
@@ -132,57 +177,83 @@ export function DesignsPanel() {
 
       <VersionHistory />
 
-      <div className="grid gap-2 px-5 pt-4">
-        <div className="relative">
-          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-3" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${designs.length} designs`} className={cx(fieldCls, "h-10 pl-9")} />
+      {library.status === "error" ? (
+        <div className="grid gap-2 px-5 pt-4">
+          <p className="text-[13px] leading-[1.5] text-red-600">{library.error}</p>
+          <Button
+            variant="soft"
+            onClick={async () => {
+              await clearLibrary()
+              await useLibrary.getState().load()
+              toast("Saved designs cleared", { tone: "success" })
+            }}
+          >
+            Clear saved designs
+          </Button>
         </div>
-        <Segmented
-          size="sm"
-          value={sort}
-          onChange={setSort}
-          options={[
-            { value: "recent", label: "Recent" },
-            { value: "name", label: "A–Z" },
-          ]}
-        />
-      </div>
+      ) : (
+        <>
+          <div className="grid gap-2 px-5 pt-4">
+            <div className="relative">
+              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-3" />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${designs.length} designs`} className={cx(fieldCls, "h-10 pl-9")} />
+            </div>
+            <Segmented
+              size="sm"
+              value={sort}
+              onChange={setSort}
+              options={[
+                { value: "recent", label: "Recent" },
+                { value: "name", label: "A–Z" },
+              ]}
+            />
+          </div>
 
-      <ul className="stagger grid grid-cols-2 gap-3 px-5 py-4">
-        {list.map((d, i) => {
-          const on = d.id === current.id
-          return (
-            <li key={d.id} style={{ "--i": i } as React.CSSProperties} className="group relative">
-              <button type="button" onClick={() => open(d.id)} className="press block w-full text-left">
-                <span
-                  className={cx(
-                    "grid place-items-center overflow-hidden rounded-[18px] bg-card-2 p-2 transition-shadow duration-300",
-                    on ? "shadow-[0_0_0_2px_var(--fg)]" : "shadow-[0_0_0_1px_var(--hair)] group-hover:shadow-[0_0_0_1px_var(--hair-2),0_14px_28px_-16px_rgb(0_0_0/0.45)]",
-                  )}
-                >
-                  <span className="overflow-hidden rounded-[8px] shadow-[0_2px_8px_-2px_rgb(0_0_0/0.25)]">
-                    <Thumb design={d} width={124} />
-                  </span>
-                </span>
-                <span className="mt-2 block truncate text-[13px] font-[700]">{d.name}</span>
-                <span className="block truncate text-[11.5px] text-fg-3">
-                  {getTemplate(d.templateId).name} · {ago(d.updatedAt)}
-                </span>
-              </button>
-              <button
-                type="button"
-                title="Delete design"
-                aria-label={`Delete ${d.name}`}
-                onClick={() => del(d)}
-                className="press absolute right-2 top-2 grid size-8 place-items-center rounded-[11px] bg-card/90 text-fg-2 opacity-0 shadow-[0_2px_8px_rgb(0_0_0/0.15)] backdrop-blur transition-opacity hover:text-red-500 focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100"
-              >
-                <Trash2 size={14} />
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-      {list.length === 0 && <p className="px-5 pb-6 text-center text-[13px] text-fg-3">No designs match “{query}”.</p>}
+          {library.status === "loading" ? (
+            <p className="px-5 py-6 text-center text-[13px] text-fg-3">Loading saved designs…</p>
+          ) : (
+            <ul className="stagger grid grid-cols-2 gap-3 px-5 py-4">
+              {list.map((d, i) => {
+                const on = d.id === current.id
+                return (
+                  <li key={d.id} style={{ "--i": i } as React.CSSProperties} className="group relative">
+                    <button type="button" onClick={() => openDesign(d)} className="press block w-full text-left">
+                      <span
+                        className={cx(
+                          "grid place-items-center overflow-hidden rounded-[18px] bg-card-2 p-2 transition-shadow duration-300",
+                          on ? "shadow-[0_0_0_2px_var(--fg)]" : "shadow-[0_0_0_1px_var(--hair)] group-hover:shadow-[0_0_0_1px_var(--hair-2),0_14px_28px_-16px_rgb(0_0_0/0.45)]",
+                        )}
+                      >
+                        <span className="overflow-hidden rounded-[8px] shadow-[0_2px_8px_-2px_rgb(0_0_0/0.25)]">
+                          <Thumb design={d} width={124} />
+                        </span>
+                      </span>
+                      <span className="mt-2 block truncate text-[13px] font-[700]">{d.name}</span>
+                      <span className="block truncate text-[11.5px] text-fg-3">
+                        {getTemplate(d.templateId).name} · {ago(d.updatedAt)}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      title="Delete design"
+                      aria-label={`Delete ${d.name}`}
+                      onClick={() => void del(d)}
+                      className="press absolute right-2 top-2 grid size-8 place-items-center rounded-[11px] bg-card/90 text-fg-2 opacity-0 shadow-[0_2px_8px_rgb(0_0_0/0.15)] backdrop-blur transition-opacity hover:text-red-500 focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          {library.status === "ready" && list.length === 0 && (
+            <p className="px-5 pb-6 text-center text-[13px] text-fg-3">
+              {designs.length === 0 ? "No saved designs yet. Press Save in the header to save this one." : `No designs match “${query}”.`}
+            </p>
+          )}
+        </>
+      )}
 
       <Modal open={pendingBackup != null} onClose={() => setPendingBackup(null)} label="Restore backup" className="w-[min(420px,calc(100vw-32px))] rounded-[20px]">
         {pendingBackup && (

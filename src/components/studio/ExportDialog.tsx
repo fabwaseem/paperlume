@@ -104,6 +104,9 @@ function ExportBody({ design, canvas, onClose }: Props) {
 
   const guard = async (label: string, fn: () => Promise<string | void>) => {
     if (!canvas.current) return
+    // A download saves the design too: the file going out is the work as
+    // it stands, so the library holds the same version.
+    await useStudio.getState().save()
     setState({ busy: true, progress: 0, label })
     try {
       const done = await fn()

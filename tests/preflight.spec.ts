@@ -143,22 +143,31 @@ test("ink nearly the same as the paper is flagged", async ({ page }) => {
   await page.goto("/")
   await waitForStudio(page)
 
-  // A fresh profile has nothing saved until the first edit, so rename the
-  // design first and wait for the save to land.
+  // A fresh profile has nothing saved until Save is pressed, so rename
+  // the design and save it first.
   await page.locator("header").getByTitle("Rename").click()
   await page.getByRole("textbox", { name: "Name" }).fill("Contrast check")
-  await page.getByRole("button", { name: "Save", exact: true }).click()
+  await page.getByRole("dialog", { name: "Rename design" }).getByRole("button", { name: "Save", exact: true }).click()
+  // The rename dialog lives inside the header, so wait until it has
+  // closed: its Save button would otherwise match the header Save below.
+  await expect(page.getByRole("dialog", { name: "Rename design" })).toHaveCount(0)
+  await page.locator("header").getByRole("button", { name: "Save", exact: true }).click()
   await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 5000 })
 
   // Pale ink on a white page: about 1.1:1, far below the 4.5:1 the text needs.
   const saved = await idbValue(page, "paperlume")
   expect(saved).not.toBeNull()
-  const state = JSON.parse(saved!)
-  state.state.designs[0].style.ink = "#eeeeee"
-  state.state.designs[0].style.paper = "#ffffff"
-  await idbPut(page, "paperlume", JSON.stringify(state))
+  const lib = JSON.parse(saved!)
+  lib.designs[0].style.ink = "#eeeeee"
+  lib.designs[0].style.paper = "#ffffff"
+  await idbPut(page, "paperlume", JSON.stringify(lib))
   await page.reload()
   await waitForStudio(page)
+
+  // Reload shows the default design, so open the saved one from the list.
+  await page.getByRole("button", { name: "Designs", exact: true }).click()
+  await page.locator("li", { hasText: "Contrast check" }).locator("button").first().click()
+  await expect(page.getByText("Contrast check", { exact: true }).first()).toBeVisible()
 
   await openExport(page)
   await expect(preflight(page).getByText("hard to read").first()).toBeVisible({ timeout: 5000 })

@@ -3,7 +3,7 @@
 import { create } from "zustand"
 import type { Design } from "./design"
 import { dbDelete, dbGet, dbPut } from "./db"
-import { normalize } from "./store"
+import { normalize } from "./design"
 
 /**
  * Version history, one design at a time. A version is a whole design as it

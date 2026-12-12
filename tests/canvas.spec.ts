@@ -1,13 +1,13 @@
 import { readFile } from "node:fs/promises"
 import { test, expect, type Page } from "@playwright/test"
 import { flattenElements, findElement, newElement, removeElement, resolveText, updateElement } from "../src/lib/elements"
-import { normalize } from "../src/lib/store"
+import { normalize } from "../src/lib/design"
 
 /**
  * The document model (Stage 2, Feature 1): a design is a template plus a
  * tree of free elements on top of it. The model is tested two ways: the
- * pure helpers directly, and the real editor with a seeded save (a v4
- * localStorage save, the way storage.spec.ts seeds one) carrying elements.
+ * pure helpers directly, and the real editor with a seeded library (the
+ * current IndexedDB shape) carrying elements, opened from the Designs list.
  */
 
 const ELEMENTS = [
@@ -17,29 +17,25 @@ const ELEMENTS = [
   { id: "el-icon-1", name: "Icon", type: "icon", x: 100, y: 700, w: 64, h: 64, icon: "star" },
 ]
 
-function seed(templateId = "editorial", elements: unknown[] = ELEMENTS) {
-  // Version 3 on purpose: the store migrates it, so normalize fills the
-  // sparse style and content from the template defaults while keeping the
-  // seeded elements. A version 4 seed would skip migration and crash the
-  // templates on the empty content.
+function libraryValue(templateId = "editorial", elements: unknown[] = ELEMENTS) {
+  // Sparse on purpose: reading the library normalizes the style and
+  // content from the template defaults while keeping the seeded elements.
   return JSON.stringify({
-    state: {
-      designs: [
-        {
-          id: "canvas-1",
-          name: "Canvas design",
-          templateId,
-          format: "flyer-4x5",
-          style: {},
-          content: {},
-          hidden: [],
-          elements,
-          updatedAt: Date.now(),
-        },
-      ],
-      currentId: "canvas-1",
-    },
-    version: 3,
+    version: 1,
+    designs: [
+      {
+        id: "canvas-1",
+        name: "Canvas design",
+        templateId,
+        format: "flyer-4x5",
+        style: {},
+        content: {},
+        hidden: [],
+        elements,
+        updatedAt: Date.now(),
+      },
+    ],
+    currentId: "canvas-1",
   })
 }
 
@@ -60,10 +56,42 @@ async function idbValue(page: Page, key: string): Promise<string | null> {
   }, key)
 }
 
+async function idbPut(page: Page, key: string, value: string): Promise<void> {
+  await page.evaluate(async ([k, v]) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("paperlume")
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    await new Promise<void>((resolve, reject) => {
+      const req = db.transaction("kv", "readwrite").objectStore("kv").put(v, k)
+      req.onsuccess = () => resolve()
+      req.onerror = () => reject(req.error)
+    })
+    db.close()
+  }, [key, value] as const)
+}
+
 async function waitForStudio(page: Page) {
   await expect(page.getByTitle("Rename")).toBeVisible({ timeout: 20_000 })
   const hint = page.getByRole("button", { name: /Click any text on the design/ })
   if (await hint.isVisible().catch(() => false)) await hint.click()
+}
+
+/** Writes the seeded library, then opens it from the Designs list. */
+async function openSeed(page: Page, templateId = "editorial", elements: unknown[] = ELEMENTS) {
+  await page.goto("/")
+  await waitForStudio(page)
+  await idbPut(page, "paperlume", libraryValue(templateId, elements))
+  await page.getByRole("button", { name: "Designs", exact: true }).click()
+  await page.locator("li", { hasText: "Canvas design" }).locator("button").first().click()
+  await expect(page.getByText("Canvas design", { exact: true }).first()).toBeVisible()
+}
+
+async function openSavedDesign(page: Page, name: string) {
+  await page.getByRole("button", { name: "Designs", exact: true }).click()
+  await page.locator("li", { hasText: name }).locator("button").first().click()
+  await expect(page.getByText(name, { exact: true }).first()).toBeVisible()
 }
 
 test("newElement gives each kind its defaults", () => {
@@ -115,9 +143,7 @@ test("normalize fills elements for an old save", () => {
 })
 
 test("renders free elements from the document model", async ({ page }) => {
-  await page.addInitScript((v) => localStorage.setItem("paperlume", v), seed())
-  await page.goto("/")
-  await waitForStudio(page)
+  await openSeed(page)
   await expect(page.locator('.desk [data-el-id="el-text-1"]')).toBeVisible()
   await expect(page.locator('.desk [data-el-id="el-text-1"]')).toHaveText("Canvas words")
   await expect(page.locator('.desk [data-el-id="el-shape-1"]')).toBeVisible()
@@ -129,34 +155,34 @@ test("renders free elements from the document model", async ({ page }) => {
 })
 
 test("elements survive a reload", async ({ page }) => {
-  await page.addInitScript((v) => localStorage.setItem("paperlume", v), seed())
-  await page.goto("/")
-  await waitForStudio(page)
+  await openSeed(page)
   await page.reload()
   await waitForStudio(page)
+  // A reload shows the default design, so open the saved one again.
+  await openSavedDesign(page, "Canvas design")
   await expect(page.locator('.desk [data-el-id="el-text-1"]')).toHaveText("Canvas words")
   await expect(page.locator('.desk [data-el-id="el-shape-1"]')).toBeVisible()
 })
 
 test("a free text element edits inline and the edit persists", async ({ page }) => {
-  await page.addInitScript((v) => localStorage.setItem("paperlume", v), seed())
-  await page.goto("/")
-  await waitForStudio(page)
+  await openSeed(page)
   const el = page.locator('.desk [data-el-id="el-text-1"]')
   await el.click()
   await page.keyboard.press("Control+A")
   await page.keyboard.type("Edited words")
   await page.keyboard.press("Escape")
+  // An edit is in memory only until Save is pressed.
+  await page.locator("header").getByRole("button", { name: "Save", exact: true }).click()
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 5000 })
   await expect.poll(async () => idbValue(page, "paperlume")).toContain("Edited words")
   await page.reload()
   await waitForStudio(page)
+  await openSavedDesign(page, "Canvas design")
   await expect(page.locator('.desk [data-el-id="el-text-1"]')).toHaveText("Edited words")
 })
 
 test("a blank page carries only its elements", async ({ page }) => {
-  await page.addInitScript((v) => localStorage.setItem("paperlume", v), seed("blank", [ELEMENTS[0]]))
-  await page.goto("/")
-  await waitForStudio(page)
+  await openSeed(page, "blank", [ELEMENTS[0]])
   await expect(page.locator(".desk [data-template='blank']")).toBeVisible()
   await expect(page.locator('.desk [data-el-id="el-text-1"]')).toHaveText("Canvas words")
   // No template text at all: the only data-k on the page is the free element.
@@ -164,9 +190,7 @@ test("a blank page carries only its elements", async ({ page }) => {
 })
 
 test("elements appear in a PNG export", async ({ page }) => {
-  await page.addInitScript((v) => localStorage.setItem("paperlume", v), seed())
-  await page.goto("/")
-  await waitForStudio(page)
+  await openSeed(page)
   await page.getByRole("button", { name: "Export", exact: true }).click()
   const downloadPromise = page.waitForEvent("download")
   await page.getByRole("button", { name: "Export PNG" }).click()

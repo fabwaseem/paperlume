@@ -15,6 +15,7 @@ import {
   Plus,
   Redo2,
   Ruler,
+  Save,
   Sun,
   Type,
   Undo2,
@@ -27,11 +28,8 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 import { useEditor } from "@/lib/editor"
 import { warmFonts } from "@/lib/fonts"
 import { onIdle } from "@/lib/idle"
-import { setLoadError, useLoadError } from "@/lib/load-state"
 import { useInstall, useOnline, useServiceWorker } from "@/lib/pwa"
-import { setSaveStatus, useSaveStatus } from "@/lib/save-state"
-import { beginSession } from "@/lib/session"
-import { useCurrent, useStudio } from "@/lib/store"
+import { useCurrent, useSaveState, useStudio } from "@/lib/store"
 import { useTabs } from "@/lib/tabs"
 import { toast } from "@/lib/toast"
 import { TEMPLATES } from "@/templates/registry"
@@ -39,7 +37,6 @@ import { Mark, Wordmark } from "./Brand"
 import { EditHint, SelectionToolbar } from "./CanvasEditor"
 import { CrashLog } from "./CrashLog"
 import { DocTitle } from "./DocTitle"
-import { ErrorFallback } from "./ErrorFallback"
 import { ExportDialog } from "./ExportDialog"
 import { DesignsPanel } from "./panels/DesignsPanel"
 import { PhotoPanel } from "./panels/PhotoPanel"
@@ -76,31 +73,14 @@ function useIsPhone() {
 
 export function Studio() {
   const [hydrated, setHydrated] = useState(false)
-  // The load failure lives in its own store: a migration error is
-  // reported through onRehydrateStorage, not through the rehydrate
-  // promise, and it must not touch the persisted store (see load-state).
-  const loadError = useLoadError((s) => s.error)
   useEffect(() => {
-    // Saved designs load after mount, so the server and first client render match.
-    void Promise.resolve(useStudio.persist.rehydrate())
-      .then(async () => {
-        setHydrated(true)
-        // The fonts the templates need, loaded on idle so the first visit
-        // leaves them in the service worker cache for offline use.
-        onIdle(() =>
-          warmFonts(TEMPLATES.flatMap((t) => [t.style.headingFont, t.style.bodyFont])),
-        )
-        // A stale session flag means the last tab died without closing: the
-        // work is already back (autosave), so this only says so.
-        const check = await beginSession()
-        if (check === "crashed")
-          toast("Paperlume closed unexpectedly last time. Your work was recovered from the last save.", { duration: 8000 })
-        setSaveStatus("saved")
-      })
-      .catch((e: unknown) => {
-        // A damaged save must not fail silently into a blank library.
-        setLoadError(e)
-      })
+    // The editor starts with a fresh default design and reads nothing on
+    // load, but the first client render still has to wait for mount: the
+    // default design's id and timestamp differ from the server's.
+    queueMicrotask(() => setHydrated(true))
+    // The fonts the templates need, loaded on idle so the first visit
+    // leaves them in the service worker cache for offline use.
+    onIdle(() => warmFonts(TEMPLATES.flatMap((t) => [t.style.headingFont, t.style.bodyFont])))
   }, [])
   useServiceWorker()
   useEffect(() => {
@@ -113,9 +93,6 @@ export function Studio() {
     }
   }, [])
 
-  if (loadError) {
-    return <ErrorFallback error={loadError} onRetry={() => location.reload()} />
-  }
   if (!hydrated) {
     return (
       <div className="grid h-dvh place-items-center">
@@ -200,6 +177,7 @@ function MoreMenu({ onShortcuts }: { onShortcuts: () => void }) {
 }
 
 const SHORTCUTS = [
+  ["Ctrl S", "Save"],
   ["Ctrl Z", "Undo"],
   ["Ctrl Shift Z", "Redo"],
   ["Ctrl E", "Export"],
@@ -210,17 +188,14 @@ const SHORTCUTS = [
   ["?", "Show this list"],
 ]
 
-/** What the last autosave is doing: saving, saved, or failed. */
-function SaveStatus({ updatedAt }: { updatedAt: number }) {
-  const status = useSaveStatus()
-  if (status.state === "saving") {
-    return (
-      <span className="hidden items-center gap-1.5 text-[12px] font-[600] text-fg-3 lg:flex" title="Saving your changes">
-        <i className="round size-1.5 animate-pulse rounded-full bg-amber-500" /> Saving…
-      </span>
-    )
+/** The header's save control: the state, and the button that saves. Nothing saves on its own. */
+function SaveControl() {
+  const state = useSaveState()
+  const saveError = useStudio((s) => s.saveError)
+  const save = () => {
+    void useStudio.getState().save()
   }
-  if (status.state === "error") {
+  if (saveError) {
     return (
       <span className="hidden items-center gap-1.5 text-[12px] font-[600] text-red-500 lg:flex" title="The last save failed">
         <i className="round size-1.5 rounded-full bg-red-500" /> Couldn’t save
@@ -228,12 +203,25 @@ function SaveStatus({ updatedAt }: { updatedAt: number }) {
     )
   }
   return (
-    <span
-      key={updatedAt}
-      className="save-pulse hidden items-center gap-1.5 text-[12px] font-[600] text-fg-3 lg:flex"
-      title={status.at ? `Saved ${new Date(status.at).toLocaleTimeString()}` : "Saved in this browser"}
-    >
-      <i className="round size-1.5 rounded-full bg-[#22c55e]" /> Saved
+    <span className="flex items-center gap-2">
+      <span
+        className={cx(
+          "hidden items-center gap-1.5 text-[12px] font-[600] lg:flex",
+          state === "saved" ? "save-pulse text-fg-3" : state === "dirty" ? "text-amber-600 dark:text-amber-400" : "text-fg-3",
+        )}
+        title={state === "saved" ? "Saved in this browser" : state === "dirty" ? "Changed since the last save" : "Never saved in this browser"}
+      >
+        <i
+          className={cx(
+            "round size-1.5 rounded-full",
+            state === "saved" ? "bg-[#22c55e]" : state === "dirty" ? "animate-pulse bg-amber-500" : "bg-fg-3",
+          )}
+        />
+        {state === "saved" ? "Saved" : state === "dirty" ? "Unsaved changes" : "Not saved yet"}
+      </span>
+      <Button variant="soft" onClick={save} disabled={state === "saved"} title="Save (Ctrl+S)" className="max-md:size-10 max-md:px-0">
+        <Save size={15} /> <span className="max-md:hidden">Save</span>
+      </Button>
     </span>
   )
 }
@@ -296,6 +284,7 @@ function Workspace() {
       if (!mod) return
       const k = e.key.toLowerCase()
       const actions: Record<string, () => void> = {
+        s: () => void useStudio.getState().save(),
         z: e.shiftKey ? redo : undo,
         y: redo,
         e: openExport,
@@ -387,15 +376,14 @@ function Workspace() {
           </div>
         </div>
 
-        {/* Right: status and actions. */}
+        {/* Right: save state and actions. */}
         <div className="flex flex-none items-center justify-end gap-1.5 md:gap-2">
-          {online ? (
-            <SaveStatus updatedAt={design.updatedAt} />
-          ) : (
+          {!online && (
             <span className="hidden items-center gap-1.5 rounded-full bg-card-2 px-2.5 py-1 text-[12px] font-[650] text-fg-2 lg:flex" title="Everything still works offline">
               <WifiOff size={13} /> Offline
             </span>
           )}
+          <SaveControl />
           <MoreMenu onShortcuts={() => setShortcuts(true)} />
           <Button variant="volt" onClick={openExport} title="Export (Ctrl+E)" className="max-md:size-10 max-md:px-0">
             <Upload size={15} /> <span className="max-md:hidden">Export</span>

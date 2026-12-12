@@ -54,7 +54,7 @@ test("back up the library and restore it", async ({ page }) => {
   // Rename the design, then restore the backup over it.
   await page.locator("header").getByTitle("Rename").click()
   await page.getByRole("textbox", { name: "Name" }).fill("Changed name")
-  await page.getByRole("button", { name: "Save", exact: true }).click()
+  await page.getByRole("dialog", { name: "Rename design" }).getByRole("button", { name: "Save", exact: true }).click()
   await expect(page.getByText("Changed name", { exact: true }).first()).toBeVisible()
 
   await page.setInputFiles('[data-testid="restore-backup-input"]', path!)

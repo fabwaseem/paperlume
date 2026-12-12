@@ -144,6 +144,102 @@ plus restoring twice never stacks the name, plus the modal shows only
 the latest 15 of 17 seeded versions, each with a rendered preview),
 screenshots of the modal at 1440px and 390px inspected by eye.
 
+## 2026-12-12 — Fix 3: Remove auto-saving entirely
+
+Saving now happens only when the person presses Save. Nothing is
+written or read on page load: the editor opens on a fresh default
+design, and the person picks a saved design from the Designs list.
+
+**The model.** The editor store holds one open design in memory only,
+with an edit count (`rev`) and the count at the last save (`savedRev`).
+The header derives its state from those two numbers, no deep compare
+of a multi-megabyte design: never saved and untouched is "Not saved
+yet", changed since the last save (or never saved and edited) is
+"Unsaved changes", equal counts is "Saved". The header has an explicit
+Save button (Ctrl+S, listed in the shortcuts) that is disabled when
+there is nothing to save, and "Couldn't save" when the write fails.
+
+**The library.** New `src/lib/library.ts`: the saved designs live in
+IndexedDB under key `paperlume` as `{ version, designs, currentId }`.
+`parseLibrary` accepts that shape and the old zustand-persist shape,
+normalizes each design, and throws a plain-word error on damaged data
+instead of crashing. Reading happens only when the Designs panel
+opens; an old localStorage save moves over into IndexedDB on that
+first open and the localStorage key is deleted. Writing happens only
+on an explicit Save, a download, or a backup restore. A damaged
+library no longer crashes the app on load: the Designs panel shows
+the error and offers to clear the saved designs.
+
+**Save on download.** Every export path goes through one guard, and
+the guard saves first, so a downloaded file and the library hold the
+same version. "Save file" and "Back up all" in the Designs panel save
+first too. Deleting the open design from the list marks it unsaved
+again, so the header cannot claim it is saved when it is not in the
+library any more.
+
+**Crash recovery, resolved.** The session flag, the heartbeat and the
+"closed unexpectedly" notice are gone: there is nothing to recover,
+because nothing was written automatically and nothing is restored on
+load. The crash screen itself is unchanged for real rendering errors,
+and the opt-in crash log is untouched. The two-tab announcement
+stays, since two tabs can still edit the same library.
+
+**Removed.** `src/lib/storage.ts` (the debounced autosave adapter),
+`src/lib/save-state.ts`, `src/lib/load-state.ts`, `src/lib/session.ts`.
+`normalize` and `createDesign` moved from the store to `src/lib/design.ts`
+(they are design constructors); the tab id moved from `session.ts`
+into `src/lib/tabs.ts`.
+
+- `src/lib/store.ts`: single open design, `save()` (refuses to
+  overwrite a damaged library and reports the failure), `openDesign`,
+  `newDesign`, `duplicateDesign`, `importDesign`, `useSaveState()`.
+- `src/components/studio/Studio.tsx`: the header shows the Save
+  button and status instead of the autosave indicator; Ctrl+S saves.
+- `src/components/studio/panels/DesignsPanel.tsx`: rewritten around
+  the library store: list, open, new, duplicate, delete with undo,
+  save file, open file, backup, restore, and the damaged-library
+  state. The panel copy now says saved designs appear only when Save
+  is pressed.
+- `src/components/studio/StorageMeter.tsx` reads the library store;
+  `src/components/studio/ExportDialog.tsx` saves at the start of
+  every export; `src/lib/versions.ts` normalizes from the design
+  module.
+
+**Tests rewritten for the new rule.** `tests/storage.spec.ts` now
+covers the format directly (current and old shapes parse, damaged
+saves rejected), nothing written on load, the old localStorage save
+appearing in the list and opening from it, an explicit Save
+persisting a rename across a reload, and the multi-megabyte design.
+`tests/canvas.spec.ts` seeds the library in the current IndexedDB
+shape and opens it from the list; the inline-edit test saves before
+asserting persistence. `tests/versions.spec.ts` seeds the same way.
+`tests/crash.spec.ts` covers the damaged library through the Designs
+panel instead of the crash screen. `tests/multi-tab.spec.ts` covers
+the header state machine and drops the crashed-session test.
+`tests/preflight.spec.ts`, `tests/persistence.spec.ts`,
+`tests/a11y.spec.ts` and `tests/backup.spec.ts` save explicitly
+where they used to rely on the autosave.
+
+Four things the rewrites taught, worth keeping. First, the header
+state must treat "never saved and edited" as unsaved changes: the
+first version returned "not saved yet" whenever no save existed,
+which also disabled the Save button after an edit. Second, the
+rename dialog lives inside the `<header>`, so a test that clicks the
+header Save right after the dialog's Save sees two "Save" buttons
+until the dialog closes; wait for the dialog to be gone first.
+Third, the service worker reloads the page when it takes control,
+and a test seed written with `addInitScript` is re-applied on that
+reload, so the migration test seeds localStorage after load instead.
+Fourth, the save-pulse check only exists on the Saved state now, so
+that test saves first.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, full suite green
+(65 tests), screenshots inspected by eye: the Style panel at 390px
+(pairings wrap four across, the corner slider knob on its track), the
+Designs panel at 1440px (saved design in the list, "Saved in this
+browser only when you press Save"), the version modal at 1440px and
+390px, and the header showing "Saved" after an explicit Save.
+
 ## Stage 1 entries
 
 Stage 1 ("Solid ground", v0.4) work, one entry per feature as it lands. Each

@@ -57,6 +57,8 @@ test("every canvas text field has a spoken name", async ({ page }) => {
 test("reduced motion stops the save pulse", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await waitForStudio(page)
+  // The pulse only exists on the Saved state, so save first.
+  await page.locator("header").getByRole("button", { name: "Save", exact: true }).click()
   await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 5000 })
   const duration = await page.evaluate(() => {
     const el = document.querySelector(".save-pulse i")

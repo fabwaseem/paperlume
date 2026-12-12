@@ -3,7 +3,7 @@
 import { Check, HardDrive } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { formatBytes, getStorageInfo, requestPersistence, type StorageInfo } from "@/lib/persistence"
-import { useStudio } from "@/lib/store"
+import { useLibrary } from "@/lib/library"
 import { toast } from "@/lib/toast"
 import { Button } from "./ui"
 
@@ -15,7 +15,7 @@ import { Button } from "./ui"
  * The person can also ask directly with the button.
  */
 export function StorageMeter() {
-  const designs = useStudio((s) => s.designs)
+  const designs = useLibrary((s) => s.designs)
   const [info, setInfo] = useState<StorageInfo | null>(null)
   const [asking, setAsking] = useState(false)
   const asked = useRef(false)
