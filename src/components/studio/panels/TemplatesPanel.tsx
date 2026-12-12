@@ -4,6 +4,7 @@ import { Check, Search } from "lucide-react"
 import { useMemo, useState } from "react"
 import { BASE_STYLE } from "@/lib/design"
 import { useCurrent, useStudio } from "@/lib/store"
+import { useVersions } from "@/lib/versions"
 import { KIND_ORDER, TEMPLATES } from "@/templates/registry"
 import { KINDS, type Kind } from "@/templates/types"
 import { Thumb } from "../Thumb"
@@ -15,6 +16,15 @@ export function TemplatesPanel() {
   const [keepStyle, setKeepStyle] = useState(false)
   const [kind, setKind] = useState<Kind | "all">("all")
   const [query, setQuery] = useState("")
+
+  // Switching templates restyles the whole design, so keep the current one
+  // as a version first. A failed snapshot never blocks the switch.
+  const pickTemplate = (id: string) => {
+    if (id === design.templateId) return
+    const t = TEMPLATES.find((x) => x.id === id)
+    void useVersions.getState().save(design, `Before ${t?.name ?? "switching template"}`, true)
+    applyTemplate(id, !keepStyle)
+  }
 
   // Previews show your own words in each template's look.
   const previews = useMemo(
@@ -75,7 +85,7 @@ export function TemplatesPanel() {
                   key={t.id}
                   type="button"
                   style={{ "--i": i, contentVisibility: "auto", containIntrinsicSize: "auto 260px" } as React.CSSProperties}
-                  onClick={() => applyTemplate(t.id, !keepStyle)}
+                  onClick={() => pickTemplate(t.id)}
                   className="press group select-none text-left"
                   aria-pressed={active}
                 >

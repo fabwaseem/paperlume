@@ -38,6 +38,36 @@ must stay out of tests.
 
 Commit: fceefbb
 
+## 2026-12-12 — Feature 3: Version history per design
+
+The Designs panel has a Version history section for the design being
+edited: save a snapshot with a name, restore one, rename one, delete one
+(with an undo in the toast). A snapshot is the whole design as it was,
+kept under its own IndexedDB key so it never touches the keystroke save
+path. Restoring first saves the current state as an automatic snapshot,
+and the restore itself is an undo step, so going back never loses anything.
+
+- New `src/lib/versions.ts`: `DesignVersion` records, IndexedDB reads and
+  writes under `versions:<designId>`, a `useVersions` store for the panel,
+  and a pure `pruneVersions` rule: at most 20 versions per design,
+  automatic snapshots pruned first, newest kept.
+- New `src/components/studio/VersionHistory.tsx`: the section, with an
+  inline name composer, inline rename, and restore/rename/delete buttons.
+- `src/components/studio/panels/DesignsPanel.tsx`: the section sits under
+  the storage meter. Its `ago` helper moved to a new `src/lib/time.ts`
+  so the history can use it too.
+- `src/components/studio/panels/TemplatesPanel.tsx`: switching templates
+  saves an automatic "Before <name>" snapshot first; a failed snapshot
+  never blocks the switch.
+- New `tests/versions.spec.ts` (4 tests): the prune rule directly, and
+  save/restore, template-switch safety snapshots, and rename/delete
+  through the real UI.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, all 8 Playwright
+tests pass in 30 s (`pnpm test`).
+
+Commit: (see below)
+
 ## 2026-12-12 — Feature 2: Ask the browser for persistent storage, show how much is used
 
 The Designs panel now shows a storage meter: how much space the library

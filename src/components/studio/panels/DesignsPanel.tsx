@@ -5,20 +5,13 @@ import { useMemo, useRef, useState } from "react"
 import type { Design } from "@/lib/design"
 import { download, fileNameFor } from "@/lib/exporter"
 import { useCurrent, useStudio } from "@/lib/store"
+import { ago } from "@/lib/time"
 import { toast } from "@/lib/toast"
 import { getTemplate } from "@/templates/registry"
 import { Thumb } from "../Thumb"
 import { StorageMeter } from "../StorageMeter"
+import { VersionHistory } from "../VersionHistory"
 import { Button, cx, fieldCls, PanelHeader, Segmented } from "../ui"
-
-const ago = (t: number) => {
-  const m = Math.round((Date.now() - t) / 60000)
-  if (m < 1) return "just now"
-  if (m < 60) return `${m} min ago`
-  const h = Math.round(m / 60)
-  if (h < 24) return `${h} h ago`
-  return new Date(t).toLocaleDateString()
-}
 
 export function DesignsPanel() {
   const designs = useStudio((s) => s.designs)
@@ -88,6 +81,8 @@ export function DesignsPanel() {
       </div>
 
       <StorageMeter />
+
+      <VersionHistory />
 
       <div className="grid gap-2 px-5 pt-4">
         <div className="relative">
