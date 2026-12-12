@@ -37,6 +37,33 @@ fresh load has nothing on disk until the first edit; and the service worker
 must stay out of tests.
 
 
+## 2026-12-12 — Feature 6: Preflight before export
+
+The export dialog has a Preflight section that checks the live canvas
+before anything is rendered: empty fields, text closer than 5 mm to the
+trim, photos too small for the chosen output, and print designs with
+colour running to the edge but no bleed. Issues are warnings, never a
+block; the export button stays live.
+
+- New `src/lib/preflight.ts`: `runPreflight` reads the rendered canvas,
+  so it only flags what is actually on the page (a field the template
+  hides is never empty, a cropped photo is measured at the size it really
+  prints, and a zoomed photo counts its zoom against it). Print checks
+  effective DPI against 150; raster checks whether the photo would be
+  enlarged past its natural size; bleed is only flagged when ink really
+  reaches an edge. Pure helpers (`labelFor`, `effectiveDpi`, `isWhite`)
+  are exported for testing.
+- `src/components/studio/ExportDialog.tsx`: the section runs on open and
+  whenever the type, width, or bleed changes, debounced 300 ms, with an
+  "All clear" state and a note that warnings do not block the export.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, all 20 Playwright
+tests pass in 53 s (`pnpm test`). New tests cover the helpers directly
+and the four checks through the real UI: the default design reports only
+its missing photo, an emptied headline is flagged, a 200 px photo is
+flagged as enlarged, and an A4 dark design wants bleed until the toggle
+is switched on.
+
 ## 2026-12-12 — Feature 5: Autosave state, crash recovery, two-tab check
 
 The header no longer claims "Saved" the moment something changes. It now

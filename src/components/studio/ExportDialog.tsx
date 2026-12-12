@@ -1,10 +1,11 @@
 "use client"
 
-import { Check, Clipboard, Download, Layers, Loader2, Share2, X } from "lucide-react"
-import { useMemo, useState, type RefObject } from "react"
+import { AlertTriangle, Check, Clipboard, Download, Layers, Loader2, Share2, X } from "lucide-react"
+import { useEffect, useMemo, useState, type RefObject } from "react"
 import type { Design } from "@/lib/design"
 import { canShareFiles, copyImage, download, EXPORT_TYPES, exportDesign, fileNameFor, renderBlob, shareImage, zip, type ExportType } from "@/lib/exporter"
 import { FORMATS, formatHint, formatOf, nativeWidth } from "@/lib/formats"
+import { runPreflight, type PreflightIssue } from "@/lib/preflight"
 import { toast } from "@/lib/toast"
 import { getTemplate } from "@/templates/registry"
 import { KINDS } from "@/templates/types"
@@ -53,6 +54,23 @@ function ExportBody({ design, canvas, onClose }: Props) {
   const [filename, setFilename] = useState(fileNameFor(design.name))
   const [state, setState] = useState<{ busy: boolean; progress: number; label?: string; done?: string; error?: string }>({ busy: false, progress: 0 })
   const [share] = useState(canShareFiles)
+  const [preflight, setPreflight] = useState<PreflightIssue[] | null>(null)
+
+  // Checked live against the canvas, so only what is actually on the page
+  // can be flagged. Debounced: the width field changes on every keystroke.
+  useEffect(() => {
+    if (!canvas.current) return
+    let cancelled = false
+    const t = setTimeout(() => {
+      void runPreflight(design, canvas.current!, { type, width, bleed }).then((issues) => {
+        if (!cancelled) setPreflight(issues)
+      })
+    }, 300)
+    return () => {
+      cancelled = true
+      clearTimeout(t)
+    }
+  }, [design, canvas, type, width, bleed])
 
   const height = Math.round((width * format.h) / format.w)
   const raster = type !== "print" && type !== "svg"
@@ -190,6 +208,34 @@ function ExportBody({ design, canvas, onClose }: Props) {
             Opens your browser’s print dialog at exactly {formatHint(format)}. Choose <b>Save as PDF</b> and turn on <b>Background graphics</b>. Text stays selectable and sharp at any zoom.
           </p>
         )}
+
+        <div>
+          <Label>Preflight</Label>
+          {preflight === null ? (
+            <p className="flex items-center gap-2 rounded-[18px] bg-card-2/60 p-3.5 text-[12.5px] text-fg-2">
+              <Loader2 size={14} className="animate-spin" /> Checking the design…
+            </p>
+          ) : preflight.length === 0 ? (
+            <p className="flex items-center gap-2 rounded-[18px] bg-card-2/60 p-3.5 text-[12.5px] text-fg-2">
+              <Check size={15} className="flex-none text-[#22c55e]" /> All clear. Nothing in this design will trip up the export.
+            </p>
+          ) : (
+            <div className="grid gap-1.5">
+              <ul className="grid gap-1.5">
+                {preflight.map((issue, i) => (
+                  <li key={i} className="flex gap-2.5 rounded-[18px] bg-card-2/60 p-3.5">
+                    <AlertTriangle size={15} className={cx("mt-0.5 flex-none", issue.level === "warn" ? "text-amber-500" : "text-fg-3")} />
+                    <span className="min-w-0">
+                      <span className="block text-[13px] font-[700]">{issue.title}</span>
+                      <span className="block text-[12px] leading-[1.45] text-fg-2">{issue.detail}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="px-1 text-[11.5px] text-fg-3">Warnings only. You can still export.</p>
+            </div>
+          )}
+        </div>
 
         <div>
           <Label>File name</Label>
