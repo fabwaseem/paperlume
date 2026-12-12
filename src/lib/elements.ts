@@ -1,5 +1,6 @@
 import { uid, type Design, type IconName, type Photo } from "./design"
 import { getPath } from "./editor"
+import type { TextEffect } from "./text-effects"
 
 /**
  * The document model (Stage 2). A design is a template plus a tree of
@@ -134,6 +135,8 @@ export type ElementStyle = {
   outline?: { color: string; width: number }
   /** Frosted glass: a translucent fill with a blurred backdrop. Shapes and frames. */
   glass?: boolean
+  /** Curved, outlined, extruded, gradient-filled or image-masked text. Text elements. */
+  effect?: TextEffect
 }
 
 /** The element's shadow and outline as one box-shadow, or none. */

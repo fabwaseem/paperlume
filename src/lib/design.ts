@@ -1,5 +1,6 @@
 import type { CustomSize } from "./formats"
 import type { CanvasElement } from "./elements"
+import type { TextEffect } from "./text-effects"
 import { getTemplate } from "@/templates/registry"
 import { KINDS } from "@/templates/types"
 
@@ -123,6 +124,8 @@ export type ElementStyle = {
   rotate?: number
   shadow?: boolean
   hidden?: boolean
+  /** Curved, outlined, extruded, gradient-filled or image-masked text. Curve is for free text elements only. */
+  effect?: TextEffect
 }
 
 export type Design = {

@@ -12,6 +12,7 @@ import {
   AlignStartHorizontal,
   AlignStartVertical,
   AlignVerticalDistributeCenter,
+  ALargeSmall,
   ArrowDown,
   ArrowRight,
   ArrowUp,
@@ -81,11 +82,13 @@ import {
 import { getPath, pathLabel, setPath, useEditor } from "@/lib/editor"
 import { ensureFont, getFont } from "@/lib/fonts"
 import { useCurrent, useStudio } from "@/lib/store"
+import { hasTextEffect } from "@/lib/text-effects"
 import { toast } from "@/lib/toast"
 import type { EditHooks } from "@/templates/kit"
 import { FontSelect } from "./panels/StylePanel"
 import { CropOverlay } from "./CropOverlay"
 import { EmojiPicker, IconPicker, ShapePicker } from "./element-pickers"
+import { TextEffectsControls, withTextEffect } from "./text-effects-ui"
 import { Button, ColorPicker, cx, justClosed, Label, Popover, Segmented, Select, Slider, Switch } from "./ui"
 
 /** The hooks a design canvas needs to be edited in place. Stable across renders. */
@@ -373,7 +376,8 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
   const frameBtn = useRef<HTMLButtonElement>(null)
   const effectsBtn = useRef<HTMLButtonElement>(null)
   const constraintsBtn = useRef<HTMLButtonElement>(null)
-  const [pop, setPop] = useState<null | "style" | "color" | "more" | "icon" | "emoji" | "shape" | "frame" | "effects" | "constraints">(null)
+  const textfxBtn = useRef<HTMLButtonElement>(null)
+  const [pop, setPop] = useState<null | "style" | "color" | "more" | "icon" | "emoji" | "shape" | "frame" | "effects" | "constraints" | "textfx">(null)
   const [menu, setMenu] = useState<{ x: number; y: number; key: string } | null>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   useSelectionMark(multi)
@@ -782,6 +786,9 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
               >
                 {align === "center" ? <AlignCenter size={15} /> : align === "right" ? <AlignRight size={15} /> : <AlignLeft size={15} />}
               </ToolButton>
+              <ToolButton ref={textfxBtn} label="Text effects" on={hasTextEffect(s.effect)} onClick={() => !justClosed(textfxBtn.current) && setPop(pop === "textfx" ? null : "textfx")}>
+                <ALargeSmall size={15} />
+              </ToolButton>
             </>
           )}
           {el.type === "line" && (
@@ -1171,6 +1178,14 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
             </p>
           </div>
         </Popover>
+        <Popover open={pop === "textfx"} onClose={closePop("textfx")} anchor={textfxBtn} width={320} title="Text effects">
+          <TextEffectsControls
+            value={s.effect}
+            allowCurve
+            swatches={swatches}
+            onChange={(effect) => setElField({ style: withTextEffect(el.style, effect) }, `el-fx:${id}`)}
+          />
+        </Popover>
       </>
     )
   }
@@ -1462,6 +1477,12 @@ export function ElementStylePanel({ k, text }: { k: string; text: boolean }) {
 
           <Slider label="Letter spacing" value={o.tracking ?? 0} min={-0.1} max={0.4} step={0.005} defaultValue={0} format={(v) => `${v.toFixed(3)}em`} onChange={(tracking) => set({ tracking }, `el:${k}:tr`)} />
           <Slider label="Line height" value={o.leading ?? 1.25} min={0.8} max={2.4} step={0.05} defaultValue={1.25} format={(v) => v.toFixed(2)} onChange={(leading) => set({ leading }, `el:${k}:lh`)} />
+          <div>
+            <Label>Text effects</Label>
+            <div className="rounded-[16px] bg-card-2/50 shadow-[inset_0_0_0_1px_var(--hair)]">
+              <TextEffectsControls value={o.effect} swatches={swatches} onChange={(effect) => set({ effect })} />
+            </div>
+          </div>
         </>
       )}
       <Slider label="Opacity" value={o.opacity ?? 1} min={0.1} max={1} step={0.01} defaultValue={1} format={pct} onChange={(opacity) => set({ opacity }, `el:${k}:op`)} />

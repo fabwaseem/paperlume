@@ -2,6 +2,7 @@ import type { CSSProperties } from "react"
 import { create } from "zustand"
 import type { Content, ElementStyle } from "./design"
 import { fontStack } from "./fonts"
+import { textFillCss } from "./text-effects"
 
 /** The kind of selection a key holds. */
 export function kindOfKey(k: string): "text" | "photo" | "logo" | "element" {
@@ -146,5 +147,11 @@ export function elementCss(o: ElementStyle | undefined): CSSProperties {
   if (o.opacity != null && o.opacity !== 1) css.opacity = o.opacity
   if (o.rotate) css.rotate = `${o.rotate}deg`
   if (o.shadow) css.textShadow = "0 2px 12px rgb(0 0 0 / 0.28)"
+  if (o.effect) {
+    const fx = textFillCss(o.effect, o.color)
+    // An extrude and the soft shadow stack: the extrude first, then the glow.
+    if (fx.textShadow && o.shadow) fx.textShadow = `${fx.textShadow}, 0 2px 12px rgb(0 0 0 / 0.28)`
+    Object.assign(css, fx)
+  }
   return css
 }

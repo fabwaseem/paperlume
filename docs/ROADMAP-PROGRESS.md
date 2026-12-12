@@ -1,7 +1,23 @@
 # Paperlume roadmap progress
 
-Stage 2 ("A real canvas", v0.5) work, one entry per feature as it lands.
+Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
+
+## 2026-12-13 — Stage 3, Feature 1: Text effects
+
+Text can now be curved along a path, outlined, extruded in 3D, filled with a gradient, or filled with an image. The effects live in the text's own style, so they undo like any other edit and travel with the design. Free text boxes get all five from the selection toolbar's Text effects popover; template text gets the four that work in flow (outline, extrude, gradient, image) from the style popover's Text effects section. Curve is free-text only: template text flows in the template's layout and cannot follow a path.
+
+A curved line is drawn on an SVG textPath, an arc across the box. SVG text cannot be typed into, so double-click (or Enter on the focused path) swaps it for the plain editable text, and blurring swaps it back. A single click still selects and drags, as for any element. The arc is a quadratic through the box's centre, its lift the sagitta of the radius, capped so the text stays in the box; multi-line text joins into one line on the path. Gradient and image fills clip the background to the letters, a stroke sits behind the fill so it does not eat the letterforms, and an extrude stacks one-pixel offsets in the extrude colour.
+
+- New `src/lib/text-effects.ts`: the `TextEffect` type and the pure helpers `textFillCss`, `extrudeShadow`, `curvePath`, `curveLift`, `gradientVector`, `hasTextEffect` and `pruneEffect`.
+- `src/lib/design.ts` and `src/lib/elements.ts`: both style types carry an optional `effect`.
+- `src/lib/editor.ts`: `elementCss` merges the effect into template text, stacking an extrude with the soft shadow.
+- `src/components/ElementNode.tsx`: free text renders the effect CSS, and a curved line renders the SVG path, with the edit swap described above.
+- New `src/components/studio/text-effects-ui.tsx`: the shared `TextEffectsControls` (curve, outline, extrude, gradient presets with custom colours and angle, image fill) and `withTextEffect`.
+- `src/components/studio/CanvasEditor.tsx`: a Text effects button and popover on the free-text toolbar, and a Text effects section in the template-text style popover.
+- New `tests/text-effects.spec.ts` (8 tests): the helpers directly, and outline, gradient, curve, extrude, image fill and undo through the real UI, plus an outline on template text.
+
+Verification: `tsc` clean, lint clean, `pnpm build` clean, all 8 new tests pass, and the full suite passes (153 tests; one crash-spec failure in the full run passed on its own re-run, a timing flake unrelated to this change).
 
 ## 2026-12-13 — Feature 11: Touch gestures
 

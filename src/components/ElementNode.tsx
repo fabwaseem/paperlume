@@ -1,11 +1,12 @@
 "use client"
 
-import { useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react"
 import type { Design, Photo as PhotoData } from "@/lib/design"
 import { elementBoxShadow, elementFill, elementName, maskRadius, resolvePhoto, resolveText, type CanvasElement } from "@/lib/elements"
 import { fontStack } from "@/lib/fonts"
 import { Icon } from "@/lib/icons"
 import { pathLabel, useEditor } from "@/lib/editor"
+import { curvePath, gradientVector, textFillCss } from "@/lib/text-effects"
 import { PlaceholderArt, QR, type EditHooks } from "@/templates/kit"
 
 /**
@@ -162,6 +163,57 @@ function LineBody({ el }: { el: CanvasElement }) {
   )
 }
 
+/** A text element drawn along an arc, for the curved effect. SVG text cannot be typed into, so the editor swaps this for the plain editable text while it is being edited. Newlines become spaces: one line follows one path. */
+function CurvedText({ el, value }: { el: CanvasElement; value: string }) {
+  const s = el.style ?? {}
+  const effect = s.effect!
+  const size = s.size ?? 32
+  const d = curvePath(el.w, el.h, effect.curve!, size)
+  const pathId = `curve-${el.id}`
+  const gradId = `cgrad-${el.id}`
+  const maskId = `cmask-${el.id}`
+  const v = gradientVector(effect.gradient?.angle ?? 135)
+  const flat = value.replace(/\n/g, " ")
+  const textProps = {
+    fontFamily: s.font ? fontStack(s.font) : "var(--font-body)",
+    fontSize: size,
+    fontWeight: s.weight,
+    fontStyle: s.italic ? ("italic" as const) : undefined,
+    letterSpacing: s.tracking != null ? s.tracking * size : undefined,
+  }
+  const fill = effect.mask ? `url(#${maskId})` : effect.gradient ? `url(#${gradId})` : (s.color ?? "var(--ink)")
+  return (
+    <svg width="100%" height="100%" viewBox={`0 0 ${el.w} ${el.h}`} aria-hidden>
+      <defs>
+        <path id={pathId} d={d} fill="none" />
+        {effect.gradient && (
+          <linearGradient id={gradId} x1={v.x1} y1={v.y1} x2={v.x2} y2={v.y2}>
+            <stop offset="0%" stopColor={effect.gradient.from} />
+            <stop offset="100%" stopColor={effect.gradient.to} />
+          </linearGradient>
+        )}
+        {effect.mask && (
+          <pattern id={maskId} patternUnits="userSpaceOnUse" width={el.w} height={el.h}>
+            <image href={effect.mask} x={0} y={0} width={el.w} height={el.h} preserveAspectRatio="xMidYMid slice" />
+          </pattern>
+        )}
+      </defs>
+      {effect.extrude && (
+        <text {...textProps} fill={effect.extrude.color} transform={`translate(${effect.extrude.depth} ${effect.extrude.depth})`}>
+          <textPath href={`#${pathId}`} startOffset="50%" textAnchor="middle">
+            {flat}
+          </textPath>
+        </text>
+      )}
+      <text {...textProps} fill={fill} stroke={effect.stroke?.color} strokeWidth={effect.stroke?.width} paintOrder="stroke">
+        <textPath href={`#${pathId}`} startOffset="50%" textAnchor="middle">
+          {flat}
+        </textPath>
+      </text>
+    </svg>
+  )
+}
+
 /** Editable text for a free text element, mirroring the template's T. */
 function ElementText({ el, design, edit }: { el: CanvasElement; design: Design; edit?: EditHooks }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -183,6 +235,7 @@ function ElementText({ el, design, edit }: { el: CanvasElement; design: Design; 
     fontStyle: s.italic ? "italic" : undefined,
     textDecoration: s.underline ? "underline" : undefined,
     backgroundColor: s.highlight,
+    ...textFillCss(s.effect, s.color),
   }
   // The DOM owns the text while it is being typed into; React only writes
   // it when the value changes from elsewhere, so the caret never jumps.
@@ -190,10 +243,43 @@ function ElementText({ el, design, edit }: { el: CanvasElement; design: Design; 
     const node = ref.current
     if (node && node.innerText !== value && document.activeElement !== node) node.textContent = value
   })
+  // A curved line is drawn on an SVG path, which cannot be typed into:
+  // double-click (or Enter on the focused path) swaps it for the plain
+  // editable text, and blurring swaps it back. A single click still
+  // selects and drags, as for any element.
+  const [editing, setEditing] = useState(false)
+  const curved = !!s.effect?.curve && !editing
+  useEffect(() => {
+    if (editing) ref.current?.focus()
+  }, [editing])
   if (!edit) {
-    return (
+    return curved ? (
+      <div data-k={key} style={{ width: "100%", height: "100%" }}>
+        <CurvedText el={el} value={value} />
+      </div>
+    ) : (
       <div ref={ref} data-k={key} style={css}>
         {value}
+      </div>
+    )
+  }
+  if (curved) {
+    return (
+      <div
+        data-k={key}
+        style={{ width: "100%", height: "100%", cursor: "text" }}
+        tabIndex={0}
+        role="textbox"
+        aria-label={el.binding ? pathLabel(el.binding) : elementName(el)}
+        onDoubleClick={() => setEditing(true)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === "F2") {
+            e.preventDefault()
+            setEditing(true)
+          }
+        }}
+      >
+        <CurvedText el={el} value={value} />
       </div>
     )
   }
@@ -212,6 +298,7 @@ function ElementText({ el, design, edit }: { el: CanvasElement; design: Design; 
       aria-label={el.binding ? pathLabel(el.binding) : elementName(el)}
       style={css}
       onFocus={() => edit.onSelect(`el:${el.id}`, "element")}
+      onBlur={() => setEditing(false)}
       onInput={(e: { currentTarget: HTMLElement }) => write(e.currentTarget.innerText.replace(/\n$/, ""))}
       onKeyDown={(e: KeyboardEvent<HTMLElement>) => {
         if ((e.key === "Enter" && !e.shiftKey) || e.key === "Escape") {

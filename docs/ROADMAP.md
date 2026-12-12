@@ -71,7 +71,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 *Goal: designs look as if a designer made them.*
 
 **Text**
-- Curved text along a path, outlined text, a 3D/extrude effect, gradient fill, text masked with an image.
+- Curved text along a path, outlined text, a 3D/extrude effect, gradient fill, text masked with an image. (done 2026-12-13)
 - Upload your own fonts (stored locally), the full Google Fonts library, variable font axes, OpenType features (ligatures, small caps, tabular numbers).
 - Auto-fit text into its box, balanced line breaks, hyphenation control, bulleted and numbered lists.
 - Text styles (H1, H2, body, caption) shared across a design.
