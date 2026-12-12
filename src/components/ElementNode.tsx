@@ -22,7 +22,7 @@ const SHAPE_POINTS: Record<string, string> = {
   diamond: "50,2 98,50 50,98 2,50",
 }
 
-function ShapeBody({ el }: { el: CanvasElement }) {
+export function ShapeBody({ el }: { el: CanvasElement }) {
   const { fill, stroke, strokeWidth = 2, radius = 0 } = el.style ?? {}
   const shape = el.shape ?? "rect"
   if (shape === "ellipse") {

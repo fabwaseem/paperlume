@@ -165,8 +165,9 @@ export const DesignCanvas = memo(function DesignCanvas({
           <div ref={fit} className="pl-fit" style={{ width: "100%", height: "100%", position: "relative" }}>
             <DesignProvider value={{ design, density, height: boxHeight, edit }}>
               <Component />
+              {/* Inside the provider: free elements can use the design context, like the QR code does. */}
+              <ElementLayer design={design} edit={edit} />
             </DesignProvider>
-            <ElementLayer design={design} edit={edit} />
           </div>
         </div>
       </div>

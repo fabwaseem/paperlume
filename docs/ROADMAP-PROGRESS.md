@@ -3,6 +3,59 @@
 Stage 2 ("A real canvas", v0.5) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-12 — Feature 5: Add elements
+
+A new Add tab (8th, after Layers, shortcut 8) drops a free element in
+the middle of the page, selected, ready to move. Text box, seven
+shapes, line, arrow, double arrow and dashed line, the design's twenty
+Lucide icons, a set of emoji, the design's QR code, and a divider.
+Adding a text box also puts the caret in it, so typing starts
+straight away. Icons come from the set the service areas already use;
+no new icon library was pulled in for this.
+
+The selection toolbar grew the controls each kind needs after it is
+added: a text box gets size, bold, alignment and colour; a shape its
+fill colour and a change-shape picker; an icon its colour and a
+change-icon picker; an emoji a change-emoji picker; a line its kind,
+a dashed toggle and its colour; a divider its colour and thickness.
+The pickers are shared between the panel and the toolbar, so a shape
+looks the same wherever it is picked.
+
+**Two things the tests caught while writing them.** The free layer sat
+outside the design provider, so a QR element crashed the editor: its
+QR component reads the design from context. The layer now renders
+inside the provider, which changes nothing visually and lets free
+elements use the design context. And switching from one toolbar
+popover to another closed the new one again: the native toggle event
+fires after the click that switched, so a plain close-all ran last.
+A popover's close now only clears the state when that popover is
+still the open one. The same shared-state race was in the template
+text toolbar, so its popovers use the guarded close too.
+
+- New `src/components/studio/panels/AddPanel.tsx`: the panel.
+- New `src/components/studio/element-pickers.tsx`: the shape, line,
+  icon and emoji pickers, and the emoji set.
+- `src/components/ElementNode.tsx`: `ShapeBody` is exported for the
+  picker previews.
+- `src/components/DesignCanvas.tsx`: the free layer renders inside
+  the design provider.
+- `src/components/studio/CanvasEditor.tsx`: the per-kind toolbar
+  controls and popovers, and the guarded popover close.
+- `src/components/studio/Studio.tsx`: the Add tab, shortcuts 1–8.
+- New `tests/add-elements.spec.ts` (8 tests): the panel lists every
+  kind, adding each kind puts it on the page, a text box takes the
+  caret and types, and the toolbar changes a shape's fill and kind,
+  an icon and an emoji, a text box's size, a line to an arrow and
+  then dashed, and a divider's thickness. Two things the tests caught
+  while writing them: a picker button name is a substring of its Add
+  panel button, so popover picks assert the exact name, and icon
+  names are lowercase keys.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, all 8
+add-elements tests pass, full Playwright suite green, 103 passed
+(was 95, the 8 new add-elements tests; the 126 visual baselines
+unchanged).
+
 ## 2026-12-12 — Feature 4: Multi-select, group and ungroup, align and distribute
 
 More than one thing can be selected at once, and the selection acts as

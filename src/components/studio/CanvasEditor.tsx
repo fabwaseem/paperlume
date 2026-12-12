@@ -12,6 +12,7 @@ import {
   AlignStartHorizontal,
   AlignStartVertical,
   AlignVerticalDistributeCenter,
+  ArrowRight,
   Bold,
   ClipboardPaste,
   Copy,
@@ -19,12 +20,16 @@ import {
   Group,
   ImagePlus,
   Italic,
+  LayoutGrid,
   Minus,
   MoreHorizontal,
+  MoveHorizontal,
   PanelLeft,
   Plus,
   RotateCcw,
+  Shapes,
   SlidersHorizontal,
+  Smile,
   Strikethrough,
   Type,
   Underline,
@@ -44,6 +49,8 @@ import {
   ungroupElement,
   updateElement,
   type AlignEdge,
+  type CanvasElement,
+  type ElementStyle as FreeElementStyle,
 } from "@/lib/elements"
 import { getPath, pathLabel, setPath, useEditor } from "@/lib/editor"
 import { ensureFont, getFont } from "@/lib/fonts"
@@ -51,6 +58,7 @@ import { useCurrent, useStudio } from "@/lib/store"
 import { toast } from "@/lib/toast"
 import type { EditHooks } from "@/templates/kit"
 import { FontSelect } from "./panels/StylePanel"
+import { EmojiPicker, IconPicker, ShapePicker } from "./element-pickers"
 import { Button, ColorPicker, cx, justClosed, Label, Popover, Segmented, Slider } from "./ui"
 
 /** The hooks a design canvas needs to be edited in place. Stable across renders. */
@@ -242,9 +250,28 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
   const styleBtn = useRef<HTMLButtonElement>(null)
   const colorBtn = useRef<HTMLButtonElement>(null)
   const moreBtn = useRef<HTMLButtonElement>(null)
-  const [pop, setPop] = useState<null | "style" | "color" | "more">(null)
+  const iconBtn = useRef<HTMLButtonElement>(null)
+  const emojiBtn = useRef<HTMLButtonElement>(null)
+  const shapeBtn = useRef<HTMLButtonElement>(null)
+  const [pop, setPop] = useState<null | "style" | "color" | "more" | "icon" | "emoji" | "shape">(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   useSelectionMark(multi)
+
+  // Closes one popover without clobbering another that opened since:
+  // the native toggle event fires after the click that switched
+  // popovers, so a plain setPop(null) would close the new one too.
+  const closePop = (v: NonNullable<typeof pop>) => () => setPop((cur) => (cur === v ? null : cur))
+
+  // A popover belongs to the selection that opened it: a new selection
+  // closes whatever was open. Adjusted during render, the way React
+  // documents for state that follows a prop, since the selection can
+  // change from the canvas, the Layers panel or a marquee, not just
+  // from this toolbar.
+  const [popFor, setPopFor] = useState(selected)
+  if (popFor !== selected) {
+    setPopFor(selected)
+    if (pop !== null) setPop(null)
+  }
 
   const o: ElementStyle = (selected && design.overrides?.[selected]) || {}
   const set = (patch: Partial<ElementStyle>) => selected && setElementStyle(selected, patch)
@@ -384,7 +411,11 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
   }
 
   // Free elements get a geometry toolbar: position, size and rotation
-  // by number, which is also the keyboard path for moving them.
+  // by number, which is also the keyboard path for moving them. Each
+  // kind adds the one or two style controls it needs: a text box gets
+  // size, colour, alignment and bold; a shape its fill; an icon its
+  // colour and which icon; an emoji which emoji; a line its kind and
+  // dash; a divider its colour and thickness.
   if (kind === "element") {
     const id = selected.slice(3)
     const el = findElement(design.elements, id)
@@ -393,7 +424,26 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
       useStudio.getState().update((d) => {
         d.elements = updateElement(d.elements, id, (e) => ({ ...e, ...patch, rotation: patch.rotation ?? e.rotation }))
       }, `el-geo:${id}`)
-    return (
+    const setElField = (patch: Partial<CanvasElement>, label: string) =>
+      useStudio.getState().update((d) => {
+        d.elements = updateElement(d.elements, id, (e) => ({ ...e, ...patch }))
+      }, label)
+    const setElStyle = (patch: Partial<FreeElementStyle>, label: string) =>
+      setElField({ style: { ...el.style, ...patch } }, label)
+    const s = el.style ?? {}
+    // The colour this kind paints with: fill for shapes, stroke for
+    // lines and dividers, colour for text and icons. A CSS variable
+    // default does not parse as a hex, so the picker falls back to the
+    // design colour it stands for.
+    const colorKey = el.type === "shape" ? "fill" : el.type === "line" || el.type === "divider" ? "stroke" : "color"
+    const rawColor = s[colorKey] as string | undefined
+    const colorValue =
+      rawColor && /^#[0-9a-f]{6}$/i.test(rawColor) ? rawColor : el.type === "shape" ? design.style.accent : design.style.ink
+    const colorLabel =
+      el.type === "shape" ? "Fill colour" : el.type === "line" ? "Line colour" : el.type === "divider" ? "Divider colour" : el.type === "icon" ? "Icon colour" : "Text colour"
+    const align = s.align ?? "left"
+    const weight = s.weight ?? 400
+    const toolbar = (
       <div
         ref={bar}
         role="toolbar"
@@ -416,6 +466,79 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
           <GeoField label="W" ariaLabel="Width" value={Math.round(el.w)} min={8} onChange={(w) => setGeo({ w })} />
           <GeoField label="H" ariaLabel="Height" value={Math.round(el.h)} min={8} onChange={(h) => setGeo({ h })} />
           <GeoField label="Rotation" ariaLabel="Rotation" value={Math.round(el.rotation ?? 0)} min={-180} max={180} suffix="°" onChange={(rotation) => setGeo({ rotation })} />
+          {el.type === "text" && (
+            <>
+              <Divider />
+              <GeoField label="Size" ariaLabel="Text size" value={Math.round(s.size ?? 48)} min={12} max={400} onChange={(size) => setElStyle({ size }, `el-size:${id}`)} />
+              <ToolButton label="Bold" on={weight >= 700} onClick={() => setElStyle({ weight: weight >= 700 ? undefined : 800 }, `el-weight:${id}`)}>
+                <Bold size={15} />
+              </ToolButton>
+              <ToolButton
+                label={`Align ${align}`}
+                onClick={() => setElStyle({ align: align === "left" ? "center" : align === "center" ? "right" : "left" }, `el-align:${id}`)}
+              >
+                {align === "center" ? <AlignCenter size={15} /> : align === "right" ? <AlignRight size={15} /> : <AlignLeft size={15} />}
+              </ToolButton>
+            </>
+          )}
+          {el.type === "line" && (
+            <>
+              <Divider />
+              <div className="flex-none" onPointerDown={(e) => e.stopPropagation()}>
+                <Segmented
+                  size="sm"
+                  value={el.line?.kind ?? "line"}
+                  onChange={(kind) => setElField({ line: { kind, dashed: el.line?.dashed } }, `el-line:${id}`)}
+                  options={[
+                    { value: "line", label: <Minus size={14} />, title: "Line" },
+                    { value: "arrow", label: <ArrowRight size={14} />, title: "Arrow" },
+                    { value: "arrow-both", label: <MoveHorizontal size={14} />, title: "Double arrow" },
+                  ]}
+                />
+              </div>
+              <ToolButton
+                label="Dashed line"
+                on={!!el.line?.dashed}
+                onClick={() => setElField({ line: { kind: el.line?.kind ?? "line", dashed: !el.line?.dashed } }, `el-dash:${id}`)}
+              >
+                <svg width="18" height="6" aria-hidden>
+                  <line x1="0" y1="3" x2="18" y2="3" stroke="currentColor" strokeWidth="2" strokeDasharray="4 3" />
+                </svg>
+              </ToolButton>
+            </>
+          )}
+          {el.type === "divider" && (
+            <>
+              <Divider />
+              <GeoField label="Thick" ariaLabel="Divider thickness" value={Math.round(s.strokeWidth ?? 2)} min={1} max={24} onChange={(strokeWidth) => setElStyle({ strokeWidth }, `el-thick:${id}`)} />
+            </>
+          )}
+          {(el.type === "text" || el.type === "shape" || el.type === "icon" || el.type === "line" || el.type === "divider") && (
+            <>
+              <Divider />
+              <ToolButton ref={colorBtn} label={colorLabel} onClick={() => !justClosed(colorBtn.current) && setPop(pop === "color" ? null : "color")}>
+                <span
+                  className="round size-[18px] rounded-full ring-2 ring-hair-2"
+                  style={{ background: colorValue }}
+                />
+              </ToolButton>
+            </>
+          )}
+          {el.type === "shape" && (
+            <ToolButton ref={shapeBtn} label="Change shape" onClick={() => !justClosed(shapeBtn.current) && setPop(pop === "shape" ? null : "shape")}>
+              <Shapes size={15} />
+            </ToolButton>
+          )}
+          {el.type === "icon" && (
+            <ToolButton ref={iconBtn} label="Change icon" onClick={() => !justClosed(iconBtn.current) && setPop(pop === "icon" ? null : "icon")}>
+              <LayoutGrid size={15} />
+            </ToolButton>
+          )}
+          {el.type === "emoji" && (
+            <ToolButton ref={emojiBtn} label="Change emoji" onClick={() => !justClosed(emojiBtn.current) && setPop(pop === "emoji" ? null : "emoji")}>
+              <Smile size={15} />
+            </ToolButton>
+          )}
         </div>
         <Divider />
         {el.type === "group" && (
@@ -447,6 +570,44 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
           <X size={15} />
         </ToolButton>
       </div>
+    )
+    return (
+      <>
+        {toolbar}
+        <Popover open={pop === "color"} onClose={closePop("color")} anchor={colorBtn} width={268} title={colorLabel}>
+          <div className="grid gap-3 p-3">
+            <ColorPicker
+              value={colorValue}
+              onChange={(v) => setElStyle({ [colorKey]: v } as Partial<FreeElementStyle>, `el-${colorKey}:${id}`)}
+              swatches={[design.style.accent, design.style.accent2, design.style.ink, design.style.paper, "#ffffff", "#000000"]}
+            />
+          </div>
+        </Popover>
+        <Popover open={pop === "shape"} onClose={closePop("shape")} anchor={shapeBtn} width={268} title="Change shape">
+          <ShapePicker
+            onPick={(shape) => {
+              setElField({ shape }, `el-shape:${id}`)
+              setPop(null)
+            }}
+          />
+        </Popover>
+        <Popover open={pop === "icon"} onClose={closePop("icon")} anchor={iconBtn} width={268} title="Change icon">
+          <IconPicker
+            onPick={(icon) => {
+              setElField({ icon }, `el-icon:${id}`)
+              setPop(null)
+            }}
+          />
+        </Popover>
+        <Popover open={pop === "emoji"} onClose={closePop("emoji")} anchor={emojiBtn} width={300} title="Change emoji">
+          <EmojiPicker
+            onPick={(emoji) => {
+              setElField({ text: emoji }, `el-emoji:${id}`)
+              setPop(null)
+            }}
+          />
+        </Popover>
+      </>
     )
   }
 
@@ -575,7 +736,7 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
         </ToolButton>
       </div>
 
-      <Popover open={pop === "color"} onClose={() => setPop(null)} anchor={colorBtn} width={268} title="Text colour">
+      <Popover open={pop === "color"} onClose={closePop("color")} anchor={colorBtn} width={268} title="Text colour">
         <div className="grid gap-3 p-3">
           <ColorPicker
             value={o.color ?? design.style.ink}
@@ -588,11 +749,11 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
         </div>
       </Popover>
 
-      <Popover open={pop === "style"} onClose={() => setPop(null)} anchor={styleBtn} width={316} title={`${label} style`}>
+      <Popover open={pop === "style"} onClose={closePop("style")} anchor={styleBtn} width={316} title={`${label} style`}>
         <ElementStylePanel k={selected} text={text} />
       </Popover>
 
-      <Popover open={pop === "more"} onClose={() => setPop(null)} anchor={moreBtn} width={240} title="More">
+      <Popover open={pop === "more"} onClose={closePop("more")} anchor={moreBtn} width={240} title="More">
         <div className="grid gap-0.5 p-1.5" onClick={() => setPop(null)}>
           <MenuItem icon={<Copy size={15} />} onClick={copyStyle}>
             Copy style

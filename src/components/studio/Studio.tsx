@@ -17,6 +17,7 @@ import {
   Redo2,
   Ruler,
   Save,
+  Shapes,
   Sun,
   Type,
   Undo2,
@@ -40,6 +41,7 @@ import { ElementHandles } from "./ElementHandles"
 import { CrashLog } from "./CrashLog"
 import { DocTitle } from "./DocTitle"
 import { ExportDialog } from "./ExportDialog"
+import { AddPanel } from "./panels/AddPanel"
 import { DesignsPanel } from "./panels/DesignsPanel"
 import { LayersPanel } from "./panels/LayersPanel"
 import { PhotoPanel } from "./panels/PhotoPanel"
@@ -59,6 +61,7 @@ const TABS = [
   { id: "size", label: "Size", short: "Size", icon: Ruler, Panel: SizePanel },
   { id: "designs", label: "Designs", short: "Files", icon: FolderOpen, Panel: DesignsPanel },
   { id: "layers", label: "Layers", short: "Layers", icon: Layers, Panel: LayersPanel },
+  { id: "add", label: "Add", short: "Add", icon: Shapes, Panel: AddPanel },
 ] as const
 
 type TabId = (typeof TABS)[number]["id"]
@@ -187,7 +190,7 @@ const SHORTCUTS = [
   ["Ctrl E", "Export"],
   ["Ctrl 0", "Fit to screen"],
   ["Ctrl + / −", "Zoom"],
-  ["1 – 7", "Switch panel"],
+  ["1 – 8", "Switch panel"],
   ["Ctrl V", "Paste a photo (Photo panel)"],
   ["?", "Show this list"],
 ]
@@ -276,7 +279,7 @@ function Workspace() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement)?.closest?.("input, textarea, [contenteditable]")
-      if (!e.metaKey && !e.ctrlKey && !e.altKey && !typing && /^[1-7]$/.test(e.key)) {
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && !typing && /^[1-8]$/.test(e.key)) {
         setTab(TABS[Number(e.key) - 1].id)
         return
       }
