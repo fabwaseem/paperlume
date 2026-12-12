@@ -10,13 +10,13 @@ export function Checklist() {
   const items = flatItems(c).slice(0, 5)
   return (
     <div className={s.page} data-surface>
-      <header className={s.head}>
+      <div className={s.head}>
         <div>
           <span className={s.kicker}><T k="areasTitle" /></span>
           <h1 className={s.h1}><T k="headline.lead" /></h1>
         </div>
         {show("photo") && <Photo className={s.photo} alt={c.brand.name} />}
-      </header>
+      </div>
 
       <ul className={s.list}>
         {items.map((it) => (
@@ -29,13 +29,13 @@ export function Checklist() {
         ))}
       </ul>
 
-      <footer className={s.foot}>
+      <div className={s.foot}>
         <div className={s.brand}>
           <Logo size={40} />
           <span><T k="brand.name" /></span>
         </div>
         {show("cta") && <span className={s.cta}><T k="cta.button" /> →</span>}
-      </footer>
+      </div>
     </div>
   )
 }

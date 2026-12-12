@@ -12,7 +12,7 @@ export function Lavender() {
 
   return (
     <div className={s.page} data-surface>
-      <header className={s.nav}>
+      <div className={s.nav}>
         <div className={s.brand}>
           <Logo size={40} className={s.logo} />
           <div>
@@ -21,7 +21,7 @@ export function Lavender() {
           </div>
         </div>
         <span className={s.navButton}><T k="cta.button" /></span>
-      </header>
+      </div>
 
       <section className={s.hero}>
         <div className={s.heroText}>

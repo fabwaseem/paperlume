@@ -9,11 +9,11 @@ export function Minimal() {
   const items = flatItems(c)
   return (
     <div className={s.page} data-surface>
-      <header className={s.top}>
+      <div className={s.top}>
         <span><T k="brand.name" /></span>
         <span><T k="brand.role" /></span>
         <Logo size={40} />
-      </header>
+      </div>
 
       <h1 className={s.h1}>
         <T k="headline.lead" /> <em><T k="headline.accent" /></em>
@@ -54,7 +54,7 @@ export function Minimal() {
         </section>
       )}
 
-      <footer className={s.foot}>
+      <div className={s.foot}>
         <div>
           {show("cta") && <h2><T k="cta.title" /></h2>}
           {show("contact") && (
@@ -66,7 +66,7 @@ export function Minimal() {
           <Socials size={16} className={s.socials} />
         </div>
         {show("qr") && <QR size={110} />}
-      </footer>
+      </div>
     </div>
   )
 }

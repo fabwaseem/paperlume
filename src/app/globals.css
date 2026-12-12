@@ -13,7 +13,7 @@
   --card-2: #f0efe9;
   --fg: #111214;
   --fg-2: #55575c;
-  --fg-3: #8a8b8f;
+  --fg-3: #65666a;
   --hair: rgb(17 18 20 / 0.08);
   --hair-2: rgb(17 18 20 / 0.14);
   --desk: #e9e8e2;
@@ -29,7 +29,7 @@
   --card-2: #25262a;
   --fg: #ecebe4;
   --fg-2: #a9a9a4;
-  --fg-3: #74746f;
+  --fg-3: #8f8f89;
   --hair: rgb(236 235 228 / 0.08);
   --hair-2: rgb(236 235 228 / 0.14);
   --desk: #08090a;
@@ -243,6 +243,9 @@ html {
   ::view-transition-group(*) {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+    /* A looping animation with a near-zero duration still runs; one pass ends it. */
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -329,11 +332,5 @@ html {
   }
   100% {
     scale: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .save-pulse i {
-    animation: none;
   }
 }

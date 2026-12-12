@@ -10,7 +10,7 @@ export function Midnight() {
   const items = flatItems(c).slice(0, 6)
   return (
     <div className={s.page} data-surface>
-      <header className={s.top}>
+      <div className={s.top}>
         <div className={s.brand}>
           <Logo size={44} tone="accent" />
           <div>
@@ -24,7 +24,7 @@ export function Midnight() {
             <T k="badge" />
           </span>
         )}
-      </header>
+      </div>
 
       <section className={s.hero}>
         <div>
@@ -80,7 +80,7 @@ export function Midnight() {
       <Fill />
 
       {show("cta") && (
-        <footer className={s.foot}>
+        <div className={s.foot}>
           <div className={s.footText}>
             <h2><T k="cta.title" /></h2>
             {show("contact") && (
@@ -98,7 +98,7 @@ export function Midnight() {
               <ArrowUpRight size={24} strokeWidth={2.4} aria-hidden />
             </span>
           )}
-        </footer>
+        </div>
       )}
     </div>
   )

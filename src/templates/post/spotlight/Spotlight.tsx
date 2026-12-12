@@ -35,13 +35,13 @@ export function Spotlight() {
       )}
 
       {show("cta") && (
-        <footer className={s.foot}>
+        <div className={s.foot}>
           <span>{show("contact") ? <T k="contact.website" /> : <T k="cta.title" />}</span>
           <span className={s.go}>
             <T k="cta.button" />
             <ArrowUpRight size={26} strokeWidth={2.4} aria-hidden />
           </span>
-        </footer>
+        </div>
       )}
     </div>
   )

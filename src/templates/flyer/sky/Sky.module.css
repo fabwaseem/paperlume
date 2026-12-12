@@ -296,7 +296,7 @@
   opacity: 0.7;
 }
 
-.quote footer {
+.quote .quoteFoot {
   display: flex;
   align-items: center;
   gap: 10px;

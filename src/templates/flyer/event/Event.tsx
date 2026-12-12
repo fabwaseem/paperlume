@@ -9,13 +9,13 @@ export function Event() {
   const { c, show } = useDesign()
   return (
     <div className={s.page} data-surface>
-      <header className={s.top}>
+      <div className={s.top}>
         <div className={s.brand}>
           <Logo size={44} />
           <span><T k="brand.name" /></span>
         </div>
         {show("badge") && <span className={s.badge}><T k="badge" /></span>}
-      </header>
+      </div>
 
       <section className={s.hero}>
         <div className={s.heroText}>
@@ -67,7 +67,7 @@ export function Event() {
 
       <Fill />
 
-      <footer className={s.foot}>
+      <div className={s.foot}>
         <div className={s.footText}>
           {show("cta") && <h2 className={s.cta}><T k="cta.title" /></h2>}
           {show("contact") && (
@@ -83,7 +83,7 @@ export function Event() {
             <span><T k="qr.label" /></span>
           </div>
         )}
-      </footer>
+      </div>
     </div>
   )
 }

@@ -129,7 +129,7 @@ export function Editorial() {
       </section>
 
       {show("contact") && (
-        <footer className={s.footer}>
+        <div className={s.footer}>
           <span>
             <Globe size={22} strokeWidth={1.8} aria-hidden />
             <T k="contact.website" />
@@ -144,7 +144,7 @@ export function Editorial() {
             <Mail size={22} strokeWidth={1.8} aria-hidden />
             <T k="contact.email" />
           </span>
-        </footer>
+        </div>
       )}
       <Socials className={s.socials} size={18} />
     </div>

@@ -14,7 +14,7 @@ import {
 } from "react"
 import { encode } from "uqr"
 import type { Design, Photo as PhotoData } from "@/lib/design"
-import { applyCase, elementCss, getPath } from "@/lib/editor"
+import { applyCase, elementCss, getPath, pathLabel } from "@/lib/editor"
 import type { SectionKey } from "./types"
 
 export { Icon } from "@/lib/icons"
@@ -143,6 +143,21 @@ export function Photo({ className, style, alt = "" }: { className?: string; styl
       className={cls}
       data-k="photo"
       onPointerDown={edit ? () => edit.onSelect("photo", "photo") : undefined}
+      // The photo panel is the mouse-free way to change the photo, but the
+      // photo itself is reachable too: focus it, press Enter, and the
+      // toolbar appears.
+      tabIndex={edit ? 0 : undefined}
+      role={edit ? "button" : undefined}
+      aria-label={edit ? "Photo" : undefined}
+      onKeyDown={
+        edit
+          ? (e) => {
+              if (e.key !== "Enter" && e.key !== " ") return
+              e.preventDefault()
+              edit.onSelect("photo", "photo")
+            }
+          : undefined
+      }
       style={{ overflow: "hidden", ...style, opacity: o?.opacity, rotate: o?.rotate ? `${o.rotate}deg` : undefined }}
     >
       {p.src ? (
@@ -364,6 +379,7 @@ function EditableText({
       contentEditable="plaintext-only"
       suppressContentEditableWarning
       spellCheck={false}
+      aria-label={pathLabel(k)}
       onFocus={() => edit.onSelect(k, "text")}
       onInput={(e: { currentTarget: HTMLElement }) => edit.onText(k, e.currentTarget.innerText.replace(/\n$/, ""))}
       onKeyDown={(e: KeyboardEvent<HTMLElement>) => {

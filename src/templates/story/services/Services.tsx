@@ -11,13 +11,13 @@ export function Services() {
   const areas = c.areas.slice(0, 4)
   return (
     <div className={s.page} data-surface>
-      <header className={s.top}>
+      <div className={s.top}>
         <Logo size={56} />
         <div>
           <b><T k="brand.name" /></b>
           <span><T k="brand.role" /></span>
         </div>
-      </header>
+      </div>
 
       <h1 className={s.h1}><T k="areasTitle" /></h1>
 
@@ -44,11 +44,11 @@ export function Services() {
       <Fill />
 
       {show("cta") && (
-        <footer className={s.foot}>
+        <div className={s.foot}>
           <ChevronUp size={44} strokeWidth={2.5} aria-hidden />
           <b><T k="cta.button" /></b>
           {show("contact") && <span><T k="contact.website" /></span>}
-        </footer>
+        </div>
       )}
     </div>
   )

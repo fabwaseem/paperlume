@@ -12,7 +12,7 @@ export function Intro() {
       {show("photo") && <Photo className={s.photo} alt={c.brand.name} />}
       <div className={s.shade} />
 
-      <header className={s.top}>
+      <div className={s.top}>
         <Logo size={64} tone="accent" />
         {show("badge") && (
           <span className={s.badge}>
@@ -20,7 +20,7 @@ export function Intro() {
             <T k="badge" />
           </span>
         )}
-      </header>
+      </div>
 
       <div className={s.bottom}>
         <p className={s.name}>

@@ -37,6 +37,61 @@ fresh load has nothing on disk until the first edit; and the service worker
 must stay out of tests.
 
 
+## 2026-12-12 — Feature 8: Keyboard-only editing, focus order, screen-reader labels, reduced motion
+
+The editor was already close: the sliders, switches, number fields, and
+the selection toolbar were keyboard-driven and labelled. This feature
+closed the gaps and proved it with an automated audit.
+
+**Keyboard.** A "Skip to design canvas" link is the first tab stop and
+jumps focus to the stage. The photo on the canvas is focusable: Enter
+opens its toolbar, the same as clicking it. `?` opens the shortcuts
+list, which now documents itself. Elements are template-positioned, so
+there is no free move or resize to keyboard-drive; sizing and styling
+happen through the toolbar, which is reachable by Tab after selecting a
+field.
+
+**Screen readers.** Every editable text field on the canvas now carries
+its plain name ("Headline", "Step 2", "Area 1 title"), and the stage is
+a labelled region inside a `main` landmark. A design's header and footer
+strips are now plain `div`s: as `<header>` and `<footer>` they were
+registering as banner and contentinfo landmarks inside the canvas, which
+made landmark navigation nonsense. One CSS rule followed the change
+(Sky's quote attribution).
+
+**Reduced motion.** The global rule now also forces one animation pass
+and instant scrolling, and the redundant save-pulse exception is gone.
+
+**The audit found real issues, and they are fixed.** Axe flagged the
+muted `fg-3` grey at about 3:1 in both themes, so it is darker in light
+mode (`#65666a`, 4.7:1) and lighter in dark mode (`#8f8f89`, 4.7:1),
+measured against every background it sits on. It also flagged the
+export dialog's width and file-name fields as unlabelled: the width
+field takes a spoken name, the file name is now wired to its visible
+label.
+
+- `src/templates/kit.tsx`: spoken names on editable text, keyboard
+  access to the photo.
+- `src/components/studio/Studio.tsx`: skip link, `main` landmark, `?`
+  shortcut.
+- `src/components/studio/Stage.tsx`: the stage is a labelled region and
+  the skip target.
+- `src/app/globals.css`: stronger reduced-motion rule, `fg-3` fixed in
+  both themes.
+- `src/components/studio/ui.tsx`: `NumberField` takes a spoken name for
+  fields under a shared visible label.
+- `src/components/studio/ExportDialog.tsx`: file-name label wired up,
+  width field named.
+- All 13 templates with header/footer strips: plain `div`s now.
+- New `tests/a11y.spec.ts` with `@axe-core/playwright`: axe reports
+  zero violations on the studio and on the export dialog, plus keyboard
+  tests for tabbing, the skip link, field names, and reduced motion.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, all 38 Playwright
+tests pass in 80 s (`pnpm test`). Note: the VM restarted during this
+feature and wiped `/tmp/small-photo.png` (a test fixture on tmpfs); it
+was recreated and the suite re-run green.
+
 ## 2026-12-12 — Feature 7: Contrast checker, plus alt text for exports
 
 Two export-time accessibility pieces, both in the export dialog.

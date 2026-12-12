@@ -9,13 +9,13 @@ export function Numbers() {
   const [hero, ...rest] = c.stats
   return (
     <div className={s.page} data-surface>
-      <header className={s.top}>
+      <div className={s.top}>
         <div className={s.brand}>
           <Logo size={44} />
           <span><T k="brand.name" /></span>
         </div>
         <span className={s.kicker}><T k="brand.role" /></span>
-      </header>
+      </div>
 
       {hero && (
         <section className={s.hero}>
@@ -33,12 +33,12 @@ export function Numbers() {
         ))}
       </section>
 
-      <footer className={s.foot}>
+      <div className={s.foot}>
         <h2>
           <T k="statement.lead" /> <em><T k="statement.accent" /></em>
         </h2>
         {show("contact") && <span className={s.site}><T k="contact.website" /></span>}
-      </footer>
+      </div>
     </div>
   )
 }

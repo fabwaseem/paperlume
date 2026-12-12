@@ -13,13 +13,13 @@ export function Sky() {
   return (
     <div className={s.page} data-surface>
       <section className={s.hero}>
-        <header className={s.top}>
+        <div className={s.top}>
           <div className={s.brand}>
             <Logo size={42} tone="accent" />
             <b><T k="brand.name" /></b>
           </div>
           {show("badge") && <span className={s.badge}><T k="badge" /></span>}
-        </header>
+        </div>
 
         <div className={s.heroGrid}>
           <div className={s.heroText}>
@@ -105,10 +105,10 @@ export function Sky() {
                 <p>
                   <T k="statement.lead" /> <span><T k="statement.accent" /></span>
                 </p>
-                <footer>
+                <div className={s.quoteFoot}>
                   <Logo size={30} tone="accent" />
                   <T k="brand.name" />
-                </footer>
+                </div>
               </blockquote>
             )}
           </section>

@@ -163,6 +163,7 @@ const SHORTCUTS = [
   ["Ctrl + / −", "Zoom"],
   ["1 – 6", "Switch panel"],
   ["Ctrl V", "Paste a photo (Photo panel)"],
+  ["?", "Show this list"],
 ]
 
 /** What the last autosave is doing: saving, saved, or failed. */
@@ -241,6 +242,10 @@ function Workspace() {
       const typing = (e.target as HTMLElement)?.closest?.("input, textarea, [contenteditable]")
       if (!e.metaKey && !e.ctrlKey && !e.altKey && !typing && /^[1-6]$/.test(e.key)) {
         setTab(TABS[Number(e.key) - 1].id)
+        return
+      }
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && !typing && e.key === "?") {
+        setShortcuts(true)
         return
       }
       const mod = e.metaKey || e.ctrlKey
@@ -358,6 +363,12 @@ function Workspace() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
+      <a
+        href="#design-canvas"
+        className="sr-only z-[70] rounded-[12px] bg-fg px-4 py-2.5 text-[13px] font-[700] text-bg focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+      >
+        Skip to design canvas
+      </a>
       {header}
 
       {others.length > 0 && (
@@ -371,7 +382,7 @@ function Workspace() {
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 max-md:flex-col">
+      <main className="flex min-h-0 flex-1 max-md:flex-col">
         {/* Rail: side on tablet and desktop. */}
         <nav className="hidden w-[78px] flex-none flex-col items-center gap-1 border-r border-hair bg-bg py-3 md:flex" aria-label="Panels">
           {TABS.map((t, i) => {
@@ -467,7 +478,7 @@ function Workspace() {
             )
           })}
         </nav>
-      </div>
+      </main>
 
       <Modal open={shortcuts} onClose={() => setShortcuts(false)} label="Keyboard shortcuts" className="w-[min(400px,calc(100vw-32px))] rounded-[28px]">
         <div className="flex items-center justify-between px-6 pt-5">

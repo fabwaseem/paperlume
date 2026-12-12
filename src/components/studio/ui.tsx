@@ -267,6 +267,7 @@ export function NumberField({
   max = Infinity,
   step = 1,
   suffix,
+  ariaLabel,
 }: {
   label?: string
   value: number
@@ -275,6 +276,8 @@ export function NumberField({
   max?: number
   step?: number
   suffix?: string
+  /** Spoken name when the field sits under a shared visible label. */
+  ariaLabel?: string
 }) {
   const id = useId()
   const [draft, setDraft] = useState<string | null>(null)
@@ -324,6 +327,7 @@ export function NumberField({
         <input
           id={id}
           inputMode="decimal"
+          aria-label={label ? undefined : ariaLabel}
           value={draft ?? String(value)}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}

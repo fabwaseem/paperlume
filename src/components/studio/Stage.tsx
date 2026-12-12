@@ -103,6 +103,10 @@ export function Stage({
         pinch.current = null
       }}
       onDoubleClick={(e) => e.target === e.currentTarget && onFitRequest()}
+      id="design-canvas"
+      role="region"
+      aria-label="Design canvas"
+      tabIndex={-1}
       style={{ "--zoom": scale } as React.CSSProperties}
       className="desk pl-editing scroll-thin relative min-h-0 min-w-0 flex-1 overflow-auto [touch-action:pan_x_pan_y]"
     >

@@ -8,10 +8,10 @@ export function Quote() {
   const { c, show } = useDesign()
   return (
     <div className={s.page} data-surface>
-      <header className={s.top}>
+      <div className={s.top}>
         <Logo size={56} />
         {show("badge") && <span className={s.badge}><T k="badge" /></span>}
-      </header>
+      </div>
 
       <div className={s.mark} aria-hidden>
         “
@@ -21,14 +21,14 @@ export function Quote() {
         <T k="statement.lead" /> <span><T k="statement.accent" /></span>
       </h1>
 
-      <footer className={s.author}>
+      <div className={s.author}>
         {show("photo") && <Photo className={s.avatar} alt={c.brand.name} />}
         <div>
           <b data-heading><T k="brand.name" /></b>
           <span><T k="brand.role" /></span>
         </div>
         {show("contact") && <em><T k="contact.website" /></em>}
-      </footer>
+      </div>
     </div>
   )
 }

@@ -1,7 +1,7 @@
 "use client"
 
 import { AlertTriangle, Check, Clipboard, Download, Layers, Loader2, Share2, X } from "lucide-react"
-import { useEffect, useMemo, useState, type RefObject } from "react"
+import { useEffect, useId, useMemo, useState, type RefObject } from "react"
 import { buildAltText } from "@/lib/alttext"
 import type { Design } from "@/lib/design"
 import { canShareFiles, copyImage, download, EXPORT_TYPES, exportDesign, fileNameFor, renderBlob, shareImage, zip, type ExportType } from "@/lib/exporter"
@@ -54,6 +54,7 @@ function ExportBody({ design, canvas, onClose }: Props) {
   const [bleed, setBleed] = useState(false)
   const [marks, setMarks] = useState(false)
   const [filename, setFilename] = useState(fileNameFor(design.name))
+  const fileId = useId()
   const [state, setState] = useState<{ busy: boolean; progress: number; label?: string; done?: string; error?: string }>({ busy: false, progress: 0 })
   const [share] = useState(canShareFiles)
   const [preflight, setPreflight] = useState<PreflightIssue[] | null>(null)
@@ -208,7 +209,7 @@ function ExportBody({ design, canvas, onClose }: Props) {
               ))}
             </div>
             <div className="mt-2">
-              <NumberField value={width} min={200} max={12000} step={10} suffix="px wide" onChange={setWidth} />
+              <NumberField ariaLabel="Export width in pixels" value={width} min={200} max={12000} step={10} suffix="px wide" onChange={setWidth} />
             </div>
             {tooBig && <p className="mt-2 text-[12px] text-amber-600">That’s very large; some browsers can’t draw images this big.</p>}
           </div>
@@ -275,9 +276,9 @@ function ExportBody({ design, canvas, onClose }: Props) {
         </div>
 
         <div>
-          <Label>File name</Label>
+          <Label htmlFor={fileId}>File name</Label>
           <div className={cx(fieldCls, "flex h-11 items-center pr-3 focus-within:border-fg/35 focus-within:bg-card")}>
-            <input value={filename} onChange={(e) => setFilename(fileNameFor(e.target.value) || e.target.value)} className="min-w-0 flex-1 bg-transparent text-[14px] outline-none" />
+            <input id={fileId} value={filename} onChange={(e) => setFilename(fileNameFor(e.target.value) || e.target.value)} className="min-w-0 flex-1 bg-transparent text-[14px] outline-none" />
             <span className="font-mono text-[12px] text-fg-3">.{type === "print" ? "pdf" : type}</span>
           </div>
         </div>

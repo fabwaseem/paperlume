@@ -11,13 +11,13 @@ export function Bento() {
 
   return (
     <div className={s.page} data-surface>
-      <header className={s.bar}>
+      <div className={s.bar}>
         <div className={s.barBrand}>
           <Logo size={34} className={s.barLogo} />
           <span><T k="brand.name" /></span>
         </div>
         <span className={s.barCta}><T k="contact.website" /></span>
-      </header>
+      </div>
 
       <section className={s.hero}>
         <div className={s.heroText}>
