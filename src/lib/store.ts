@@ -5,6 +5,7 @@ import { createJSONStorage, persist } from "zustand/middleware"
 import { getTemplate } from "@/templates/registry"
 import { KINDS } from "@/templates/types"
 import { BASE_STYLE, SAMPLE_CONTENT, uid, type Design } from "./design"
+import { createPaperlumeStorage } from "./storage"
 
 const HISTORY_LIMIT = 100
 /** Edits to one field inside this window are one undo step, so typing a word is one step. */
@@ -182,25 +183,14 @@ export const useStudio = create<Studio>()(
     }),
     {
       name: "paperlume",
-      version: 2,
+      version: 3,
       migrate: (persisted) => {
         const p = persisted as { designs?: Design[]; currentId?: string }
         return { ...p, designs: (p.designs ?? []).map(normalize) } as Studio
       },
-      storage: createJSONStorage(() => ({
-        getItem: (k) => localStorage.getItem(k),
-        removeItem: (k) => localStorage.removeItem(k),
-        setItem: (k, v) => {
-          try {
-            localStorage.setItem(k, v)
-            if (useStudio.getState().saveError) useStudio.setState({ saveError: null })
-          } catch {
-            useStudio.setState({
-              saveError: "Autosave failed: browser storage is full. Delete a design or use smaller images.",
-            })
-          }
-        },
-      })),
+      storage: createJSONStorage(() =>
+        createPaperlumeStorage((message) => useStudio.setState({ saveError: message })),
+      ),
       partialize: (s) => ({ designs: s.designs, currentId: s.currentId }),
       skipHydration: true,
     },

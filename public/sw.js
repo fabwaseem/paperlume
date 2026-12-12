@@ -1,6 +1,6 @@
 /*
  * Paperlume service worker. The editor is one static page and every design
- * lives in localStorage, so once the shell is cached the app works offline.
+ * lives in IndexedDB, so once the shell is cached the app works offline.
  *
  * - Pages: network first, falling back to the cached shell.
  * - Hashed build assets: cache first (their names change when they change).
