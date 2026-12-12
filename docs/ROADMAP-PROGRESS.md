@@ -3,6 +3,74 @@
 Stage 2 ("A real canvas", v0.5) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-13 — Feature 8: Crop on the canvas, image frames and masks, drop-to-swap
+
+Images can now be cropped where they sit. Double-clicking a free
+image element, or the design's photo, opens the crop overlay over
+that image's own box; the toolbar's Crop button does the same. The
+overlay starts from the image's current focal point and zoom, so
+opening it never jumps, and dragging pans the image inside its frame
+while a slider zooms from 1x to 3x. Done commits it as one undo step,
+and so do Escape and leaving the crop any other way, so a stray click
+never loses the work; Reset puts the focal point back in the middle.
+The crop commits only when it changed, so opening and closing
+without touching anything writes nothing.
+
+**Frames and masks.** An image element's toolbar gained a Frame
+picker: Original, Circle, Rounded, Square, Arch and Blob. The mask
+is a border radius on the image's wrapper, so it crops the image
+visually without touching the file, and the picker shows a live
+preview of each shape. The design photo's own shape setting still
+applies to the template photo, unchanged.
+
+**Drop-to-swap.** Dropping an image file on a free image element or
+on the design's photo replaces that image and resets its crop to the
+middle, since the old focal point belongs to the old picture. An
+element that shows the design photo swaps the design photo itself.
+Dropping on empty page adds a new image element centred on the drop
+point and selects it. While a file hovers a swappable image, the
+image is outlined as the drop target. The panel drop zones keep
+working: the page-level handler only claims drops over the desk.
+
+**Two things the tests caught while writing them.** The crop
+controls first rode the bottom of the frame, where they covered the
+centre of a short image and swallowed the drag that started there:
+they sit below the frame now (above it when the frame is at the
+bottom of the screen), so the whole image stays draggable. And the
+drop handler re-encodes files through `imageToDataUrl`, which writes
+JPEG by default, so a swapped image's stored source is a new data
+URL rather than the dropped file verbatim; the tests compare
+accordingly.
+
+- `src/lib/elements.ts`: `ImageMask`, `IMAGE_MASKS` with the radii,
+  `maskRadius`, and `crop` plus `mask` on `CanvasElement`;
+  `resolvePhoto` spreads an element's own crop.
+- `src/lib/editor.ts`: `cropping` state, `"el:<id>"` or `"photo"`.
+- New `src/components/studio/CropOverlay.tsx`: the overlay, the pan
+  and zoom, the commit-on-leave, and the controls.
+- `src/components/ElementNode.tsx`: the mask on the image wrapper,
+  double-click to crop.
+- `src/templates/kit.tsx`: `EditHooks.onCropPhoto`, double-click on
+  the template photo.
+- `src/components/studio/CanvasEditor.tsx`: the Crop and Frame
+  buttons, the Frame popover, the overlay in place of the toolbar
+  while cropping, and the toolbar's Escape standing aside.
+- `src/components/studio/ElementHandles.tsx`: no handles while
+  cropping.
+- `src/components/studio/Stage.tsx`: the drop-to-swap handler with
+  the drop-target outline.
+- `src/templates/canvas.css`: the `[data-drop]` outline.
+- New `tests/image-crop.spec.ts` (9 tests): the crop math and mask
+  radii, panning and zooming with Done committing and undo reverting,
+  double-click to crop with Escape keeping it, Reset, the circle
+  frame, cropping the design photo, swapping an element by drop and
+  adding one on empty page, the drop-target outline, and swapping the
+  design photo by drop.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, all 9
+image-crop tests pass, full Playwright suite 131 passed in 13.6
+min. The 126 visual baselines are unchanged.
+
 ## 2026-12-13 — Feature 7: Rulers, guides, pixel grid, safe-zone overlay
 
 The desk gained a view column in its left margin: rulers, a pixel

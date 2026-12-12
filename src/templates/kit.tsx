@@ -30,6 +30,8 @@ export type EditHooks = {
   onSelect: (path: string | null, kind?: "text" | "photo" | "logo" | "element", additive?: boolean) => void
   /** Writes the literal text of a free element (bound text goes through onText). */
   onElementText?: (id: string, value: string) => void
+  /** Opens the design photo's crop on the canvas. */
+  onCropPhoto?: () => void
 }
 
 type Ctx = { design: Design; density: Density; height: number; edit?: EditHooks }
@@ -147,6 +149,7 @@ export function Photo({ className, style, alt = "" }: { className?: string; styl
       className={cls}
       data-k="photo"
       onPointerDown={edit ? (e) => edit.onSelect("photo", "photo", e.shiftKey) : undefined}
+      onDoubleClick={edit?.onCropPhoto ? () => edit.onCropPhoto!() : undefined}
       // The photo panel is the mouse-free way to change the photo, but the
       // photo itself is reachable too: focus it, press Enter, and the
       // toolbar appears.

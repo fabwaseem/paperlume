@@ -233,6 +233,12 @@
   outline-width: calc(2px / var(--zoom, 1));
 }
 
+/* The image a dragged file will land on. */
+.pl-editing .design [data-drop] {
+  outline: 2px dashed var(--volt, #cfff1a);
+  outline-offset: 3px;
+}
+
 .pl-editing .design [data-k]:focus {
   caret-color: #3b82f6;
 }

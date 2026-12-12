@@ -2,10 +2,10 @@
 
 import { useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent } from "react"
 import type { Design, Photo as PhotoData } from "@/lib/design"
-import { elementName, resolvePhoto, resolveText, type CanvasElement } from "@/lib/elements"
+import { elementName, maskRadius, resolvePhoto, resolveText, type CanvasElement } from "@/lib/elements"
 import { fontStack } from "@/lib/fonts"
 import { Icon } from "@/lib/icons"
-import { pathLabel } from "@/lib/editor"
+import { pathLabel, useEditor } from "@/lib/editor"
 import { PlaceholderArt, QR, type EditHooks } from "@/templates/kit"
 
 /**
@@ -83,8 +83,9 @@ function PhotoImage({ el, design }: { el: CanvasElement; design: Design }) {
   const p: PhotoData & { src: string } = resolvePhoto(el, design)
   const filter = `grayscale(${p.grayscale}) brightness(${p.brightness}) contrast(${p.contrast}) saturate(${p.saturate})`
   const transform = `scale(${p.zoom}) ${p.flip ? "scaleX(-1)" : ""}`
+  const radius = maskRadius(el.mask)
   return (
-    <div style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
+    <div style={{ position: "absolute", inset: 0, overflow: "hidden", borderRadius: radius }}>
       {p.src ? (
         // eslint-disable-next-line @next/next/no-img-element -- exported with the DOM; next/image would route through a loader
         <img
@@ -233,11 +234,14 @@ export function ElementNode({ el, design, edit }: { el: CanvasElement; design: D
   // keeps the press from reaching the stage, so it never clears the
   // selection or starts a marquee.
   const stop = edit && !el.locked ? (e: React.PointerEvent) => { e.stopPropagation() } : undefined
+  // Double-clicking an image opens its crop on the canvas, like any design tool.
+  const crop = edit && !el.locked && el.type === "image" ? () => useEditor.getState().setCropping(`el:${el.id}`) : undefined
   const common = {
     "data-el-id": el.id,
     "data-el-type": el.type,
     style: box,
     onPointerDown: stop,
+    onDoubleClick: crop,
     tabIndex: edit && !el.locked ? 0 : undefined,
     role: edit && !el.locked ? ("button" as const) : undefined,
     "aria-label": edit && !el.locked ? elementName(el) : undefined,

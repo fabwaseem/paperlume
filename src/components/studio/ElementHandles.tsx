@@ -136,7 +136,7 @@ function useFitRect() {
 }
 
 export function ElementHandles() {
-  const { selected, kind } = useEditor()
+  const { selected, kind, cropping } = useEditor()
   const design = useCurrent()
   const id = kind === "element" && selected ? selected.slice(3) : null
   const el = id ? findElement(design.elements, id) : null
@@ -484,7 +484,7 @@ export function ElementHandles() {
     return { x: p.x + Math.sin(theta) * ROTATE_OFFSET, y: p.y - Math.cos(theta) * ROTATE_OFFSET }
   })() : null
 
-  if (!el || el.locked || !rect || !fitRect) return null
+  if (!el || el.locked || !rect || !fitRect || cropping) return null
 
   const toScreen = (lx: number, ly: number) => screenFromLayout(lx, ly, fitRect, pageH)
   const points = corners.map((c) => toScreen(c.lx, c.ly))

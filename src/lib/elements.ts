@@ -19,6 +19,22 @@ import { getPath } from "./editor"
 
 export type ElementKind = "text" | "image" | "shape" | "line" | "icon" | "emoji" | "qr" | "divider" | "group" | "frame"
 
+/** The frame an image is masked to: the same shapes the template photo offers. */
+export type ImageMask = "circle" | "rounded" | "square" | "arch" | "blob"
+
+/** The mask choices, with the border radius each one draws. */
+export const IMAGE_MASKS: { id: ImageMask | "none"; label: string; radius: string }[] = [
+  { id: "none", label: "Original", radius: "0" },
+  { id: "circle", label: "Circle", radius: "50%" },
+  { id: "rounded", label: "Rounded", radius: "calc(36px * var(--r, 1))" },
+  { id: "square", label: "Square", radius: "0" },
+  { id: "arch", label: "Arch", radius: "999px 999px calc(28px * var(--r, 1)) calc(28px * var(--r, 1))" },
+  { id: "blob", label: "Blob", radius: "58% 42% 46% 54% / 46% 52% 48% 54%" },
+]
+
+/** The border radius for a mask, or none. */
+export const maskRadius = (mask?: ImageMask | "none") => IMAGE_MASKS.find((m) => m.id === mask)?.radius
+
 export type BlendMode =
   | "normal"
   | "multiply"
@@ -98,6 +114,10 @@ export type CanvasElement = {
   src?: string
   /** True when the image shows the design's photo (focal point, zoom, filters). */
   photo?: boolean
+  /** This image's own crop: focal point in percent and zoom. Unset means the design photo's. */
+  crop?: { x: number; y: number; zoom: number }
+  /** The frame this image is masked to. Unset is the image as it is. */
+  mask?: ImageMask
   shape?: "rect" | "ellipse" | "triangle" | "star" | "diamond" | "arch" | "blob"
   /** Icon name from the design's icon set, for icon elements. */
   icon?: IconName
@@ -164,10 +184,10 @@ export function resolveText(el: CanvasElement, design: Design): string {
   return el.text ?? ""
 }
 
-/** The photo an image element shows: the design's photo, or its own source. */
+/** The photo an image element shows: the design's photo, or its own source. An element with its own crop uses that focal point and zoom instead of the design photo's. */
 export function resolvePhoto(el: CanvasElement, design: Design): Photo & { src: string } {
   if (el.photo) return design.content.photo
-  return { ...design.content.photo, src: el.src ?? "" }
+  return { ...design.content.photo, src: el.src ?? "", ...(el.crop ?? {}) }
 }
 
 /** Finds an element anywhere in the tree, or null. */

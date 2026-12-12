@@ -57,7 +57,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 | Add elements: text box, shapes, lines and arrows, icons (Lucide/Phosphor), emoji, QR, dividers (done 2026-12-12) | L |
 | Nudge with the arrow keys, duplicate, flip, z-order shortcuts, a context menu (done 2026-12-13) | S |
 | Rulers, guides, a pixel grid, a safe-zone overlay per platform (Instagram, TikTok and YouTube UI) (done 2026-12-13) | M |
-| Crop on the canvas, image frames and masks, swap an image by dropping a new one on it | M |
+| Crop on the canvas, image frames and masks, swap an image by dropping a new one on it (done 2026-12-13) | M |
 | Element blend modes, gradients, borders, effects (shadow, blur, outline, glass) | M |
 | Responsive constraints (pin to edges, scale with the page) so free-form designs still resize | L |
 | Selection and editing with touch gestures on phones: pinch, two-finger rotate, long-press menu | M |

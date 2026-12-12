@@ -4,10 +4,13 @@ import { Maximize } from "lucide-react"
 import { useEffect, useRef, useState, type Ref } from "react"
 import { DesignCanvas } from "@/components/DesignCanvas"
 import type { Design } from "@/lib/design"
-import { rotatedBounds } from "@/lib/elements"
+import { findElement, newElement, rotatedBounds, updateElement } from "@/lib/elements"
 import { BASE_WIDTH, baseHeight, formatOf } from "@/lib/formats"
+import { imageToDataUrl } from "@/lib/images"
 import { measureTemplateLayers } from "@/lib/layers"
 import { useEditor } from "@/lib/editor"
+import { useStudio } from "@/lib/store"
+import { toast } from "@/lib/toast"
 import { useEditHooks } from "./CanvasEditor"
 import { CanvasOverlays } from "./CanvasOverlays"
 import { cx } from "./ui"
@@ -56,6 +59,89 @@ export function Stage({
   const scale = zoom === "fit" ? fit : zoom
 
   useEffect(() => onFit(fit), [fit, onFit])
+
+  // Dropping an image file swaps the image under the pointer: a free
+  // image element, the design's photo, or an empty page, which gains a
+  // new image element at the drop point. The target is outlined while
+  // the file hovers it.
+  const dropTarget = useRef<HTMLElement | null>(null)
+  const markDrop = (node: HTMLElement | null) => {
+    if (dropTarget.current === node) return
+    dropTarget.current?.removeAttribute("data-drop")
+    dropTarget.current = node
+    node?.setAttribute("data-drop", "")
+  }
+  useEffect(() => {
+    const overDesk = (e: DragEvent) => {
+      const t = e.target as HTMLElement | null
+      return t?.closest?.(".desk") ? t : null
+    }
+    const onDragOver = (e: DragEvent) => {
+      const t = overDesk(e)
+      if (!t || ![...(e.dataTransfer?.types ?? [])].includes("Files")) {
+        markDrop(null)
+        return
+      }
+      e.preventDefault()
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy"
+      const node = t.closest?.("[data-el-id], [data-k='photo']") as HTMLElement | null
+      const el = node?.dataset.elId ? findElement(useStudio.getState().design.elements, node.dataset.elId) : null
+      markDrop(node && (el?.type === "image" || node.dataset.k === "photo") ? node : null)
+    }
+    const onDrop = async (e: DragEvent) => {
+      const t = overDesk(e)
+      markDrop(null)
+      if (!t) return
+      const f = [...(e.dataTransfer?.files ?? [])].find((x) => x.type.startsWith("image/"))
+      if (!f) {
+        if ([...(e.dataTransfer?.types ?? [])].includes("Files")) toast("Drop an image file")
+        return
+      }
+      e.preventDefault()
+      const src = await imageToDataUrl(f)
+      const state = useStudio.getState()
+      const node = t.closest?.("[data-el-id], [data-k='photo']") as HTMLElement | null
+      const el = node?.dataset.elId ? findElement(state.design.elements, node.dataset.elId) : null
+      if (node?.dataset.k === "photo" || el?.photo) {
+        state.update((d) => {
+          Object.assign(d.content.photo, { src, x: 50, y: 35, zoom: 1 })
+        }, "photo.src")
+        toast("Photo updated", { tone: "success" })
+        return
+      }
+      if (el?.type === "image") {
+        state.update((d) => {
+          d.elements = updateElement(d.elements, el.id, (e) => ({ ...e, src, crop: { x: 50, y: 50, zoom: 1 } }))
+        }, `el-src:${el.id}`)
+        toast("Image swapped", { tone: "success" })
+        return
+      }
+      const fit = document.querySelector(".desk .pl-fit")?.getBoundingClientRect()
+      if (!fit) return
+      const pageH = baseHeight(formatOf(state.design))
+      const lx = ((e.clientX - fit.left) * BASE_WIDTH) / fit.width
+      const ly = ((e.clientY - fit.top) * pageH) / fit.height
+      const img = newElement("image", {
+        x: Math.round(Math.min(Math.max(lx - 180, 0), BASE_WIDTH - 360)),
+        y: Math.round(Math.min(Math.max(ly - 135, 0), pageH - 270)),
+      })
+      img.src = src
+      state.update((d) => {
+        d.elements = [...d.elements, img]
+      }, "add:image")
+      useEditor.getState().select(`el:${img.id}`, "element")
+      toast("Image added", { tone: "success" })
+    }
+    const onDragLeave = () => markDrop(null)
+    window.addEventListener("dragover", onDragOver)
+    window.addEventListener("dragleave", onDragLeave)
+    window.addEventListener("drop", onDrop)
+    return () => {
+      window.removeEventListener("dragover", onDragOver)
+      window.removeEventListener("dragleave", onDragLeave)
+      window.removeEventListener("drop", onDrop)
+    }
+  }, [])
 
   // Ctrl/⌘ + wheel (and trackpad pinch, which arrives as ctrl + wheel).
   useEffect(() => {

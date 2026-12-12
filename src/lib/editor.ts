@@ -25,6 +25,9 @@ type EditorState = {
   /** Copied element style, for "paste style". */
   clipboard: ElementStyle | null
   setClipboard: (s: ElementStyle | null) => void
+  /** The image being cropped on the canvas: "el:<id>" or "photo" for the design's photo. Null when not cropping. */
+  cropping: string | null
+  setCropping: (c: string | null) => void
 }
 
 export const useEditor = create<EditorState>((set, get) => ({
@@ -51,6 +54,8 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
   clipboard: null,
   setClipboard: (clipboard) => set({ clipboard }),
+  cropping: null,
+  setCropping: (cropping) => set({ cropping }),
 }))
 
 /** Reads "areas.0.items.1.name" from the content. */

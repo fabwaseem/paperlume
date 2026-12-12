@@ -19,10 +19,12 @@ import {
   BringToFront,
   ClipboardPaste,
   Copy,
+  Crop,
   Eye,
   EyeOff,
   FlipHorizontal2,
   FlipVertical2,
+  Frame,
   Group,
   ImagePlus,
   Italic,
@@ -59,6 +61,7 @@ import {
   flattenElements,
   flipElements,
   groupElements,
+  IMAGE_MASKS,
   nudgeElements,
   removeElement,
   reorderElements,
@@ -75,6 +78,7 @@ import { useCurrent, useStudio } from "@/lib/store"
 import { toast } from "@/lib/toast"
 import type { EditHooks } from "@/templates/kit"
 import { FontSelect } from "./panels/StylePanel"
+import { CropOverlay } from "./CropOverlay"
 import { EmojiPicker, IconPicker, ShapePicker } from "./element-pickers"
 import { Button, ColorPicker, cx, justClosed, Label, Popover, Segmented, Slider } from "./ui"
 
@@ -88,6 +92,7 @@ export function useEditHooks(): EditHooks {
         useStudio.getState().update((d) => {
           d.elements = updateElement(d.elements, id, (el) => ({ ...el, text: v }))
         }, `el-text:${id}`),
+      onCropPhoto: () => useEditor.getState().setCropping("photo"),
     }),
     [],
   )
@@ -349,7 +354,7 @@ function GeoField({
  * styles inline, everything else in the style popover.
  */
 export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpenPanel: (tab: "text" | "photo") => void }) {
-  const { selected, kind, select, clipboard, setClipboard, multi } = useEditor()
+  const { selected, kind, select, clipboard, setClipboard, multi, cropping, setCropping } = useEditor()
   const design = useCurrent()
   const rect = useMultiRect(multi)
   const bar = useRef<HTMLDivElement>(null)
@@ -359,7 +364,8 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
   const iconBtn = useRef<HTMLButtonElement>(null)
   const emojiBtn = useRef<HTMLButtonElement>(null)
   const shapeBtn = useRef<HTMLButtonElement>(null)
-  const [pop, setPop] = useState<null | "style" | "color" | "more" | "icon" | "emoji" | "shape">(null)
+  const frameBtn = useRef<HTMLButtonElement>(null)
+  const [pop, setPop] = useState<null | "style" | "color" | "more" | "icon" | "emoji" | "shape" | "frame">(null)
   const [menu, setMenu] = useState<{ x: number; y: number; key: string } | null>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   useSelectionMark(multi)
@@ -417,10 +423,15 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && useEditor.getState().selected && !document.querySelector(":popover-open")) {
-        ;(document.activeElement as HTMLElement | null)?.blur?.()
-        select(null)
-        setMenu(null)
+      if (e.key === "Escape" && !document.querySelector(":popover-open")) {
+        // While cropping, Escape ends the crop; the overlay itself
+        // commits it, so this handler stands aside.
+        if (useEditor.getState().cropping) return
+        if (useEditor.getState().selected) {
+          ;(document.activeElement as HTMLElement | null)?.blur?.()
+          select(null)
+          setMenu(null)
+        }
         return
       }
       // The rest only runs with a free element selected, and never
@@ -676,6 +687,10 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
     const id = selected.slice(3)
     const el = findElement(design.elements, id)
     if (!el) return null
+    // Cropping replaces the toolbar with the crop overlay.
+    if (cropping === selected) {
+      return rect ? <CropOverlay target={selected} rect={rect} /> : null
+    }
     const setGeo = (patch: Partial<{ x: number; y: number; w: number; h: number; rotation: number }>) =>
       useStudio.getState().update((d) => {
         d.elements = updateElement(d.elements, id, (e) => ({ ...e, ...patch, rotation: patch.rotation ?? e.rotation }))
@@ -798,6 +813,17 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
               <Smile size={15} />
             </ToolButton>
           )}
+          {el.type === "image" && (
+            <>
+              <Divider />
+              <ToolButton label="Crop" onClick={() => setCropping(`el:${id}`)}>
+                <Crop size={15} />
+              </ToolButton>
+              <ToolButton ref={frameBtn} label="Frame" onClick={() => !justClosed(frameBtn.current) && setPop(pop === "frame" ? null : "frame")}>
+                <Frame size={15} />
+              </ToolButton>
+            </>
+          )}
           <Divider />
           <ToolButton label="Duplicate (Ctrl+D)" disabled={!isTop} onClick={duplicateSelection}>
             <Copy size={15} />
@@ -883,6 +909,30 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
             }}
           />
         </Popover>
+        <Popover open={pop === "frame"} onClose={closePop("frame")} anchor={frameBtn} width={260} title="Frame">
+          <div className="grid grid-cols-3 gap-1.5 p-2">
+            {IMAGE_MASKS.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                title={m.label}
+                aria-label={`${m.label} frame`}
+                aria-pressed={(el.mask ?? "none") === m.id}
+                onClick={() => {
+                  setElField({ mask: m.id === "none" ? undefined : m.id }, `el-mask:${id}`)
+                  setPop(null)
+                }}
+                className={cx(
+                  "press grid place-items-center gap-1 rounded-[12px] p-2 text-[11px] font-[650] transition-colors",
+                  (el.mask ?? "none") === m.id ? "bg-fg text-bg" : "bg-card-2/60 text-fg-2 hover:bg-card-2 hover:text-fg",
+                )}
+              >
+                <span className="block size-7 bg-[var(--accent)]" style={{ borderRadius: m.radius }} />
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </Popover>
       </>
     )
   }
@@ -891,6 +941,10 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
   const align = o.align ?? "left"
   const weight = o.weight ?? 0
   const label = pathLabel(selected)
+  // Cropping the design's photo replaces its toolbar with the crop overlay.
+  if (cropping === "photo") {
+    return rect ? <CropOverlay target="photo" rect={rect} /> : null
+  }
   const hidePhoto = () =>
     useStudio.getState().update((d) => {
       if (!d.hidden.includes("photo")) d.hidden.push("photo")
@@ -989,6 +1043,9 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
             </>
           ) : (
             <>
+              <ToolButton label="Crop" onClick={() => setCropping("photo")}>
+                <Crop size={15} />
+              </ToolButton>
               <Button size="sm" variant="ghost" onPointerDown={(e) => e.preventDefault()} onClick={() => onOpenPanel("photo")}>
                 <ImagePlus size={14} /> Replace or adjust
               </Button>
