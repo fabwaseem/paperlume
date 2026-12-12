@@ -53,6 +53,47 @@ export type BlendMode =
   | "color"
   | "luminosity"
 
+/** Every blend mode, with the name the picker shows. */
+export const BLEND_MODES: { value: BlendMode; label: string }[] = [
+  { value: "normal", label: "Normal" },
+  { value: "multiply", label: "Multiply" },
+  { value: "screen", label: "Screen" },
+  { value: "overlay", label: "Overlay" },
+  { value: "darken", label: "Darken" },
+  { value: "lighten", label: "Lighten" },
+  { value: "color-dodge", label: "Colour dodge" },
+  { value: "color-burn", label: "Colour burn" },
+  { value: "soft-light", label: "Soft light" },
+  { value: "hard-light", label: "Hard light" },
+  { value: "difference", label: "Difference" },
+  { value: "exclusion", label: "Exclusion" },
+  { value: "hue", label: "Hue" },
+  { value: "saturation", label: "Saturation" },
+  { value: "color", label: "Colour" },
+  { value: "luminosity", label: "Luminosity" },
+]
+
+/** A two-stop linear gradient fill. */
+export type Gradient = { from: string; to: string; angle: number }
+
+/** Gradient presets: the starting point for a shape or frame fill. */
+export const GRADIENT_PRESETS: { name: string; from: string; to: string; angle: number }[] = [
+  { name: "Sunset", from: "#ff7a59", to: "#ff3d81", angle: 135 },
+  { name: "Ocean", from: "#2f7cf6", to: "#38e1c6", angle: 135 },
+  { name: "Violet", from: "#7c5cff", to: "#e14eca", angle: 135 },
+  { name: "Citrus", from: "#f5c518", to: "#ff7a18", angle: 135 },
+  { name: "Forest", from: "#22c55e", to: "#0e7490", angle: 135 },
+  { name: "Rose", from: "#fda4af", to: "#f43f5e", angle: 135 },
+  { name: "Night", from: "#1e293b", to: "#0f172a", angle: 135 },
+  { name: "Candy", from: "#f0abfc", to: "#818cf8", angle: 135 },
+]
+
+/** The CSS for a gradient, optionally faded for a glass fill. */
+export const gradientCss = (g: Gradient, alpha = 1) =>
+  alpha >= 1
+    ? `linear-gradient(${g.angle}deg, ${g.from}, ${g.to})`
+    : `linear-gradient(${g.angle}deg, color-mix(in srgb, ${g.from} ${alpha * 100}%, transparent), color-mix(in srgb, ${g.to} ${alpha * 100}%, transparent))`
+
 /** How an element behaves when the page changes size (Feature 10 fills this in). */
 export type ElementConstraints = {
   left?: boolean
@@ -87,6 +128,32 @@ export type ElementStyle = {
   blur?: number
   /** CSS blend mode against what is beneath. */
   blend?: BlendMode
+  /** A two-stop gradient fill, for shapes and frames. Wins over fill. */
+  gradient?: Gradient
+  /** A ring around the element: colour and width in layout px. */
+  outline?: { color: string; width: number }
+  /** Frosted glass: a translucent fill with a blurred backdrop. Shapes and frames. */
+  glass?: boolean
+}
+
+/** The element's shadow and outline as one box-shadow, or none. */
+export const elementBoxShadow = (s: ElementStyle): string | undefined => {
+  const parts: string[] = []
+  if (s.shadow) parts.push("0 8px 30px rgb(0 0 0 / 0.25)")
+  if (s.outline && s.outline.width > 0) parts.push(`0 0 0 ${s.outline.width}px ${s.outline.color}`)
+  return parts.length ? parts.join(", ") : undefined
+}
+
+/**
+ * The background a shape or frame paints: its gradient, or its fill,
+ * faded for glass. The fallback is the colour used when neither is
+ * set, for frames that always have a ground.
+ */
+export const elementFill = (s: ElementStyle, fallback?: string): string | undefined => {
+  if (s.gradient) return gradientCss(s.gradient, s.glass ? 0.22 : 1)
+  const base = s.fill ?? fallback
+  if (!base) return undefined
+  return s.glass ? `color-mix(in srgb, ${base} 22%, transparent)` : base
 }
 
 export type CanvasElement = {

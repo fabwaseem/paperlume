@@ -40,6 +40,7 @@ import {
   Shapes,
   SlidersHorizontal,
   Smile,
+  Sparkles,
   Strikethrough,
   Trash2,
   Type,
@@ -54,12 +55,15 @@ import type { ElementStyle } from "@/lib/design"
 import { setElementStyle } from "@/lib/element-style"
 import {
   alignElements,
+  BLEND_MODES,
   distributeElements,
   duplicateElements,
   elementName,
   findElement,
   flattenElements,
   flipElements,
+  gradientCss,
+  GRADIENT_PRESETS,
   groupElements,
   IMAGE_MASKS,
   nudgeElements,
@@ -80,7 +84,7 @@ import type { EditHooks } from "@/templates/kit"
 import { FontSelect } from "./panels/StylePanel"
 import { CropOverlay } from "./CropOverlay"
 import { EmojiPicker, IconPicker, ShapePicker } from "./element-pickers"
-import { Button, ColorPicker, cx, justClosed, Label, Popover, Segmented, Slider } from "./ui"
+import { Button, ColorPicker, cx, justClosed, Label, Popover, Segmented, Select, Slider } from "./ui"
 
 /** The hooks a design canvas needs to be edited in place. Stable across renders. */
 export function useEditHooks(): EditHooks {
@@ -365,7 +369,8 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
   const emojiBtn = useRef<HTMLButtonElement>(null)
   const shapeBtn = useRef<HTMLButtonElement>(null)
   const frameBtn = useRef<HTMLButtonElement>(null)
-  const [pop, setPop] = useState<null | "style" | "color" | "more" | "icon" | "emoji" | "shape" | "frame">(null)
+  const effectsBtn = useRef<HTMLButtonElement>(null)
+  const [pop, setPop] = useState<null | "style" | "color" | "more" | "icon" | "emoji" | "shape" | "frame" | "effects">(null)
   const [menu, setMenu] = useState<{ x: number; y: number; key: string } | null>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   useSelectionMark(multi)
@@ -702,6 +707,14 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
     const setElStyle = (patch: Partial<FreeElementStyle>, label: string) =>
       setElField({ style: { ...el.style, ...patch } }, label)
     const s = el.style ?? {}
+    // Blend, blur, shadow, outline, gradient and glass, at a glance.
+    const hasEffects = !!(s.blend || s.blur || s.shadow || s.outline || s.gradient || s.glass)
+    // A border is the stroke for kinds that do not paint one of their own.
+    const borderKind =
+      el.type === "text" || el.type === "image" || el.type === "shape" || el.type === "icon" || el.type === "emoji" || el.type === "qr" || el.type === "frame" || el.type === "group"
+    // Gradients and glass fill a shape or a frame.
+    const fillKind = el.type === "shape" || el.type === "frame"
+    const swatches = [design.style.accent, design.style.accent2, design.style.ink, design.style.paper, "#ffffff", "#000000"]
     // Duplicate and z-order only make sense at the top level: a child
     // of a group has no place in the page's list of its own.
     const isTop = design.elements.some((e) => e.id === id)
@@ -824,6 +837,9 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
               </ToolButton>
             </>
           )}
+          <ToolButton ref={effectsBtn} label="Effects" on={hasEffects} onClick={() => !justClosed(effectsBtn.current) && setPop(pop === "effects" ? null : "effects")}>
+            <Sparkles size={15} />
+          </ToolButton>
           <Divider />
           <ToolButton label="Duplicate (Ctrl+D)" disabled={!isTop} onClick={duplicateSelection}>
             <Copy size={15} />
@@ -931,6 +947,167 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
                 {m.label}
               </button>
             ))}
+          </div>
+        </Popover>
+        <Popover open={pop === "effects"} onClose={closePop("effects")} anchor={effectsBtn} width={320} title="Effects">
+          <div className="grid gap-4 p-3.5">
+            <Select
+              label="Blend mode"
+              value={s.blend ?? "normal"}
+              options={BLEND_MODES}
+              onChange={(blend) => setElStyle({ blend: blend === "normal" ? undefined : blend }, `el-blend:${id}`)}
+            />
+            <Slider
+              label="Blur"
+              value={s.blur ?? 0}
+              min={0}
+              max={20}
+              step={1}
+              defaultValue={0}
+              format={(v) => `${v}px`}
+              onChange={(blur) => setElStyle({ blur: blur === 0 ? undefined : blur }, `el-blur:${id}`)}
+            />
+            <div>
+              <Label>Finish</Label>
+              <div className="flex flex-wrap gap-1">
+                <button
+                  type="button"
+                  aria-pressed={!!s.shadow}
+                  onClick={() => setElStyle({ shadow: s.shadow ? undefined : true }, `el-shadow:${id}`)}
+                  className={cx(
+                    "press flex h-9 items-center gap-1.5 rounded-[12px] px-3 text-[12.5px] font-[650] transition-colors",
+                    s.shadow ? "bg-fg text-bg" : "bg-card-2 text-fg-2 hover:text-fg",
+                  )}
+                >
+                  Shadow
+                </button>
+                {fillKind && (
+                  <button
+                    type="button"
+                    aria-pressed={!!s.glass}
+                    onClick={() => setElStyle({ glass: s.glass ? undefined : true }, `el-glass:${id}`)}
+                    className={cx(
+                      "press flex h-9 items-center gap-1.5 rounded-[12px] px-3 text-[12.5px] font-[650] transition-colors",
+                      s.glass ? "bg-fg text-bg" : "bg-card-2 text-fg-2 hover:text-fg",
+                    )}
+                  >
+                    Glass
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="grid gap-4">
+              <Slider
+                label="Outline width"
+                value={s.outline?.width ?? 0}
+                min={0}
+                max={8}
+                step={1}
+                defaultValue={0}
+                format={(v) => `${v}px`}
+                onChange={(width) => setElStyle({ outline: width === 0 ? undefined : { color: s.outline?.color ?? "#ffffff", width } }, `el-outline:${id}`)}
+              />
+              {s.outline && (
+                <SwatchRow
+                  label="Outline colour"
+                  value={s.outline.color}
+                  swatches={swatches}
+                  onChange={(color) => setElStyle({ outline: color ? { color, width: s.outline!.width } : undefined }, `el-outline-c:${id}`)}
+                />
+              )}
+            </div>
+            {borderKind && (
+              <div className="grid gap-4">
+                <Slider
+                  label="Border width"
+                  value={s.strokeWidth ?? 0}
+                  min={0}
+                  max={12}
+                  step={1}
+                  defaultValue={0}
+                  format={(v) => `${v}px`}
+                  onChange={(strokeWidth) =>
+                    setElStyle(strokeWidth === 0 ? { stroke: undefined, strokeWidth: undefined } : { stroke: s.stroke ?? design.style.ink, strokeWidth }, `el-border:${id}`)
+                  }
+                />
+                {s.stroke && (
+                  <SwatchRow
+                    label="Border colour"
+                    value={s.stroke}
+                    swatches={swatches}
+                    onChange={(stroke) => setElStyle(stroke ? { stroke } : { stroke: undefined, strokeWidth: undefined }, `el-border-c:${id}`)}
+                  />
+                )}
+                <Slider
+                  label="Corner radius"
+                  value={s.radius ?? 0}
+                  min={0}
+                  max={48}
+                  step={1}
+                  defaultValue={0}
+                  format={(v) => `${v}px`}
+                  onChange={(radius) => setElStyle({ radius: radius === 0 ? undefined : radius }, `el-radius:${id}`)}
+                />
+              </div>
+            )}
+            {fillKind && (
+              <div>
+                <Label>Gradient</Label>
+                <div className="grid grid-cols-4 gap-1.5">
+                  <button
+                    type="button"
+                    title="No gradient"
+                    aria-label="No gradient"
+                    aria-pressed={!s.gradient}
+                    onClick={() => setElStyle({ gradient: undefined }, `el-grad:${id}`)}
+                    className={cx(
+                      "press relative grid size-9 place-items-center overflow-hidden rounded-[10px] bg-card-2 ring-2 transition-shadow",
+                      !s.gradient ? "ring-fg" : "ring-transparent",
+                    )}
+                  >
+                    <span className="absolute h-[2px] w-10 rotate-45 bg-red-500/80" />
+                  </button>
+                  {GRADIENT_PRESETS.map((p) => (
+                    <button
+                      key={p.name}
+                      type="button"
+                      title={p.name}
+                      aria-label={`${p.name} gradient`}
+                      aria-pressed={s.gradient?.from === p.from && s.gradient?.to === p.to}
+                      onClick={() => setElStyle({ gradient: { from: p.from, to: p.to, angle: p.angle } }, `el-grad:${id}`)}
+                      className={cx("press size-9 rounded-[10px] ring-2 transition-shadow", s.gradient?.from === p.from && s.gradient?.to === p.to ? "ring-fg" : "ring-transparent")}
+                      style={{ background: gradientCss(p) }}
+                    />
+                  ))}
+                </div>
+                {s.gradient && (
+                  <div className="mt-3 grid gap-4">
+                    <SwatchRow
+                      label="From"
+                      value={s.gradient.from}
+                      swatches={swatches}
+                      onChange={(from) => from && setElStyle({ gradient: { ...s.gradient!, from } }, `el-grad-f:${id}`)}
+                    />
+                    <SwatchRow
+                      label="To"
+                      value={s.gradient.to}
+                      swatches={swatches}
+                      onChange={(to) => to && setElStyle({ gradient: { ...s.gradient!, to } }, `el-grad-t:${id}`)}
+                    />
+                    <Slider
+                      label="Angle"
+                      value={s.gradient.angle}
+                      min={0}
+                      max={360}
+                      step={15}
+                      defaultValue={135}
+                      format={(v) => `${v}°`}
+                      onChange={(angle) => setElStyle({ gradient: { ...s.gradient!, angle } }, `el-grad-a:${id}`)}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </Popover>
       </>

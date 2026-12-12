@@ -3,6 +3,74 @@
 Stage 2 ("A real canvas", v0.5) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-13 — Feature 9: Blend modes, gradients, borders, effects
+
+Every free element now has an Effects popover in its toolbar, next
+to the colour and shape controls. It holds the whole finish of an
+element in one place, and every change there is an ordinary edit, so
+it undoes like any other.
+
+**Blend and blur.** All sixteen CSS blend modes, from Normal to
+Luminosity, in a dropdown; the mode is the element's
+`mix-blend-mode` against what sits beneath it. Blur is a slider
+from 0 to 20 layout pixels, the element's own Gaussian blur.
+
+**Shadow and outline.** Shadow is a toggle for the soft drop shadow
+the model already carried. Outline is new: a ring around the
+element, a width slider up to 8px and a colour from the design
+swatches. The two share one box-shadow, so they stack instead of
+one replacing the other.
+
+**Borders.** The stroke is now the border for every kind that does
+not paint one of its own: text, images, icons, emoji and QR codes
+get a width slider, a colour, and a corner radius, all drawn on the
+element's box. Shapes, frames and groups already drew their stroke,
+so they gain the same width and colour controls in the popover
+without a second border. Lines and dividers are left out: their
+stroke is the line itself. An image's radius falls back to its
+frame mask, so a circle frame keeps its circular border.
+
+**Gradients.** Shapes and frames take a two-stop linear gradient
+that wins over the solid fill: eight presets, custom from and to
+colours from the design swatches, and an angle slider. The rectangle,
+ellipse and arch shapes paint it as a CSS background; the vector
+shapes (triangle, star, diamond, blob) paint it through an SVG
+gradient with the same angle, turned so 0deg points up the way CSS
+reads it.
+
+**Glass.** Shapes and frames take a frosted-glass finish: the fill
+fades to 22% and the backdrop blurs 14px with a little extra
+saturation, so the design shows through the element. The gradient
+fades the same way when glass is on.
+
+**One thing the tests caught while writing them.** The browser
+reports a ring shadow with the colour first, `rgb(...) 0px 0px 0px
+3px`, not last as it is written; the outline assertions match the
+computed order.
+
+- `src/lib/elements.ts`: `BLEND_MODES`, `Gradient`,
+  `GRADIENT_PRESETS`, `gradientCss`, `elementBoxShadow`,
+  `elementFill`, and `gradient`, `outline` and `glass` on
+  `ElementStyle`.
+- `src/components/ElementNode.tsx`: the node box paints blend,
+  blur, the combined shadow and outline, glass backdrop blur, and
+  the border for kinds without one; `ShapeBody` paints gradients
+  (CSS or SVG defs) and fades fills for glass; the photo wrapper
+  takes the corner radius over the mask; frames paint through
+  `elementFill` with the paper fallback.
+- `src/components/studio/CanvasEditor.tsx`: the Effects button and
+  popover in the element toolbar, reusing `Select`, `Slider` and
+  `SwatchRow`.
+- New `tests/element-effects.spec.ts` (7 tests): the effect helpers
+  directly, a blend mode with undo, blur and shadow, the outline
+  ring in two colours, a border and corner radius on text, a
+  gradient preset winning over the fill, and glass blurring the
+  backdrop with a faded fill.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, all 7
+element-effects tests pass, full Playwright suite 138 passed in
+14.5 min. The 126 visual baselines are unchanged.
+
 ## 2026-12-13 — Feature 8: Crop on the canvas, image frames and masks, drop-to-swap
 
 Images can now be cropped where they sit. Double-clicking a free

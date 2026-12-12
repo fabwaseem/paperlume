@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent } from "react"
 import type { Design, Photo as PhotoData } from "@/lib/design"
-import { elementName, maskRadius, resolvePhoto, resolveText, type CanvasElement } from "@/lib/elements"
+import { elementBoxShadow, elementFill, elementName, maskRadius, resolvePhoto, resolveText, type CanvasElement } from "@/lib/elements"
 import { fontStack } from "@/lib/fonts"
 import { Icon } from "@/lib/icons"
 import { pathLabel, useEditor } from "@/lib/editor"
@@ -25,8 +25,10 @@ const SHAPE_POINTS: Record<string, string> = {
 export function ShapeBody({ el }: { el: CanvasElement }) {
   const { fill, stroke, strokeWidth = 2, radius = 0 } = el.style ?? {}
   const shape = el.shape ?? "rect"
+  const s = el.style ?? {}
+  const background = elementFill(s)
   if (shape === "ellipse") {
-    return <div style={{ width: "100%", height: "100%", borderRadius: "50%", background: fill, border: stroke ? `${strokeWidth}px solid ${stroke}` : undefined }} />
+    return <div style={{ width: "100%", height: "100%", borderRadius: "50%", background, border: stroke ? `${strokeWidth}px solid ${stroke}` : undefined }} />
   }
   if (shape === "arch") {
     return (
@@ -35,18 +37,35 @@ export function ShapeBody({ el }: { el: CanvasElement }) {
           width: "100%",
           height: "100%",
           borderRadius: "50% 50% 0 0 / 100% 100% 0 0",
-          background: fill,
+          background,
           border: stroke ? `${strokeWidth}px solid ${stroke}` : undefined,
         }}
       />
     )
   }
+  // The vector shapes paint with SVG, so a gradient needs its own
+  // defs: the same angle as the CSS gradient, turned so 0deg points
+  // up the way CSS reads it.
+  const g = s.gradient
+  const gid = `grad-${el.id}`
+  const paint = g ? `url(#${gid})` : (fill ?? "var(--accent)")
+  const paintOpacity = g || !s.glass ? undefined : 0.22
+  const defs = g ? (
+    <defs>
+      <linearGradient id={gid} gradientTransform={`rotate(${g.angle - 90} 0.5 0.5)`}>
+        <stop offset="0%" stopColor={g.from} stopOpacity={s.glass ? 0.22 : 1} />
+        <stop offset="100%" stopColor={g.to} stopOpacity={s.glass ? 0.22 : 1} />
+      </linearGradient>
+    </defs>
+  ) : null
   if (shape === "blob") {
     return (
       <svg viewBox="0 0 100 100" width="100%" height="100%" preserveAspectRatio="none" aria-hidden>
+        {defs}
         <path
           d="M50 4 C 72 2, 96 20, 97 48 C 98 76, 78 97, 50 97 C 22 97, 3 78, 4 50 C 5 22, 28 6, 50 4 Z"
-          fill={fill ?? "var(--accent)"}
+          fill={paint}
+          fillOpacity={paintOpacity}
           stroke={stroke}
           strokeWidth={stroke ? strokeWidth : undefined}
         />
@@ -56,9 +75,11 @@ export function ShapeBody({ el }: { el: CanvasElement }) {
   if (SHAPE_POINTS[shape]) {
     return (
       <svg viewBox="0 0 100 100" width="100%" height="100%" preserveAspectRatio="none" aria-hidden>
+        {defs}
         <polygon
           points={SHAPE_POINTS[shape]}
-          fill={fill ?? "var(--accent)"}
+          fill={paint}
+          fillOpacity={paintOpacity}
           stroke={stroke}
           strokeWidth={stroke ? strokeWidth : undefined}
           strokeLinejoin="round"
@@ -72,7 +93,7 @@ export function ShapeBody({ el }: { el: CanvasElement }) {
         width: "100%",
         height: "100%",
         borderRadius: radius,
-        background: fill,
+        background,
         border: stroke ? `${strokeWidth}px solid ${stroke}` : undefined,
       }}
     />
@@ -83,7 +104,9 @@ function PhotoImage({ el, design }: { el: CanvasElement; design: Design }) {
   const p: PhotoData & { src: string } = resolvePhoto(el, design)
   const filter = `grayscale(${p.grayscale}) brightness(${p.brightness}) contrast(${p.contrast}) saturate(${p.saturate})`
   const transform = `scale(${p.zoom}) ${p.flip ? "scaleX(-1)" : ""}`
-  const radius = maskRadius(el.mask)
+  // A corner radius rounds the image; without one, the frame mask
+  // still shapes it.
+  const radius = el.style?.radius ?? maskRadius(el.mask)
   return (
     <div style={{ position: "absolute", inset: 0, overflow: "hidden", borderRadius: radius }}>
       {p.src ? (
@@ -221,7 +244,20 @@ export function ElementNode({ el, design, edit }: { el: CanvasElement; design: D
     opacity: el.opacity,
     mixBlendMode: s.blend,
     filter: s.blur ? `blur(${s.blur}px)` : undefined,
-    boxShadow: s.shadow ? "0 8px 30px rgb(0 0 0 / 0.25)" : undefined,
+    boxShadow: elementBoxShadow(s),
+    backdropFilter: s.glass ? "blur(14px) saturate(1.5)" : undefined,
+    // A border is the stroke for kinds that do not paint one of their
+    // own: shapes, lines, dividers, groups and frames already draw it.
+    border:
+      (el.type === "text" || el.type === "image" || el.type === "icon" || el.type === "emoji" || el.type === "qr") && s.stroke
+        ? `${s.strokeWidth ?? 1}px solid ${s.stroke}`
+        : undefined,
+    borderRadius:
+      el.type === "text" || el.type === "icon" || el.type === "emoji" || el.type === "qr"
+        ? s.radius
+        : el.type === "image"
+          ? (s.radius ?? maskRadius(el.mask))
+          : undefined,
     // The layer covers the whole page: only the element itself takes pointer
     // events, so clicks on the template beneath still reach it. Touch does
     // not scroll from an element: a touch drag moves or resizes it instead.
@@ -303,7 +339,7 @@ export function ElementNode({ el, design, edit }: { el: CanvasElement; design: D
           {...common}
           style={{
             ...box,
-            background: el.type === "frame" ? (s.fill ?? "var(--paper)") : undefined,
+            background: el.type === "frame" ? elementFill(s, "var(--paper)") : undefined,
             border: s.stroke ? `${s.strokeWidth ?? 1}px solid ${s.stroke}` : undefined,
             borderRadius: s.radius,
             overflow: el.clip ? "hidden" : undefined,
