@@ -69,7 +69,7 @@ it holds, and that it replaces the current library.
 Verification: `pnpm build` clean, `pnpm lint` clean, all 11 Playwright
 tests pass in 30 s (`pnpm test`).
 
-Commit: (see below)
+Commit: 9837f15
 
 ## 2026-12-12 — Feature 3: Version history per design
 
