@@ -68,4 +68,4 @@ Verification: `pnpm build` clean, `pnpm lint` clean, all 4 Playwright
 tests pass in 23 s (`pnpm test`), and the runner exits on its own with the
 port free afterwards.
 
-Commit: 33dcc8a
+Commit: 7674e81
