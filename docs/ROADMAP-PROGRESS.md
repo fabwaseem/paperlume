@@ -37,6 +37,52 @@ fresh load has nothing on disk until the first edit; and the service worker
 must stay out of tests.
 
 
+## 2026-12-12 — Feature 9: Error boundary with a "copy debug info" report
+
+A crash no longer leaves a blank page or the framework's default error
+screen.
+
+**The boundary.** A route error boundary (`src/app/error.tsx`, per the
+installed Next.js guide, which calls the retry prop `retry` in this
+version) and a root `global-error.tsx` for failures in the layout
+itself. Both show the same fallback: plain words, "Try again", "Reload
+the page", and "Copy debug info". A damaged save is caught too: if the
+stored designs cannot be read at startup, the same screen appears
+instead of failing silently into a blank library.
+
+**The report is private by construction.** It holds the error, the app
+version, the time, the page, and the browser. No designs, no words from
+any design, nothing about the person. Nothing leaves the browser on its
+own: there is no reporting endpoint, and the report only moves when the
+person copies it.
+
+**The optional log.** A "Keep a private crash log" switch, off by
+default, keeps the last five crashes on the device, with a copy button
+per crash and a clear button. It lives in the crash screen and in the
+More menu under "Recent crashes". Errors outside rendering (uncaught
+exceptions, unhandled rejections) are caught by a watcher in the layout,
+toasted once, and logged when the log is on; the same crash is never
+logged twice. The ResizeObserver loop warning is ignored: the browser
+being chatty, not a crash.
+
+One wrinkle worth knowing: the app's Toaster unmounts with the crashed
+tree, so copy feedback on the crash screen lives on the button itself
+("Debug info copied") rather than in a toast.
+
+- New `src/lib/crash.ts`: the report builder, the clipboard copy with a
+  fallback, and the opt-in IndexedDB log.
+- New `src/components/studio/ErrorFallback.tsx`, `CrashLog.tsx`,
+  `CrashWatcher.tsx`; `src/app/error.tsx`, `src/app/global-error.tsx`.
+- `src/components/studio/Studio.tsx`: a failed rehydrate shows the
+  fallback; the More menu gains "Recent crashes".
+- `src/app/layout.tsx`: mounts the watcher.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, all 42 Playwright
+tests pass in 92 s (`pnpm test`). New `tests/crash.spec.ts` covers the
+report's contents and what it leaves out, a genuinely damaged save
+(corrupt `designs` in IndexedDB) showing the crash screen with a working
+copy button, and the log staying empty until it is switched on.
+
 ## 2026-12-12 — Feature 8: Keyboard-only editing, focus order, screen-reader labels, reduced motion
 
 The editor was already close: the sliders, switches, number fields, and

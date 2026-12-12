@@ -33,7 +33,9 @@ import { useTabs } from "@/lib/tabs"
 import { toast } from "@/lib/toast"
 import { Mark, Wordmark } from "./Brand"
 import { EditHint, SelectionToolbar } from "./CanvasEditor"
+import { CrashLog } from "./CrashLog"
 import { DocTitle } from "./DocTitle"
+import { ErrorFallback } from "./ErrorFallback"
 import { ExportDialog } from "./ExportDialog"
 import { DesignsPanel } from "./panels/DesignsPanel"
 import { PhotoPanel } from "./panels/PhotoPanel"
@@ -70,17 +72,23 @@ function useIsPhone() {
 
 export function Studio() {
   const [hydrated, setHydrated] = useState(false)
+  const [loadError, setLoadError] = useState<unknown>(null)
   useEffect(() => {
     // Saved designs load after mount, so the server and first client render match.
-    void Promise.resolve(useStudio.persist.rehydrate()).then(async () => {
-      setHydrated(true)
-      // A stale session flag means the last tab died without closing: the
-      // work is already back (autosave), so this only says so.
-      const check = await beginSession()
-      if (check === "crashed")
-        toast("Paperlume closed unexpectedly last time. Your work was recovered from the last save.", { duration: 8000 })
-      setSaveStatus("saved")
-    })
+    void Promise.resolve(useStudio.persist.rehydrate())
+      .then(async () => {
+        setHydrated(true)
+        // A stale session flag means the last tab died without closing: the
+        // work is already back (autosave), so this only says so.
+        const check = await beginSession()
+        if (check === "crashed")
+          toast("Paperlume closed unexpectedly last time. Your work was recovered from the last save.", { duration: 8000 })
+        setSaveStatus("saved")
+      })
+      .catch((e: unknown) => {
+        // A damaged save must not fail silently into a blank library.
+        setLoadError(e)
+      })
   }, [])
   useServiceWorker()
   useEffect(() => {
@@ -93,6 +101,9 @@ export function Studio() {
     }
   }, [])
 
+  if (loadError) {
+    return <ErrorFallback error={loadError} onRetry={() => location.reload()} />
+  }
   if (!hydrated) {
     return (
       <div className="grid h-dvh place-items-center">
@@ -108,6 +119,7 @@ export function Studio() {
 function MoreMenu({ onShortcuts }: { onShortcuts: () => void }) {
   const btn = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
+  const [crashes, setCrashes] = useState(false)
   const { theme, setTheme } = useTheme()
   const { canInstall, install } = useInstall()
   return (
@@ -148,9 +160,29 @@ function MoreMenu({ onShortcuts }: { onShortcuts: () => void }) {
           >
             <Keyboard size={15} /> Keyboard shortcuts
           </Button>
+          <Button
+            variant="soft"
+            onClick={() => {
+              setOpen(false)
+              setCrashes(true)
+            }}
+          >
+            Recent crashes
+          </Button>
           <p className="text-[11.5px] leading-[1.45] text-fg-3">Works offline. Your designs stay in this browser.</p>
         </div>
       </Popover>
+      <Modal open={crashes} onClose={() => setCrashes(false)} label="Recent crashes" className="w-[min(480px,calc(100vw-32px))] rounded-[28px]">
+        <div className="px-6 pb-6 pt-5">
+          <h2 className="text-[19px] font-[750] tracking-[-0.02em]">Recent crashes</h2>
+          <p className="mt-1 text-[12.5px] leading-[1.5] text-fg-3">
+            Crashes are only kept here when the log is on, and only on this device. Nothing is sent anywhere.
+          </p>
+          <div className="mt-4">
+            <CrashLog />
+          </div>
+        </div>
+      </Modal>
     </>
   )
 }

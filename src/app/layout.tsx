@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next"
 import { Geist_Mono, Urbanist } from "next/font/google"
+import { CrashWatcher } from "@/components/studio/CrashWatcher"
 import { ThemeProvider } from "next-themes"
 import "./globals.css"
 
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+          <CrashWatcher />
           {children}
         </ThemeProvider>
       </body>
