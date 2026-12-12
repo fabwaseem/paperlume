@@ -26,7 +26,10 @@ import { useTheme } from "next-themes"
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { useEditor } from "@/lib/editor"
 import { useInstall, useOnline, useServiceWorker } from "@/lib/pwa"
+import { setSaveStatus, useSaveStatus } from "@/lib/save-state"
+import { beginSession } from "@/lib/session"
 import { useCurrent, useStudio } from "@/lib/store"
+import { useTabs } from "@/lib/tabs"
 import { toast } from "@/lib/toast"
 import { Mark, Wordmark } from "./Brand"
 import { EditHint, SelectionToolbar } from "./CanvasEditor"
@@ -69,7 +72,15 @@ export function Studio() {
   const [hydrated, setHydrated] = useState(false)
   useEffect(() => {
     // Saved designs load after mount, so the server and first client render match.
-    void Promise.resolve(useStudio.persist.rehydrate()).then(() => setHydrated(true))
+    void Promise.resolve(useStudio.persist.rehydrate()).then(async () => {
+      setHydrated(true)
+      // A stale session flag means the last tab died without closing: the
+      // work is already back (autosave), so this only says so.
+      const check = await beginSession()
+      if (check === "crashed")
+        toast("Paperlume closed unexpectedly last time. Your work was recovered from the last save.", { duration: 8000 })
+      setSaveStatus("saved")
+    })
   }, [])
   useServiceWorker()
   useEffect(() => {
@@ -154,6 +165,34 @@ const SHORTCUTS = [
   ["Ctrl V", "Paste a photo (Photo panel)"],
 ]
 
+/** What the last autosave is doing: saving, saved, or failed. */
+function SaveStatus({ updatedAt }: { updatedAt: number }) {
+  const status = useSaveStatus()
+  if (status.state === "saving") {
+    return (
+      <span className="hidden items-center gap-1.5 text-[12px] font-[600] text-fg-3 lg:flex" title="Saving your changes">
+        <i className="round size-1.5 animate-pulse rounded-full bg-amber-500" /> Saving…
+      </span>
+    )
+  }
+  if (status.state === "error") {
+    return (
+      <span className="hidden items-center gap-1.5 text-[12px] font-[600] text-red-500 lg:flex" title="The last save failed">
+        <i className="round size-1.5 rounded-full bg-red-500" /> Couldn’t save
+      </span>
+    )
+  }
+  return (
+    <span
+      key={updatedAt}
+      className="save-pulse hidden items-center gap-1.5 text-[12px] font-[600] text-fg-3 lg:flex"
+      title={status.at ? `Saved ${new Date(status.at).toLocaleTimeString()}` : "Saved in this browser"}
+    >
+      <i className="round size-1.5 rounded-full bg-[#22c55e]" /> Saved
+    </span>
+  )
+}
+
 function Workspace() {
   const design = useCurrent()
   const { undo, redo } = useStudio.getState()
@@ -185,6 +224,17 @@ function Workspace() {
   useEffect(() => {
     if (saveError) toast(saveError, { tone: "error", duration: 8000 })
   }, [saveError])
+
+  // Another tab with the same library open: say so before edits collide.
+  const others = useTabs((s) => s.others)
+  const [initialDesignId] = useState(() => design.id)
+  useEffect(() => {
+    useTabs.getState().start(initialDesignId)
+    return () => useTabs.getState().stop()
+  }, [initialDesignId])
+  useEffect(() => {
+    useTabs.getState().setDesign(design.id)
+  }, [design.id])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -291,9 +341,7 @@ function Workspace() {
         {/* Right: status and actions. */}
         <div className="flex flex-none items-center justify-end gap-1.5 md:gap-2">
           {online ? (
-            <span key={design.updatedAt} className="save-pulse hidden items-center gap-1.5 text-[12px] font-[600] text-fg-3 lg:flex" title="Saved in this browser">
-              <i className="round size-1.5 rounded-full bg-[#22c55e]" /> Saved
-            </span>
+            <SaveStatus updatedAt={design.updatedAt} />
           ) : (
             <span className="hidden items-center gap-1.5 rounded-full bg-card-2 px-2.5 py-1 text-[12px] font-[650] text-fg-2 lg:flex" title="Everything still works offline">
               <WifiOff size={13} /> Offline
@@ -311,6 +359,17 @@ function Workspace() {
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
       {header}
+
+      {others.length > 0 && (
+        <div
+          role="status"
+          className="flex-none border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-center text-[12.5px] font-[600] text-amber-700 dark:text-amber-300"
+        >
+          {others.some((o) => o.designId === design.id)
+            ? "This design is also open in another tab. The last save wins, so keep your edits in one tab."
+            : "Paperlume is also open in another tab. Edits in both tabs can overwrite each other."}
+        </div>
+      )}
 
       <div className="flex min-h-0 flex-1 max-md:flex-col">
         {/* Rail: side on tablet and desktop. */}

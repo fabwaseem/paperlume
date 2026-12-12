@@ -10,7 +10,8 @@ import { dbDelete, dbGet, dbPut, idbSupported } from "./db"
  * - keep the state in IndexedDB instead of localStorage (5 MB cap),
  * - move an old localStorage save into IndexedDB the first time it is read,
  * - not block typing on a multi-megabyte write, so writes are debounced and
- *   flushed when the tab hides or closes.
+ *   flushed when the tab hides or closes,
+ * - report when a save starts and when it lands, so the header can say so.
  *
  * When IndexedDB is missing (very old browsers, some private modes) it falls
  * back to the old localStorage behaviour instead of losing the save.
@@ -55,7 +56,14 @@ export function flushPaperlumeStorage() {
 }
 
 /** The persist storage for the studio store. Call once, at module scope. */
-export function createPaperlumeStorage(onError: (message: string) => void): StateStorage {
+export function createPaperlumeStorage({
+  onError,
+  onStatus,
+}: {
+  onError: (message: string) => void
+  /** Called when a save starts and when it lands (or fails). */
+  onStatus: (state: "saving" | "saved" | "error") => void
+}): StateStorage {
   const useIdb = idbSupported()
   // The newest value per key, whether or not it has reached the disk yet.
   // Reads see it first, so a rehydrate right after a write is never stale.
@@ -63,17 +71,29 @@ export function createPaperlumeStorage(onError: (message: string) => void): Stat
   let timer: ReturnType<typeof setTimeout> | null = null
   let writing: Promise<void> | null = null
   let flushQueued = false
+  let lastError: string | null = null
 
-  const writeOne = async (name: string, value: string) => {
+  const writeOne = async (name: string, value: string): Promise<boolean> => {
     if (useIdb) {
       try {
         await dbPut(name, value)
-        return
+        lastError = null
+        return true
       } catch {
         // IndexedDB failed (full, blocked, gone): try localStorage instead.
       }
     }
-    if (!lsSet(name, value)) onError(FULL_MESSAGE)
+    if (!lsSet(name, value)) {
+      // Reporting the error sets studio state, which schedules another
+      // save, so the same message is only reported once per failure.
+      if (lastError !== FULL_MESSAGE) {
+        lastError = FULL_MESSAGE
+        onError(FULL_MESSAGE)
+      }
+      return false
+    }
+    lastError = null
+    return true
   }
 
   const flush: Flush = async () => {
@@ -89,7 +109,9 @@ export function createPaperlumeStorage(onError: (message: string) => void): Stat
     pending.clear()
     if (entries.length === 0) return
     writing = (async () => {
-      for (const [name, value] of entries) await writeOne(name, value)
+      let ok = true
+      for (const [name, value] of entries) ok = (await writeOne(name, value)) && ok
+      onStatus(ok ? "saved" : "error")
     })()
     try {
       await writing
@@ -137,6 +159,7 @@ export function createPaperlumeStorage(onError: (message: string) => void): Stat
 
     setItem: (name, value) => {
       pending.set(name, value)
+      onStatus("saving")
       schedule()
     },
 

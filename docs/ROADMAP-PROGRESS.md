@@ -36,7 +36,41 @@ taught two things worth keeping: the store only writes on a change, so a
 fresh load has nothing on disk until the first edit; and the service worker
 must stay out of tests.
 
-Commit: fceefbb
+
+## 2026-12-12 — Feature 5: Autosave state, crash recovery, two-tab check
+
+The header no longer claims "Saved" the moment something changes. It now
+says what the autosave is really doing: Saving while a write is in flight,
+Saved once it lands, and Couldn't save if it fails. A tab that dies
+without closing is noticed on the next start ("Paperlume closed
+unexpectedly last time..."), and a second tab with the same library open
+gets a banner before edits in the two tabs overwrite each other.
+
+- `src/lib/storage.ts`: the adapter reports when a save starts and when it
+  lands or fails, and a failing write is only reported once, so the error
+  report cannot schedule another save of its own.
+- New `src/lib/save-state.ts`: the save status lives in its own small
+  store, not the studio store. Persist saves on every studio set, so
+  reporting a save through studio state started another save, which
+  reported again: a stack overflow that left the header stuck on Saving.
+- New `src/lib/session.ts`: a per-tab session flag in IndexedDB with a
+  heartbeat, cleared on a clean exit. A stale flag at startup means the
+  last tab crashed; a fresh one means another tab is alive right now.
+- New `src/lib/tabs.ts`: a BroadcastChannel presence store. Each tab
+  announces the design it has open and heartbeats every few seconds;
+  entries go stale and drop when a tab dies quietly, and a closing tab
+  says goodbye on pagehide (React's unmount cleanup does not run when a
+  page just closes).
+- `src/components/studio/Studio.tsx`: the header status reads the new
+  store, the session check runs after rehydration, and a banner under the
+  header warns when another tab is open, naming the design when it is the
+  same one.
+- New `tests/multi-tab.spec.ts` (3 tests): Saving then Saved after an
+  edit, a second tab announced in the first and cleared when it closes,
+  and a faked crashed session noticed on the next start.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, all 14 Playwright
+tests pass in 37 s (`pnpm test`).
 
 ## 2026-12-12 — Feature 4: Full backup and restore
 
@@ -69,7 +103,6 @@ it holds, and that it replaces the current library.
 Verification: `pnpm build` clean, `pnpm lint` clean, all 11 Playwright
 tests pass in 30 s (`pnpm test`).
 
-Commit: 9837f15
 
 ## 2026-12-12 — Feature 3: Version history per design
 
@@ -99,7 +132,6 @@ and the restore itself is an undo step, so going back never loses anything.
 Verification: `pnpm build` clean, `pnpm lint` clean, all 8 Playwright
 tests pass in 30 s (`pnpm test`).
 
-Commit: fda287c
 
 ## 2026-12-12 — Feature 2: Ask the browser for persistent storage, show how much is used
 
@@ -131,4 +163,3 @@ Verification: `pnpm build` clean, `pnpm lint` clean, all 4 Playwright
 tests pass in 23 s (`pnpm test`), and the runner exits on its own with the
 port free afterwards.
 
-Commit: 7674e81

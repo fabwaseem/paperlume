@@ -5,6 +5,7 @@ import { createJSONStorage, persist } from "zustand/middleware"
 import { getTemplate } from "@/templates/registry"
 import { KINDS } from "@/templates/types"
 import { BASE_STYLE, SAMPLE_CONTENT, uid, type Design } from "./design"
+import { setSaveStatus } from "./save-state"
 import { createPaperlumeStorage } from "./storage"
 
 const HISTORY_LIMIT = 100
@@ -202,7 +203,12 @@ export const useStudio = create<Studio>()(
         return { ...p, designs: (p.designs ?? []).map(normalize) } as Studio
       },
       storage: createJSONStorage(() =>
-        createPaperlumeStorage((message) => useStudio.setState({ saveError: message })),
+        createPaperlumeStorage({
+          onError: (message) => useStudio.setState({ saveError: message }),
+          // The status lives in its own store (see save-state.ts): setting
+          // studio state here would start another save.
+          onStatus: (state) => setSaveStatus(state),
+        }),
       ),
       partialize: (s) => ({ designs: s.designs, currentId: s.currentId }),
       skipHydration: true,
