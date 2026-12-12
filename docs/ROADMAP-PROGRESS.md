@@ -3,6 +3,63 @@
 Stage 2 ("A real canvas", v0.5) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-12 — Feature 3: Layers panel
+
+A new Layers tab lists everything on the page, topmost first: the free
+elements from the tree, then the template's slots. Clicking a row selects
+it on the canvas; the row of the current selection scrolls into view.
+
+**Free elements.** Rows show the kind icon and name, with children nested
+under their group or frame (collapsible). Double-click a name to rename it
+inline. Up and down buttons move the layer within its sibling list, which
+is the paint order: up is toward the front. The eye toggles the element's
+own hidden flag, the lock toggles its locked flag (a locked element cannot
+be dragged, but it can still be selected and unlocked here, which is the
+only way back for one). Search filters both sections at once, keeping a
+parent when one of its children matches.
+
+**Template slots, by measurement.** A template lays its slots out in
+flow, so their boxes only exist in the rendered page: each `[data-k]`
+node inside the stage is measured against the fit box and converted to
+layout pixels, the same space the tree lives in, and listed in reading
+order. Free elements are excluded from the measurement (they sit inside
+`[data-elements]` and carry their own geometry). A hidden slot leaves no
+node behind, so those come from the overrides and the section list
+instead, with no box, and sort last so they can be found and shown again
+from the panel. Hiding a slot writes the same override the toolbar's
+hide does; hiding the photo writes the section list, as before.
+
+**Two small moves that fell out of it.** `setElementStyle` moved from
+`CanvasEditor.tsx` into `src/lib/element-style.ts`, since the panel
+needs the same helper and a panel should not import it out of the
+toolbar's file; the toolbar's behaviour is unchanged. And the panel
+shortcuts are now 1–7, with Layers on 7, after Designs, so the existing
+keys keep their panels.
+
+- New `src/lib/layers.ts`: `measureTemplateLayers` and the
+  `useTemplateLayers` hook (re-measures on design change, page resize,
+  and font loading).
+- New `src/lib/element-style.ts`: the moved `setElementStyle`.
+- `src/lib/elements.ts`: `moveElement`, the pure reorder step.
+- New `src/components/studio/panels/LayersPanel.tsx`: the panel.
+- `src/components/studio/Studio.tsx`: the Layers tab, shortcuts 1–7.
+- `src/components/studio/CanvasEditor.tsx`: imports `setElementStyle`
+  from the lib now.
+- New `tests/layers.spec.ts` (9 tests): the reorder math directly, and
+  through the real editor with a seeded library: the list order, search
+  across both sections, row click selecting element and slot, inline
+  rename, move up changing panel and paint order, hide and show for
+  element and slot, lock blocking a drag until unlocked. Two things the
+  tests caught while writing them: the photo sits above the headline in
+  the editorial layout, so the slot order assertion is by presence, not
+  by a guessed order; and a panel row shares its accessible name with
+  the element on the canvas, so row clicks in the tests scope to the
+  panel.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, all 9 layers tests
+pass, full Playwright suite green, 85 passed (was 76, the 9 new layers
+tests included, the 126 visual baselines unchanged).
+
 ## 2026-12-12 — Feature 2: Free-form layer mode
 
 A selected element can now be moved, resized and rotated by dragging, with snapping and smart guides, or by number in its toolbar.

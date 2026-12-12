@@ -24,6 +24,7 @@ import {
 import { MousePointerClick } from "lucide-react"
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import type { ElementStyle } from "@/lib/design"
+import { setElementStyle } from "@/lib/element-style"
 import { elementName, findElement, updateElement } from "@/lib/elements"
 import { getPath, pathLabel, setPath, useEditor } from "@/lib/editor"
 import { ensureFont, getFont } from "@/lib/fonts"
@@ -32,26 +33,6 @@ import { toast } from "@/lib/toast"
 import type { EditHooks } from "@/templates/kit"
 import { FontSelect } from "./panels/StylePanel"
 import { Button, ColorPicker, cx, justClosed, Label, Popover, Segmented, Slider } from "./ui"
-
-/** Neutral values: setting one of these removes the property instead. */
-const NEUTRAL: Partial<Record<keyof ElementStyle, unknown>> = { size: 1, opacity: 1, rotate: 0, tracking: 0 }
-
-/** Writes part of an element's style; empty and neutral values are removed. */
-export function setElementStyle(k: string, patch: Partial<ElementStyle> | null, coalesce?: string) {
-  useStudio.getState().update((d) => {
-    d.overrides ??= {}
-    if (!patch) {
-      delete d.overrides[k]
-      return
-    }
-    const next: Record<string, unknown> = { ...d.overrides[k], ...patch }
-    for (const [key, v] of Object.entries(next)) {
-      if (v === undefined || v === "" || v === false || NEUTRAL[key as keyof ElementStyle] === v) delete next[key]
-    }
-    if (Object.keys(next).length) d.overrides[k] = next as ElementStyle
-    else delete d.overrides[k]
-  }, coalesce ?? `el:${k}:${Object.keys(patch ?? {}).join()}`)
-}
 
 /** The hooks a design canvas needs to be edited in place. Stable across renders. */
 export function useEditHooks(): EditHooks {

@@ -212,6 +212,27 @@ export function removeElement(elements: CanvasElement[], id: string): CanvasElem
 }
 
 /**
+ * Moves an element one step within its own sibling list. "up" is toward
+ * the front of the page (later in the tree, higher in the Layers panel);
+ * "down" is toward the back. A move at the end of the list is a no-op.
+ */
+export function moveElement(elements: CanvasElement[], id: string, dir: "up" | "down"): CanvasElement[] {
+  const step = dir === "up" ? 1 : -1
+  const move = (list: CanvasElement[]): CanvasElement[] => {
+    const i = list.findIndex((el) => el.id === id)
+    if (i >= 0) {
+      const j = i + step
+      if (j < 0 || j >= list.length) return list
+      const next = [...list]
+      ;[next[i], next[j]] = [next[j], next[i]]
+      return next
+    }
+    return list.map((el) => (el.children ? { ...el, children: move(el.children) } : el))
+  }
+  return move(elements)
+}
+
+/**
  * Returns a new tree with every element scaled by (sx, sy) around its
  * own frame's origin. Resizing a group scales its children the same way,
  * so the group keeps its composition.
