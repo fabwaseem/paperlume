@@ -3,6 +3,29 @@
 Stage 2 ("A real canvas", v0.5) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-12 — Feature 2: Free-form layer mode
+
+A selected element can now be moved, resized and rotated by dragging, with snapping and smart guides, or by number in its toolbar.
+
+**How a drag works.** A drag writes straight to the element's DOM node while it runs, so the canvas never re-renders mid-drag (the auto-fit pass runs on every design change and would jank at pointer speed), and commits once to the store on release, which is one undo step. Commits land on whole layout pixels (and a tenth of a degree), so a drag that lands between pixels leaves no fractional box. A click without movement is not a drag: the element just stays selected. A single click on a text element selects it without focusing it; a second click or double-click edits, like any design tool. Escape mid-drag cancels it and puts the element back. A locked element cannot be dragged.
+
+**Snapping.** The threshold is 6 screen pixels, so it feels the same at any zoom. A move snaps the element's edges and centre to the page edges and centre and to other top-level elements, and draws the snapped lines as rose guides across the whole page. A resize snaps the moving edges the same way. Rotation snaps to right angles within 4 degrees, or to 15 degree steps with Shift. Resize of a rotated element works in its own unrotated frame, Shift keeps the aspect ratio on a corner handle, and resizing a group scales its children proportionally.
+
+**Handles and toolbar.** A top-level element gets 8 resize handles, a rotate handle on a stem above its top edge, and a blue outline through its rotated corners. Children of a group or frame get the outline only and move by dragging. The element toolbar (in the floating toolbar's place) shows the element name, X/Y/W/H/Rotation number fields that commit on blur or Enter, and Done. The handles overlay sits above the toolbar, or the toolbar would cover the rotate handle. Touch drags move instead of scrolling the desk.
+
+**Two things found while building it.** The lint rule for refs does not allow a ref to be touched from anything a JSX handler calls, even through helpers, so the drag session lives in a plain object now (listeners attach the moment a drag starts, not after a re-render, or the first pointer moves would be lost) and the last shown guides live on the session. And a drag that lands a fraction of a pixel off now rounds on commit, which the resize and persistence tests caught.
+
+- New `src/lib/snap.ts`: pure `snapMove`, `snapEdge`, `snapAngle` and the `Guide` type.
+- New `src/components/studio/ElementHandles.tsx`: the overlay, the drag engine, the handles and the guides.
+- `src/lib/elements.ts`: `scaleElements` for resizing a group.
+- `src/components/studio/CanvasEditor.tsx`: the element branch of the floating toolbar (`GeoField` number fields) and the exported `find`/`useAnchorRect` the handles use.
+- `src/components/ElementNode.tsx`: `touch-action: none` on editable free elements.
+- `src/components/studio/Studio.tsx`: renders the handles next to the toolbar.
+- New `tests/layer.spec.ts` (11 tests): the snapping math directly, and through the real editor with a seeded library: drag to move (and one undo returns it), drag near the page centre snaps exactly and shows a guide, a corner handle resizes, the rotate handle turns a quarter turn, the toolbar moves and rotates by number, a locked element stays put, a move persists after Save and a reload.
+- `tests/canvas.spec.ts`: the inline-edit test now double-clicks, since the first click selects.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, full Playwright suite green, 76 passed (was 65, the 11 new layer tests included, the 126 visual baselines unchanged). Screenshots checked by eye: the selected element with its handles and toolbar, and a drag mid-flight with the centre guide showing.
+
 ## 2026-12-12 — Feature 1: Document model
 
 A design is now a template plus a tree of free elements on top of it.

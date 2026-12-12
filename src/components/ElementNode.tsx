@@ -222,8 +222,10 @@ export function ElementNode({ el, design, edit }: { el: CanvasElement; design: D
     filter: s.blur ? `blur(${s.blur}px)` : undefined,
     boxShadow: s.shadow ? "0 8px 30px rgb(0 0 0 / 0.25)" : undefined,
     // The layer covers the whole page: only the element itself takes pointer
-    // events, so clicks on the template beneath still reach it.
+    // events, so clicks on the template beneath still reach it. Touch does
+    // not scroll from an element: a touch drag moves or resizes it instead.
     pointerEvents: edit && !el.locked ? "auto" : undefined,
+    touchAction: edit && !el.locked ? "none" : undefined,
   }
   const select = edit && !el.locked ? () => edit.onSelect(`el:${el.id}`, "element") : undefined
   const common = {

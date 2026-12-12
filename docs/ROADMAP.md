@@ -51,7 +51,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 
 | Feature | Effort |
 |---|---|
-| Free-form layer mode: move, resize and rotate any element, with snapping and smart guides | XL |
+| Free-form layer mode: move, resize and rotate any element, with snapping and smart guides (done 2026-12-12) | XL |
 | Layers panel: rename, reorder, hide, lock, search | M |
 | Multi-select (shift-click and marquee), group and ungroup, align and distribute | M |
 | Add elements: text box, shapes, lines and arrows, icons (Lucide/Phosphor), emoji, QR, dividers | L |

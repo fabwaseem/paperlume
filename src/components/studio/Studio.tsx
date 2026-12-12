@@ -35,6 +35,7 @@ import { toast } from "@/lib/toast"
 import { TEMPLATES } from "@/templates/registry"
 import { Mark, Wordmark } from "./Brand"
 import { EditHint, SelectionToolbar } from "./CanvasEditor"
+import { ElementHandles } from "./ElementHandles"
 import { CrashLog } from "./CrashLog"
 import { DocTitle } from "./DocTitle"
 import { ExportDialog } from "./ExportDialog"
@@ -454,6 +455,7 @@ function Workspace() {
             if (phone) setSheet("half")
           }}
         />
+        <ElementHandles />
 
         {/* Phone: a sheet that slides up from the tab bar. */}
         {phone && (

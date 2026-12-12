@@ -167,7 +167,8 @@ test("elements survive a reload", async ({ page }) => {
 test("a free text element edits inline and the edit persists", async ({ page }) => {
   await openSeed(page)
   const el = page.locator('.desk [data-el-id="el-text-1"]')
-  await el.click()
+  // The first click selects the element; the second click edits it.
+  await el.dblclick()
   await page.keyboard.press("Control+A")
   await page.keyboard.type("Edited words")
   await page.keyboard.press("Escape")

@@ -210,3 +210,19 @@ export function removeElement(elements: CanvasElement[], id: string): CanvasElem
     .filter((el) => el.id !== id)
     .map((el) => (el.children ? { ...el, children: removeElement(el.children, id) } : el))
 }
+
+/**
+ * Returns a new tree with every element scaled by (sx, sy) around its
+ * own frame's origin. Resizing a group scales its children the same way,
+ * so the group keeps its composition.
+ */
+export function scaleElements(elements: CanvasElement[], sx: number, sy: number): CanvasElement[] {
+  return elements.map((el) => ({
+    ...el,
+    x: el.x * sx,
+    y: el.y * sy,
+    w: el.w * sx,
+    h: el.h * sy,
+    children: el.children ? scaleElements(el.children, sx, sy) : undefined,
+  }))
+}

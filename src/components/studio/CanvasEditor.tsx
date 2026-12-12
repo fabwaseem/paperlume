@@ -24,7 +24,7 @@ import {
 import { MousePointerClick } from "lucide-react"
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import type { ElementStyle } from "@/lib/design"
-import { updateElement } from "@/lib/elements"
+import { elementName, findElement, updateElement } from "@/lib/elements"
 import { getPath, pathLabel, setPath, useEditor } from "@/lib/editor"
 import { ensureFont, getFont } from "@/lib/fonts"
 import { useCurrent, useStudio } from "@/lib/store"
@@ -73,6 +73,9 @@ const find = (k: string) =>
     ? document.querySelector<HTMLElement>(`.desk [data-el-id="${CSS.escape(k.slice(3))}"]`)
     : document.querySelector<HTMLElement>(`.desk [data-k="${CSS.escape(k)}"]`)
 
+/** Finds the selected element's node on the canvas, for handles and toolbars. */
+export { find }
+
 /** Marks the selected element on the canvas, and keeps it marked as the design re-renders. */
 function useSelectionMark(selected: string | null) {
   const design = useCurrent()
@@ -83,7 +86,7 @@ function useSelectionMark(selected: string | null) {
 }
 
 /** Follows an element's box on screen while it is selected. */
-function useAnchorRect(selected: string | null) {
+export function useAnchorRect(selected: string | null) {
   const [rect, setRect] = useState<DOMRect | null>(null)
   useEffect(() => {
     if (!selected) return
@@ -143,6 +146,50 @@ function ToolButton({
 
 const Divider = () => <span className="mx-0.5 h-5 w-px flex-none bg-hair" aria-hidden />
 
+/** One number in the element toolbar: position, size or rotation. Commits on blur or Enter. */
+function GeoField({
+  label,
+  ariaLabel,
+  value,
+  onChange,
+  min = -2400,
+  max = 2400,
+  suffix,
+}: {
+  label: string
+  ariaLabel: string
+  value: number
+  onChange: (v: number) => void
+  min?: number
+  max?: number
+  suffix?: string
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = () => {
+    if (draft == null) return
+    const n = Number.parseFloat(draft.replace(",", "."))
+    if (Number.isFinite(n)) onChange(Math.min(max, Math.max(min, Math.round(n))))
+    setDraft(null)
+  }
+  return (
+    <label className="flex h-9 flex-none items-center gap-1 rounded-[10px] px-1.5 text-[12px] font-[650] text-fg-2 hover:bg-card-2">
+      <span className="font-mono text-[11px] text-fg-3">{label}</span>
+      <input
+        aria-label={ariaLabel}
+        inputMode="decimal"
+        value={draft ?? String(value)}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") (e.target as HTMLInputElement).blur()
+        }}
+        className="w-11 bg-transparent text-center font-mono text-[12.5px] tabular-nums outline-none"
+      />
+      {suffix && <span className="font-mono text-[11px] text-fg-3">{suffix}</span>}
+    </label>
+  )
+}
+
 /**
  * The floating toolbar for whatever is selected on the canvas: quick text
  * styles inline, everything else in the style popover.
@@ -196,9 +243,6 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
   }, [select])
 
   if (!selected) return null
-  // Free elements get their own toolbar with the layer mode (Feature 2);
-  // until then selection is only marked on the canvas.
-  if (kind === "element") return null
 
   // Above the element when there is room, otherwise below it; docked on phones.
   const desk = document.querySelector(".desk")?.getBoundingClientRect()
@@ -210,6 +254,54 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
     const top = above > desk.top + 8 ? above : Math.min(rect.bottom + 12, desk.bottom - size.h - 8)
     const left = Math.min(Math.max(desk.left + 8, rect.left + rect.width / 2 - size.w / 2), desk.right - size.w - 8)
     style = { top, left }
+  }
+
+  // Free elements get a geometry toolbar: position, size and rotation
+  // by number, which is also the keyboard path for moving them.
+  if (kind === "element") {
+    const id = selected.slice(3)
+    const el = findElement(design.elements, id)
+    if (!el) return null
+    const setGeo = (patch: Partial<{ x: number; y: number; w: number; h: number; rotation: number }>) =>
+      useStudio.getState().update((d) => {
+        d.elements = updateElement(d.elements, id, (e) => ({ ...e, ...patch, rotation: patch.rotation ?? e.rotation }))
+      }, `el-geo:${id}`)
+    return (
+      <div
+        ref={bar}
+        role="toolbar"
+        aria-label={`Edit ${elementName(el)}`}
+        data-editor-ui
+        style={style}
+        className={cx(
+          "rise fixed z-40 flex items-center gap-0.5 rounded-[18px] bg-card/95 p-1 text-fg shadow-pop ring-1 ring-hair backdrop-blur-xl",
+          !phone && "max-w-[calc(100vw-16px)]",
+        )}
+      >
+        <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
+          <span className="flex h-9 flex-none items-center gap-1.5 rounded-[12px] px-2.5 text-[12px] font-[700] text-fg-2">
+            <MousePointerClick size={14} />
+            <span className="max-w-[120px] truncate max-md:hidden">{elementName(el)}</span>
+          </span>
+          <Divider />
+          <GeoField label="X" ariaLabel="X position" value={Math.round(el.x)} onChange={(x) => setGeo({ x })} />
+          <GeoField label="Y" ariaLabel="Y position" value={Math.round(el.y)} onChange={(y) => setGeo({ y })} />
+          <GeoField label="W" ariaLabel="Width" value={Math.round(el.w)} min={8} onChange={(w) => setGeo({ w })} />
+          <GeoField label="H" ariaLabel="Height" value={Math.round(el.h)} min={8} onChange={(h) => setGeo({ h })} />
+          <GeoField label="Rotation" ariaLabel="Rotation" value={Math.round(el.rotation ?? 0)} min={-180} max={180} suffix="°" onChange={(rotation) => setGeo({ rotation })} />
+        </div>
+        <Divider />
+        <ToolButton
+          label="Done"
+          onClick={() => {
+            ;(document.activeElement as HTMLElement | null)?.blur?.()
+            select(null)
+          }}
+        >
+          <X size={15} />
+        </ToolButton>
+      </div>
+    )
   }
 
   const text = kind === "text"
