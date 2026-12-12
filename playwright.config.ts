@@ -15,9 +15,12 @@ export default defineConfig({
   },
   webServer: {
     // The production build, on a port of its own. Build it first: pnpm build.
-    command: "npx -y pnpm@12.6.0 exec next start -p 3100",
+    // A fresh server every run: a reused one would serve the previous build
+    // after a rebuild, and the page would never hydrate. The binary runs
+    // directly (no npx/pnpm wrapper) so Playwright can kill it on teardown.
+    command: "./node_modules/.bin/next start -p 3100",
     url: "http://localhost:3100",
-    reuseExistingServer: true,
+    reuseExistingServer: false,
     timeout: 60_000,
   },
 })

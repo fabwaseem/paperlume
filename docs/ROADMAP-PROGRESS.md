@@ -37,3 +37,35 @@ fresh load has nothing on disk until the first edit; and the service worker
 must stay out of tests.
 
 Commit: fceefbb
+
+## 2026-12-12 — Feature 2: Ask the browser for persistent storage, show how much is used
+
+The Designs panel now shows a storage meter: how much space the library
+takes against the origin's quota, and whether the browser promises to keep
+it. When it is not persistent yet, a "Keep designs" button asks with
+`navigator.storage.persist()`; the panel also asks once quietly after the
+library loads, since browsers grant persistence on their own terms and a
+"no" costs nothing.
+
+- New `src/lib/persistence.ts`: `getStorageInfo()` (estimate + persisted),
+  `requestPersistence()`, and a `formatBytes` helper.
+- New `src/components/studio/StorageMeter.tsx`: the meter itself, with a
+  progress bar, usage text, and the persistent state or the ask button. It
+  re-reads shortly after designs change, so a save shows up without a
+  reload. Returns nothing when the Storage API is missing.
+- `src/components/studio/panels/DesignsPanel.tsx`: the meter sits between
+  the action buttons and the search, where the library lives.
+- New `tests/persistence.spec.ts`: the meter shows non-zero usage after a
+  save, and the ask ends in either the persistent message or the declined
+  toast, whichever the browser decides.
+- `playwright.config.ts`: the test server now runs the Next binary
+  directly instead of through npx/pnpm, so Playwright can kill it on
+  teardown (the wrapper chain survived and every run hung to the timeout),
+  and it never reuses an existing server, since a stale one serves the
+  previous build after a rebuild and the page never hydrates.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, all 4 Playwright
+tests pass in 23 s (`pnpm test`), and the runner exits on its own with the
+port free afterwards.
+
+Commit: 33dcc8a

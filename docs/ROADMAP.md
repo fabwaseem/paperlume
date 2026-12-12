@@ -28,7 +28,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 | Feature | Why now | Effort |
 |---|---|---|
 | **Move storage from localStorage to IndexedDB/OPFS** (done 2026-12-12) | localStorage tops out around 5 MB, so a few photos fill it | M |
-| Ask the browser for persistent storage, and show how much is used | Keeps the browser from clearing designs | S |
+| **Ask the browser for persistent storage, and show how much is used** (done 2026-12-12) | Keeps the browser from clearing designs | S |
 | Version history per design (snapshots, restore, name a version) | A safety net for everything that comes after | M |
 | Full backup and restore (all designs and assets as one file) | Moving to another device without an account | S |
 | Autosave state, crash recovery, and a check when two tabs edit the same design | Prevents silent overwrites | S |

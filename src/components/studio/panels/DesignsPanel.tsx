@@ -8,6 +8,7 @@ import { useCurrent, useStudio } from "@/lib/store"
 import { toast } from "@/lib/toast"
 import { getTemplate } from "@/templates/registry"
 import { Thumb } from "../Thumb"
+import { StorageMeter } from "../StorageMeter"
 import { Button, cx, fieldCls, PanelHeader, Segmented } from "../ui"
 
 const ago = (t: number) => {
@@ -85,6 +86,8 @@ export function DesignsPanel() {
           }}
         />
       </div>
+
+      <StorageMeter />
 
       <div className="grid gap-2 px-5 pt-4">
         <div className="relative">
