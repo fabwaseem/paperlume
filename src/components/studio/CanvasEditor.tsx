@@ -12,28 +12,38 @@ import {
   AlignStartHorizontal,
   AlignStartVertical,
   AlignVerticalDistributeCenter,
+  ArrowDown,
   ArrowRight,
+  ArrowUp,
   Bold,
+  BringToFront,
   ClipboardPaste,
   Copy,
+  Eye,
   EyeOff,
+  FlipHorizontal2,
+  FlipVertical2,
   Group,
   ImagePlus,
   Italic,
   LayoutGrid,
+  Lock,
   Minus,
   MoreHorizontal,
   MoveHorizontal,
   PanelLeft,
   Plus,
   RotateCcw,
+  SendToBack,
   Shapes,
   SlidersHorizontal,
   Smile,
   Strikethrough,
+  Trash2,
   Type,
   Underline,
   Ungroup,
+  Unlock,
   X,
 } from "lucide-react"
 import { MousePointerClick } from "lucide-react"
@@ -43,14 +53,21 @@ import { setElementStyle } from "@/lib/element-style"
 import {
   alignElements,
   distributeElements,
+  duplicateElements,
   elementName,
   findElement,
+  flattenElements,
+  flipElements,
   groupElements,
+  nudgeElements,
+  removeElement,
+  reorderElements,
   ungroupElement,
   updateElement,
   type AlignEdge,
   type CanvasElement,
   type ElementStyle as FreeElementStyle,
+  type ReorderWhere,
 } from "@/lib/elements"
 import { getPath, pathLabel, setPath, useEditor } from "@/lib/editor"
 import { ensureFont, getFont } from "@/lib/fonts"
@@ -83,6 +100,95 @@ const find = (k: string) =>
 
 /** Finds the selected element's node on the canvas, for handles and toolbars. */
 export { find }
+
+/**
+ * The selection actions, shared by the keyboard, the toolbar and the
+ * context menu. They read fresh store state on every call, so the
+ * keydown handler can use them from a stale closure. Nudge, flip,
+ * hide, lock and delete work on any selected free element, even a
+ * child of a group; duplicate and z-order are top-level only, since
+ * they place elements in the page's list.
+ */
+
+/** Every selected free element, in tree order. */
+function selectedFree(): CanvasElement[] {
+  const design = useStudio.getState().design
+  const multi = useEditor.getState().multi
+  return flattenElements(design.elements).filter((el) => multi.includes(`el:${el.id}`))
+}
+
+/** The selected top-level free elements, in tree order. */
+function selectedTops(): CanvasElement[] {
+  const design = useStudio.getState().design
+  const multi = useEditor.getState().multi
+  return design.elements.filter((el) => multi.includes(`el:${el.id}`))
+}
+
+/** Moves the selection by (dx, dy). One undo step per burst: the key is fixed, so the store merges rapid nudges. */
+function nudgeSelection(dx: number, dy: number) {
+  const ids = selectedFree().map((el) => el.id)
+  if (ids.length === 0) return
+  useStudio.getState().update((d) => {
+    d.elements = nudgeElements(d.elements, ids, dx, dy)
+  }, "nudge")
+}
+
+function duplicateSelection() {
+  const tops = selectedTops()
+  if (tops.length === 0) return
+  const done = duplicateElements(useStudio.getState().design.elements, tops.map((el) => el.id))
+  if (!done) return
+  useStudio.getState().update((d) => {
+    d.elements = done.elements
+  }, `duplicate:${done.newIds.join()}`)
+  useEditor.getState().selectMany(done.newIds.map((id) => `el:${id}`))
+}
+
+function flipSelection(axis: "h" | "v") {
+  const ids = selectedFree().map((el) => el.id)
+  if (ids.length === 0) return
+  const next = flipElements(useStudio.getState().design.elements, ids, axis)
+  if (!next) return
+  useStudio.getState().update((d) => {
+    d.elements = next
+  }, `flip:${axis}`)
+}
+
+function reorderSelection(where: ReorderWhere) {
+  const tops = selectedTops()
+  if (tops.length === 0) return
+  const next = reorderElements(useStudio.getState().design.elements, tops.map((el) => el.id), where)
+  if (!next) return
+  useStudio.getState().update((d) => {
+    d.elements = next
+  }, `z:${where}`)
+}
+
+function deleteSelection() {
+  const ids = selectedFree().map((el) => el.id)
+  if (ids.length === 0) return
+  useStudio.getState().update((d) => {
+    for (const id of ids) d.elements = removeElement(d.elements, id)
+  }, `delete:${ids.join()}`)
+  useEditor.getState().select(null)
+}
+
+function setSelectionHidden(hidden: boolean) {
+  const ids = selectedFree().map((el) => el.id)
+  if (ids.length === 0) return
+  useStudio.getState().update((d) => {
+    for (const id of ids) d.elements = updateElement(d.elements, id, (el) => ({ ...el, hidden }))
+  }, `hide:${ids.join()}`)
+  if (hidden) useEditor.getState().select(null)
+}
+
+function setSelectionLocked(locked: boolean) {
+  const ids = selectedFree().map((el) => el.id)
+  if (ids.length === 0) return
+  useStudio.getState().update((d) => {
+    for (const id of ids) d.elements = updateElement(d.elements, id, (el) => ({ ...el, locked }))
+  }, `lock:${ids.join()}`)
+}
 
 /** Marks the selected elements on the canvas, and keeps them marked as the design re-renders. */
 function useSelectionMark(multi: string[]) {
@@ -254,8 +360,12 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
   const emojiBtn = useRef<HTMLButtonElement>(null)
   const shapeBtn = useRef<HTMLButtonElement>(null)
   const [pop, setPop] = useState<null | "style" | "color" | "more" | "icon" | "emoji" | "shape">(null)
+  const [menu, setMenu] = useState<{ x: number; y: number; key: string } | null>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   useSelectionMark(multi)
+
+  /** The selected top-level free elements, in tree order. */
+  const tops = design.elements.filter((el) => multi.includes(`el:${el.id}`))
 
   // Closes one popover without clobbering another that opened since:
   // the native toggle event fires after the click that switched
@@ -272,6 +382,12 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
     setPopFor(selected)
     if (pop !== null) setPop(null)
   }
+
+  // The menu belongs to the element it opened on: once that element
+  // leaves the selection, the menu goes with it. The key travels with
+  // the menu, so the right-click that opens it (select, then set menu,
+  // in one batch) does not close it again on the same render.
+  if (menu && !multi.includes(menu.key)) setMenu(null)
 
   const o: ElementStyle = (selected && design.overrides?.[selected]) || {}
   const set = (patch: Partial<ElementStyle>) => selected && setElementStyle(selected, patch)
@@ -304,12 +420,92 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
       if (e.key === "Escape" && useEditor.getState().selected && !document.querySelector(":popover-open")) {
         ;(document.activeElement as HTMLElement | null)?.blur?.()
         select(null)
+        setMenu(null)
+        return
+      }
+      // The rest only runs with a free element selected, and never
+      // while typing: arrows move the caret in text, and the number
+      // fields use them too. A popover owns the keys while it is open.
+      const typing = (e.target as HTMLElement)?.closest?.("input, textarea, [contenteditable]")
+      if (typing || document.querySelector(":popover-open")) return
+      const { multi } = useEditor.getState()
+      if (!multi.some((k) => k.startsWith("el:"))) return
+      const mod = e.metaKey || e.ctrlKey
+      if (mod && !e.shiftKey && e.key.toLowerCase() === "d") {
+        e.preventDefault()
+        duplicateSelection()
+        return
+      }
+      if (mod && (e.key === "]" || e.key === "}")) {
+        e.preventDefault()
+        reorderSelection(e.shiftKey ? "front" : "forward")
+        return
+      }
+      if (mod && (e.key === "[" || e.key === "{")) {
+        e.preventDefault()
+        reorderSelection(e.shiftKey ? "back" : "backward")
+        return
+      }
+      if (mod || e.altKey) return
+      if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault()
+        deleteSelection()
+        return
+      }
+      if (e.shiftKey && e.key.toLowerCase() === "h") {
+        flipSelection("h")
+        return
+      }
+      if (e.shiftKey && e.key.toLowerCase() === "v") {
+        flipSelection("v")
+        return
+      }
+      const step = e.shiftKey ? 10 : 1
+      const moves: Record<string, [number, number]> = {
+        ArrowLeft: [-step, 0],
+        ArrowRight: [step, 0],
+        ArrowUp: [0, -step],
+        ArrowDown: [0, step],
+      }
+      const move = moves[e.key]
+      if (move) {
+        e.preventDefault()
+        nudgeSelection(move[0], move[1])
       }
     }
     // Capture phase: runs before Escape closes an open popover, so one press closes one thing.
     window.addEventListener("keydown", onKey, true)
     return () => window.removeEventListener("keydown", onKey, true)
   }, [select])
+
+  // Right-click on a free element selects it (keeping a multi-select
+  // it is already part of) and opens the menu at the cursor. Anywhere
+  // else the browser menu shows and ours closes. The drag listener
+  // ignores non-left buttons, so a right press never starts a drag.
+  useEffect(() => {
+    const onMenu = (e: MouseEvent) => {
+      const t = (e.target as HTMLElement).closest?.("[data-el-id]") as HTMLElement | null
+      if (!t || !document.querySelector(".desk")?.contains(t)) {
+        setMenu(null)
+        return
+      }
+      e.preventDefault()
+      const key = `el:${t.dataset.elId!}`
+      const { multi, select: sel } = useEditor.getState()
+      if (!multi.includes(key)) sel(key, "element")
+      setMenu({ x: e.clientX, y: e.clientY, key })
+    }
+    const onDown = (e: PointerEvent) => {
+      // A press anywhere else closes the menu; a press inside it runs its item.
+      if (!(e.target as HTMLElement).closest?.("[data-context-menu]")) setMenu(null)
+    }
+    window.addEventListener("contextmenu", onMenu)
+    window.addEventListener("pointerdown", onDown, true)
+    return () => {
+      window.removeEventListener("contextmenu", onMenu)
+      window.removeEventListener("pointerdown", onDown, true)
+    }
+  }, [])
 
   if (!selected) return null
 
@@ -325,11 +521,61 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
     style = { top, left }
   }
 
+  // The context menu for the selection: every action the toolbar and
+  // the shortcuts offer, at the cursor. It rides along with whichever
+  // toolbar branch is showing below.
+  const anyVisible = tops.some((el) => !el.hidden)
+  const anyUnlocked = tops.some((el) => !el.locked)
+  const menuEl =
+    menu && tops.length > 0 ? (
+      <div
+        role="menu"
+        data-context-menu
+        data-editor-ui
+        style={{ top: Math.min(menu.y, window.innerHeight - 360), left: Math.min(menu.x, window.innerWidth - 232) }}
+        className="rise fixed z-[60] w-[220px] rounded-[16px] bg-card/95 p-1.5 text-fg shadow-pop ring-1 ring-hair backdrop-blur-xl"
+        onClick={() => setMenu(null)}
+      >
+        <MenuItem icon={<Copy size={15} />} onClick={duplicateSelection}>
+          Duplicate <span className="ml-auto font-mono text-[11px] text-fg-3">Ctrl D</span>
+        </MenuItem>
+        <MenuItem icon={<FlipHorizontal2 size={15} />} onClick={() => flipSelection("h")}>
+          Flip horizontal <span className="ml-auto font-mono text-[11px] text-fg-3">Shift H</span>
+        </MenuItem>
+        <MenuItem icon={<FlipVertical2 size={15} />} onClick={() => flipSelection("v")}>
+          Flip vertical <span className="ml-auto font-mono text-[11px] text-fg-3">Shift V</span>
+        </MenuItem>
+        <div className="mx-2 my-1 h-px bg-hair" aria-hidden />
+        <MenuItem icon={<BringToFront size={15} />} onClick={() => reorderSelection("front")}>
+          Bring to front <span className="ml-auto font-mono text-[11px] text-fg-3">Ctrl Shift ]</span>
+        </MenuItem>
+        <MenuItem icon={<ArrowUp size={15} />} onClick={() => reorderSelection("forward")}>
+          Send forward <span className="ml-auto font-mono text-[11px] text-fg-3">Ctrl ]</span>
+        </MenuItem>
+        <MenuItem icon={<ArrowDown size={15} />} onClick={() => reorderSelection("backward")}>
+          Send backward <span className="ml-auto font-mono text-[11px] text-fg-3">Ctrl [</span>
+        </MenuItem>
+        <MenuItem icon={<SendToBack size={15} />} onClick={() => reorderSelection("back")}>
+          Send to back <span className="ml-auto font-mono text-[11px] text-fg-3">Ctrl Shift [</span>
+        </MenuItem>
+        <div className="mx-2 my-1 h-px bg-hair" aria-hidden />
+        <MenuItem icon={anyVisible ? <EyeOff size={15} /> : <Eye size={15} />} onClick={() => setSelectionHidden(anyVisible)}>
+          {anyVisible ? "Hide" : "Show"}
+        </MenuItem>
+        <MenuItem icon={anyUnlocked ? <Lock size={15} /> : <Unlock size={15} />} onClick={() => setSelectionLocked(anyUnlocked)}>
+          {anyUnlocked ? "Lock" : "Unlock"}
+        </MenuItem>
+        <div className="mx-2 my-1 h-px bg-hair" aria-hidden />
+        <MenuItem icon={<Trash2 size={15} />} onClick={deleteSelection} danger>
+          Delete <span className="ml-auto font-mono text-[11px] text-fg-3">Delete</span>
+        </MenuItem>
+      </div>
+    ) : null
+
   // Several selected at once: align, distribute and group. Those only
   // apply to top-level free elements; template slots can be selected
   // together but have no geometry of their own to arrange.
   if (multi.length > 1) {
-    const tops = design.elements.filter((el) => multi.includes(`el:${el.id}`))
     const topIds = tops.map((el) => el.id)
     const canAlign = tops.length >= 2
     const canDistribute = tops.length >= 3
@@ -352,10 +598,12 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
       select(`el:${g.groupId}`, "element")
     }
     return (
-      <div
-        ref={bar}
-        role="toolbar"
-        aria-label={`${multi.length} selected`}
+      <>
+        {menuEl}
+        <div
+          ref={bar}
+          role="toolbar"
+          aria-label={`${multi.length} selected`}
         data-editor-ui
         style={style}
         className={cx(
@@ -395,18 +643,26 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
           <ToolButton label="Group" disabled={!canAlign} onClick={applyGroup}>
             <Group size={15} />
           </ToolButton>
+          <Divider />
+          <ToolButton label="Duplicate" disabled={tops.length === 0} onClick={duplicateSelection}>
+            <Copy size={15} />
+          </ToolButton>
+          <ToolButton label="Delete" disabled={tops.length === 0} onClick={deleteSelection}>
+            <Trash2 size={15} />
+          </ToolButton>
         </div>
         <Divider />
-        <ToolButton
-          label="Done"
-          onClick={() => {
-            ;(document.activeElement as HTMLElement | null)?.blur?.()
-            select(null)
-          }}
-        >
-          <X size={15} />
-        </ToolButton>
-      </div>
+          <ToolButton
+            label="Done"
+            onClick={() => {
+              ;(document.activeElement as HTMLElement | null)?.blur?.()
+              select(null)
+            }}
+          >
+            <X size={15} />
+          </ToolButton>
+        </div>
+      </>
     )
   }
 
@@ -431,6 +687,9 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
     const setElStyle = (patch: Partial<FreeElementStyle>, label: string) =>
       setElField({ style: { ...el.style, ...patch } }, label)
     const s = el.style ?? {}
+    // Duplicate and z-order only make sense at the top level: a child
+    // of a group has no place in the page's list of its own.
+    const isTop = design.elements.some((e) => e.id === id)
     // The colour this kind paints with: fill for shapes, stroke for
     // lines and dividers, colour for text and icons. A CSS variable
     // default does not parse as a hex, so the picker falls back to the
@@ -539,6 +798,22 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
               <Smile size={15} />
             </ToolButton>
           )}
+          <Divider />
+          <ToolButton label="Duplicate (Ctrl+D)" disabled={!isTop} onClick={duplicateSelection}>
+            <Copy size={15} />
+          </ToolButton>
+          <ToolButton label="Flip horizontal (Shift+H)" onClick={() => flipSelection("h")}>
+            <FlipHorizontal2 size={15} />
+          </ToolButton>
+          <ToolButton label="Flip vertical (Shift+V)" onClick={() => flipSelection("v")}>
+            <FlipVertical2 size={15} />
+          </ToolButton>
+          <ToolButton label="Bring to front (Ctrl+Shift+])" disabled={!isTop} onClick={() => reorderSelection("front")}>
+            <BringToFront size={15} />
+          </ToolButton>
+          <ToolButton label="Send to back (Ctrl+Shift+[)" disabled={!isTop} onClick={() => reorderSelection("back")}>
+            <SendToBack size={15} />
+          </ToolButton>
         </div>
         <Divider />
         {el.type === "group" && (
@@ -574,6 +849,7 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
     return (
       <>
         {toolbar}
+        {menuEl}
         <Popover open={pop === "color"} onClose={closePop("color")} anchor={colorBtn} width={268} title={colorLabel}>
           <div className="grid gap-3 p-3">
             <ColorPicker
@@ -649,6 +925,7 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
 
   return (
     <>
+      {menuEl}
       <div
         ref={bar}
         role="toolbar"

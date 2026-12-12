@@ -192,6 +192,12 @@ const SHORTCUTS = [
   ["Ctrl + / −", "Zoom"],
   ["1 – 8", "Switch panel"],
   ["Ctrl V", "Paste a photo (Photo panel)"],
+  ["Arrow keys", "Nudge selection (Shift = 10 px)"],
+  ["Ctrl D", "Duplicate selection"],
+  ["Shift H / Shift V", "Flip horizontal / vertical"],
+  ["Ctrl ] / Ctrl [", "Bring forward / Send backward"],
+  ["Ctrl Shift ] / Ctrl Shift [", "Bring to front / Send to back"],
+  ["Delete", "Delete selection"],
   ["?", "Show this list"],
 ]
 

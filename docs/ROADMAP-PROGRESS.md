@@ -3,6 +3,48 @@
 Stage 2 ("A real canvas", v0.5) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-13 — Feature 6: Nudge, duplicate, flip, z-order, context menu
+
+The selection can now be edited without reaching for the mouse.
+Arrow keys nudge the selected free elements by 1px, Shift by 10px,
+and a held key stays one undo step: the nudge update key is fixed,
+so the store merges rapid nudges. Ctrl+D duplicates the selection,
+Shift+H and Shift+V flip it, Ctrl+]/[ send it one step forward or
+back, Ctrl+Shift+]/[ take it to the front or back, and Delete removes
+it. All of them skip while typing, so arrows still move the caret in
+text and the number fields keep their own keys.
+
+A right-click on a free element opens a context menu at the cursor
+with all of the above, plus Hide/Show and Lock/Unlock. It keeps a
+multi-selection the element is already part of, and it closes on a
+press elsewhere, on Escape, and when its element leaves the
+selection. A right-click on empty page opens no menu: the browser
+menu shows instead. Duplicate and the toolbar's flip and z-order
+buttons sit in the selection toolbar too; the multi-selection toolbar
+gained Duplicate and Delete. Duplicate and z-order are top-level
+only, since they place elements in the page's list; nudge, flip,
+hide, lock and delete work on children of a group as well.
+
+- `src/lib/elements.ts`: `nudgeElements`, `duplicateElements`,
+  `flipElements`, `reorderElements`.
+- `src/components/studio/CanvasEditor.tsx`: the selection actions
+  (shared by the keyboard, the toolbar and the menu), the extended
+  keydown handler, the context-menu listener and menu, and the
+  toolbar buttons.
+- `src/components/studio/Studio.tsx`: the new rows in the shortcuts
+  list.
+- New `tests/edit-actions.spec.ts` (11 tests): the four helpers
+  directly, and through the real editor with a seeded library: nudge
+  by 1 and by 10, duplicate and its copy selected, flip on and off,
+  z-order through the stack, Delete, the menu duplicating and
+  closing on Escape, no menu on empty page, and the menu hiding with
+  undo bringing the element back.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, all 11
+edit-actions tests pass, full Playwright suite green, 114 passed
+(was 103, the 11 new edit-actions tests; the 126 visual baselines
+unchanged).
+
 ## 2026-12-12 — Feature 5: Add elements
 
 A new Add tab (8th, after Layers, shortcut 8) drops a free element in

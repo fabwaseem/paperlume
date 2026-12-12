@@ -387,6 +387,110 @@ export function distributeElements(elements: CanvasElement[], ids: string[], axi
 }
 
 /**
+ * Moves elements by (dx, dy) in their own parent's space: top-level
+ * elements and children of a group or frame alike. Rounds, so a nudge
+ * never leaves a fractional box.
+ */
+export function nudgeElements(elements: CanvasElement[], ids: string[], dx: number, dy: number): CanvasElement[] {
+  return elements.map((el) => {
+    if (ids.includes(el.id)) return { ...el, x: Math.round(el.x + dx), y: Math.round(el.y + dy) }
+    if (el.children) return { ...el, children: nudgeElements(el.children, ids, dx, dy) }
+    return el
+  })
+}
+
+/** A copy of an element with fresh ids all the way down. */
+function cloneWithIds(el: CanvasElement): CanvasElement {
+  return {
+    ...el,
+    id: uid(),
+    children: el.children?.map(cloneWithIds),
+  }
+}
+
+/**
+ * Duplicates top-level elements: each copy sits 24px down-right of
+ * its original and right after it in the tree, so it lands on top of
+ * the original. Returns the new tree and the copies' ids, or null
+ * when nothing was picked.
+ */
+export function duplicateElements(elements: CanvasElement[], ids: string[]): { elements: CanvasElement[]; newIds: string[] } | null {
+  const picked = elements.filter((el) => ids.includes(el.id))
+  if (picked.length === 0) return null
+  const copies = picked.map((el) => {
+    const copy = cloneWithIds(el)
+    copy.name = `${elementName(el)} copy`
+    copy.x = el.x + 24
+    copy.y = el.y + 24
+    return copy
+  })
+  const next: CanvasElement[] = []
+  const newIds: string[] = []
+  for (const el of elements) {
+    next.push(el)
+    const i = picked.indexOf(el)
+    if (i >= 0) {
+      next.push(copies[i])
+      newIds.push(copies[i].id)
+    }
+  }
+  return { elements: next, newIds }
+}
+
+/**
+ * Toggles a flip on the picked elements, wherever they sit in the
+ * tree. Returns null when nothing was picked.
+ */
+export function flipElements(elements: CanvasElement[], ids: string[], axis: "h" | "v"): CanvasElement[] | null {
+  if (!flattenElements(elements).some((el) => ids.includes(el.id))) return null
+  const flip = (list: CanvasElement[]): CanvasElement[] =>
+    list.map((el) => {
+      if (ids.includes(el.id)) return axis === "h" ? { ...el, flipH: el.flipH ? undefined : true } : { ...el, flipV: el.flipV ? undefined : true }
+      if (el.children) return { ...el, children: flip(el.children) }
+      return el
+    })
+  return flip(elements)
+}
+
+export type ReorderWhere = "front" | "forward" | "backward" | "back"
+
+/**
+ * Moves top-level elements in the stacking order. "front" and "back"
+ * move the picked block to the end or the start, keeping its order;
+ * "forward" and "backward" move it one step, without leapfrogging
+ * over another picked element. Returns null when nothing was picked.
+ */
+export function reorderElements(elements: CanvasElement[], ids: string[], where: ReorderWhere): CanvasElement[] | null {
+  const picked = elements.filter((el) => ids.includes(el.id))
+  if (picked.length === 0) return null
+  const rest = elements.filter((el) => !ids.includes(el.id))
+  switch (where) {
+    case "front":
+      return [...rest, ...picked]
+    case "back":
+      return [...picked, ...rest]
+    case "forward": {
+      const next = [...elements]
+      for (let i = next.length - 2; i >= 0; i--) {
+        if (ids.includes(next[i].id) && !ids.includes(next[i + 1].id)) {
+          ;[next[i], next[i + 1]] = [next[i + 1], next[i]]
+        }
+      }
+      return next
+    }
+    case "backward": {
+      const next = [...elements]
+      for (let i = 1; i < next.length; i++) {
+        if (ids.includes(next[i].id) && !ids.includes(next[i - 1].id)) {
+          ;[next[i], next[i - 1]] = [next[i - 1], next[i]]
+        }
+      }
+      return next
+    }
+  }
+}
+
+/**
  * Returns a new tree with every element scaled by (sx, sy) around its
  * own frame's origin. Resizing a group scales its children the same way,
  * so the group keeps its composition.

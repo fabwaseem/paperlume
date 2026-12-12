@@ -55,7 +55,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 | Layers panel: rename, reorder, hide, lock, search (done 2026-12-12) | M |
 | Multi-select (shift-click and marquee), group and ungroup, align and distribute (done 2026-12-12) | M |
 | Add elements: text box, shapes, lines and arrows, icons (Lucide/Phosphor), emoji, QR, dividers (done 2026-12-12) | L |
-| Nudge with the arrow keys, duplicate, flip, z-order shortcuts, a context menu | S |
+| Nudge with the arrow keys, duplicate, flip, z-order shortcuts, a context menu (done 2026-12-13) | S |
 | Rulers, guides, a pixel grid, a safe-zone overlay per platform (Instagram, TikTok and YouTube UI) | M |
 | Crop on the canvas, image frames and masks, swap an image by dropping a new one on it | M |
 | Element blend modes, gradients, borders, effects (shadow, blur, outline, glass) | M |
