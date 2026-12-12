@@ -37,6 +37,52 @@ fresh load has nothing on disk until the first edit; and the service worker
 must stay out of tests.
 
 
+## 2026-12-12 — Feature 10: Performance budget
+
+Opening the Templates panel used to mount a live design tree per
+template, every time the panel opened. Now thumbnails are raster images,
+rendered once and kept.
+
+**Thumbnails.** Each one is rendered once per design (via the existing
+offscreen export path), cached in memory and in IndexedDB under a key
+built from the design itself, and shown as a plain image. Cards off
+screen don't render at all until they come near the viewport; renders
+run one at a time on idle, so opening a panel never blocks typing.
+Reopening a panel reuses the cached images byte for byte.
+
+**The worker that wasn't.** A worker was built to raster the thumbnails
+(SVG serialized on the main thread, drawn in the worker) and then
+removed: Chromium cannot decode SVG in a worker — `createImageBitmap`
+refuses it — and the templates are React DOM, so the raster has to happen
+where the DOM is. The code that fell back to the main thread worked, but
+a worker that silently fails every time is worse than no worker. The main
+thread is protected instead by the cache, the idle queue, and the
+viewport gating above.
+
+**Fonts.** The service worker already cached font files; what was
+missing was warming them. After the library loads, the fonts the sixteen
+templates need are fetched on idle (each once), so the app's own designs
+render in their real type even offline.
+
+**The budget is a test, not a promise.** First-load JavaScript is
+measured on every run and must stay under 400 KB (235 KB measured);
+the panel must not mount more than twelve thumbnails at rest; reopening
+must reuse the cached bytes.
+
+- New `src/lib/thumbs.ts`: the content-addressed thumbnail cache and the
+  idle render queue. New `src/lib/idle.ts` (`onIdle`) and
+  `src/lib/useInView.ts`.
+- `src/components/studio/Thumb.tsx`: a raster image with a placeholder
+  instead of a live design tree. Used by the Templates and Designs
+  panels, so both gain from it.
+- `src/lib/fonts.ts`: `warmFonts`; `src/components/studio/Studio.tsx`
+  warms the template fonts on idle after the library loads.
+- New `tests/perf.spec.ts`: the JavaScript budget, the viewport gating,
+  and the cache reuse.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, all 45 Playwright
+tests pass in 2.7 minutes (`pnpm test`).
+
 ## 2026-12-12 — Feature 9: Error boundary with a "copy debug info" report
 
 A crash no longer leaves a blank page or the framework's default error

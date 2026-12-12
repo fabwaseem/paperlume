@@ -101,6 +101,16 @@ export function ensureFont(id: string): Promise<void> {
 
 const previews = new Set<string>()
 
+/**
+ * Loads a set of fonts in the background, each once. Used on idle after
+ * startup for the fonts the templates need, so the app's own designs render
+ * in their real type even offline: the service worker keeps the files.
+ */
+export function warmFonts(ids: (string | undefined)[]) {
+  if (typeof document === "undefined" || !navigator.onLine) return
+  for (const id of [...new Set(ids.filter((f): f is string => !!f))]) void ensureFont(id)
+}
+
 /** Family name used for a font's picker preview. */
 export const previewFamily = (id: string) => `pl-preview-${id}`
 

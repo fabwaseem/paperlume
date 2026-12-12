@@ -25,12 +25,15 @@ import {
 import { useTheme } from "next-themes"
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { useEditor } from "@/lib/editor"
+import { warmFonts } from "@/lib/fonts"
+import { onIdle } from "@/lib/idle"
 import { useInstall, useOnline, useServiceWorker } from "@/lib/pwa"
 import { setSaveStatus, useSaveStatus } from "@/lib/save-state"
 import { beginSession } from "@/lib/session"
 import { useCurrent, useStudio } from "@/lib/store"
 import { useTabs } from "@/lib/tabs"
 import { toast } from "@/lib/toast"
+import { TEMPLATES } from "@/templates/registry"
 import { Mark, Wordmark } from "./Brand"
 import { EditHint, SelectionToolbar } from "./CanvasEditor"
 import { CrashLog } from "./CrashLog"
@@ -78,6 +81,11 @@ export function Studio() {
     void Promise.resolve(useStudio.persist.rehydrate())
       .then(async () => {
         setHydrated(true)
+        // The fonts the templates need, loaded on idle so the first visit
+        // leaves them in the service worker cache for offline use.
+        onIdle(() =>
+          warmFonts(TEMPLATES.flatMap((t) => [t.style.headingFont, t.style.bodyFont])),
+        )
         // A stale session flag means the last tab died without closing: the
         // work is already back (autosave), so this only says so.
         const check = await beginSession()
