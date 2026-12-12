@@ -40,7 +40,6 @@ const LIMITS: Record<Unit, { min: number; max: number; step: number }> = {
 
 export function SizePanel() {
   const design = useCurrent()
-  const update = useStudio((s) => s.update)
   const kind = getTemplate(design.templateId).kind
   const allowed = KINDS[kind].formats
   const formats = allowed.map((id) => FORMATS.find((f) => f.id === id)).filter(Boolean) as Format[]
@@ -48,11 +47,7 @@ export function SizePanel() {
   const custom: CustomSize = design.custom ?? { w: current.w, h: current.h, unit: current.unit }
   const [locked, setLocked] = useState(false)
 
-  const setCustom = (next: CustomSize) =>
-    update((d) => {
-      d.format = "custom"
-      d.custom = next
-    }, "custom")
+  const setCustom = (next: CustomSize) => useStudio.getState().setPageSize("custom", next, "custom")
 
   const setW = (w: number) => setCustom({ ...custom, w, h: locked ? Math.round((w * custom.h) / custom.w * 100) / 100 : custom.h })
   const setH = (h: number) => setCustom({ ...custom, h, w: locked ? Math.round((h * custom.w) / custom.h * 100) / 100 : custom.w })
@@ -65,20 +60,14 @@ export function SizePanel() {
   const fitting = (["wide", "post", "flyer", "story"] as Kind[]).find((k) => shape >= KIND_ASPECT[k][0] && shape <= KIND_ASPECT[k][1])
   const suggestion = box.letterbox && fitting ? templatesOf(fitting)[0] : undefined
 
-  const pick = (id: string) =>
-    update((d) => {
-      d.format = id
-    })
+  const pick = (id: string) => useStudio.getState().setPageSize(id)
 
   const switchLayout = () => {
     if (!suggestion) return
     const { format, custom: keep } = design
     useStudio.getState().applyTemplate(suggestion.id, false)
-    // Keep the size the person chose.
-    update((d) => {
-      d.format = format
-      d.custom = keep
-    })
+    // Keep the size the person chose, moving the elements back with it.
+    useStudio.getState().setPageSize(format, keep)
   }
 
   return (

@@ -362,19 +362,21 @@ export function Segmented<T extends string | number | null>({
   onChange,
   label,
   size = "md",
+  disabled,
 }: {
   value: T
   options: { value: T; label: ReactNode; title?: string }[]
   onChange: (v: T) => void
   label?: string
   size?: "sm" | "md"
+  disabled?: boolean
 }) {
   const index = options.findIndex((o) => o.value === value)
   const n = options.length
   return (
     <div>
       {label && <Label>{label}</Label>}
-      <div className="relative flex rounded-[15px] bg-card-2 p-1" role="radiogroup" aria-label={label}>
+      <div className={cx("relative flex rounded-[15px] bg-card-2 p-1", disabled && "pointer-events-none opacity-40")} role="radiogroup" aria-label={label} aria-disabled={disabled || undefined}>
         <span
           aria-hidden
           className={cx(

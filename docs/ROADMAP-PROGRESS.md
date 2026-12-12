@@ -3,6 +3,55 @@
 Stage 2 ("A real canvas", v0.5) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-13 — Feature 10: Responsive constraints
+
+A free element now knows how it follows a page resize. The
+Constraints popover in the element toolbar (top-level elements
+only: a child of a group moves with its parent) offers a scale
+switch and two pin rows. Scale with the page grows the element
+proportionally on both axes. Otherwise each axis pins on its own:
+Left, Centre, Right or Stretch across, and Top, Middle, Bottom or
+Stretch down. Both edges stretch the element, one edge keeps its
+distance from that edge, a centre stays centred, and no pin holds
+the top-left place, which is how every element behaved until now.
+Turning scale on dims the pin rows, since scale overrides them;
+turning it off brings the pins back.
+
+The resize itself runs wherever the page size changes, in the same
+undo step as the change: picking a format or typing a custom size
+in the Size panel, and switching templates when the new kind brings
+its own default size. The Size panel's "use this layout instead"
+path keeps the chosen size and moves the elements back with it. A
+resize that changes nothing writes nothing, and an element with no
+constraints keeps its exact place.
+
+The page is always 1200 layout pixels wide, so a format change
+only ever moves the height today; the helper still handles both
+axes, so a width change would pin and stretch the same way. The
+helper is pure and returns the element untouched when nothing
+moves, so unchanged elements keep their identity through a resize.
+
+- `src/lib/formats.ts`: `pageSizeOf`, the page in layout px.
+- `src/lib/elements.ts`: `constrainElement` and
+  `applyPageResize`.
+- `src/lib/store.ts`: `setPageSize`, and `applyTemplate`
+  resizes when the kind changes the size.
+- `src/components/studio/panels/SizePanel.tsx`: preset picks,
+  custom sizes and the layout switch all go through `setPageSize`.
+- `src/components/studio/ui.tsx`: an optional `disabled` on
+  `Segmented`.
+- `src/components/studio/CanvasEditor.tsx`: the Constraints
+  button and popover, reusing `Switch` and `Segmented`.
+- New `tests/constraints.spec.ts` (3 tests): the constraint math
+  directly (every pin, both stretches, both centres, scale, and
+  the no-op cases), a bottom-pinned element following the bottom
+  edge from a flyer to A3 while an unpinned one stays put, and a
+  scaled element growing with the page.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, all 3
+constraints tests pass, full Playwright suite 141 passed in 15.0
+min. The 126 visual baselines are unchanged.
+
 ## 2026-12-13 — Feature 9: Blend modes, gradients, borders, effects
 
 Every free element now has an Effects popover in its toolbar, next

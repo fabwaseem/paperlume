@@ -63,6 +63,9 @@ export const formatHint = (f: Format) => `${trim(f.w)} × ${trim(f.h)} ${f.unit}
 /** Layout height at BASE_WIDTH. */
 export const baseHeight = (f: Format) => Math.round((BASE_WIDTH * f.h) / f.w)
 
+/** The page in layout px: always BASE_WIDTH wide, height from the format. */
+export const pageSizeOf = (d: { format: string; custom?: CustomSize | null }) => ({ w: BASE_WIDTH, h: baseHeight(formatOf(d)) })
+
 /** Height over width: 1 is square, 1.78 a story, 0.25 a LinkedIn banner. */
 export const aspect = (f: Format) => f.h / f.w
 

@@ -34,6 +34,7 @@ import {
   MoreHorizontal,
   MoveHorizontal,
   PanelLeft,
+  Pin,
   Plus,
   RotateCcw,
   SendToBack,
@@ -73,6 +74,7 @@ import {
   updateElement,
   type AlignEdge,
   type CanvasElement,
+  type ElementConstraints,
   type ElementStyle as FreeElementStyle,
   type ReorderWhere,
 } from "@/lib/elements"
@@ -84,7 +86,7 @@ import type { EditHooks } from "@/templates/kit"
 import { FontSelect } from "./panels/StylePanel"
 import { CropOverlay } from "./CropOverlay"
 import { EmojiPicker, IconPicker, ShapePicker } from "./element-pickers"
-import { Button, ColorPicker, cx, justClosed, Label, Popover, Segmented, Select, Slider } from "./ui"
+import { Button, ColorPicker, cx, justClosed, Label, Popover, Segmented, Select, Slider, Switch } from "./ui"
 
 /** The hooks a design canvas needs to be edited in place. Stable across renders. */
 export function useEditHooks(): EditHooks {
@@ -370,7 +372,8 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
   const shapeBtn = useRef<HTMLButtonElement>(null)
   const frameBtn = useRef<HTMLButtonElement>(null)
   const effectsBtn = useRef<HTMLButtonElement>(null)
-  const [pop, setPop] = useState<null | "style" | "color" | "more" | "icon" | "emoji" | "shape" | "frame" | "effects">(null)
+  const constraintsBtn = useRef<HTMLButtonElement>(null)
+  const [pop, setPop] = useState<null | "style" | "color" | "more" | "icon" | "emoji" | "shape" | "frame" | "effects" | "constraints">(null)
   const [menu, setMenu] = useState<{ x: number; y: number; key: string } | null>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   useSelectionMark(multi)
@@ -715,6 +718,19 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
     // Gradients and glass fill a shape or a frame.
     const fillKind = el.type === "shape" || el.type === "frame"
     const swatches = [design.style.accent, design.style.accent2, design.style.ink, design.style.paper, "#ffffff", "#000000"]
+    // How the element follows a page resize: pin to edges, stay centred,
+    // stretch, or scale with the page.
+    const c = el.constraints ?? {}
+    const hMode = c.left && c.right ? "stretch" : c.hCenter ? "center" : c.right ? "right" : "left"
+    const vMode = c.top && c.bottom ? "stretch" : c.vCenter ? "middle" : c.bottom ? "bottom" : "top"
+    const setConstraints = (next: ElementConstraints, label: string) => {
+      const pruned = Object.fromEntries(Object.entries(next).filter(([, v]) => v)) as ElementConstraints
+      setElField({ constraints: Object.keys(pruned).length ? pruned : undefined }, label)
+    }
+    const setHMode = (mode: "left" | "center" | "right" | "stretch") =>
+      setConstraints({ ...c, left: mode === "left" || mode === "stretch", right: mode === "right" || mode === "stretch", hCenter: mode === "center" }, `el-constraints:${id}`)
+    const setVMode = (mode: "top" | "middle" | "bottom" | "stretch") =>
+      setConstraints({ ...c, top: mode === "top" || mode === "stretch", bottom: mode === "bottom" || mode === "stretch", vCenter: mode === "middle" }, `el-constraints:${id}`)
     // Duplicate and z-order only make sense at the top level: a child
     // of a group has no place in the page's list of its own.
     const isTop = design.elements.some((e) => e.id === id)
@@ -840,6 +856,16 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
           <ToolButton ref={effectsBtn} label="Effects" on={hasEffects} onClick={() => !justClosed(effectsBtn.current) && setPop(pop === "effects" ? null : "effects")}>
             <Sparkles size={15} />
           </ToolButton>
+          {isTop && (
+            <ToolButton
+              ref={constraintsBtn}
+              label="Constraints"
+              on={!!(c.scale || c.left || c.right || c.top || c.bottom || c.hCenter || c.vCenter)}
+              onClick={() => !justClosed(constraintsBtn.current) && setPop(pop === "constraints" ? null : "constraints")}
+            >
+              <Pin size={15} />
+            </ToolButton>
+          )}
           <Divider />
           <ToolButton label="Duplicate (Ctrl+D)" disabled={!isTop} onClick={duplicateSelection}>
             <Copy size={15} />
@@ -1108,6 +1134,41 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
                 )}
               </div>
             )}
+          </div>
+        </Popover>
+        <Popover open={pop === "constraints"} onClose={closePop("constraints")} anchor={constraintsBtn} width={300} title="Constraints">
+          <div className="grid gap-4 p-3.5">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[13px] font-[650]">Scale with the page</span>
+              <Switch checked={!!c.scale} onChange={(scale) => setConstraints({ ...c, scale: scale || undefined }, `el-scale:${id}`)} label="Scale with the page" />
+            </div>
+            <Segmented
+              label="Horizontal"
+              value={hMode}
+              disabled={!!c.scale}
+              onChange={setHMode}
+              options={[
+                { value: "left", label: "Left" },
+                { value: "center", label: "Centre" },
+                { value: "right", label: "Right" },
+                { value: "stretch", label: "Stretch" },
+              ]}
+            />
+            <Segmented
+              label="Vertical"
+              value={vMode}
+              disabled={!!c.scale}
+              onChange={setVMode}
+              options={[
+                { value: "top", label: "Top" },
+                { value: "middle", label: "Middle" },
+                { value: "bottom", label: "Bottom" },
+                { value: "stretch", label: "Stretch" },
+              ]}
+            />
+            <p className="text-[12px] leading-[1.45] text-fg-3">
+              Pinned elements keep their distance from the page edge when the size changes. A scaled element grows with the page instead.
+            </p>
           </div>
         </Popover>
       </>

@@ -298,6 +298,43 @@ export function removeElement(elements: CanvasElement[], id: string): CanvasElem
     .map((el) => (el.children ? { ...el, children: removeElement(el.children, id) } : el))
 }
 
+const round1 = (v: number) => Math.round(v * 10) / 10
+
+/**
+ * Where one element sits after the page changes size, under its
+ * constraints. A scaled element grows with the page on both axes.
+ * Otherwise each axis pins on its own: both edges stretch the
+ * element, one edge keeps its distance from that edge, a centre
+ * stays centred, and no pin holds the top-left place. Children move
+ * with their parent: their coordinates are relative to it.
+ */
+export function constrainElement(el: CanvasElement, oldW: number, oldH: number, newW: number, newH: number): CanvasElement {
+  const c = el.constraints ?? {}
+  if (c.scale) {
+    return {
+      ...el,
+      x: round1((el.x * newW) / oldW),
+      y: round1((el.y * newH) / oldH),
+      w: round1((el.w * newW) / oldW),
+      h: round1((el.h * newH) / oldH),
+    }
+  }
+  const dw = newW - oldW
+  const dh = newH - oldH
+  const x = c.left && c.right ? el.x : c.hCenter ? round1((newW - el.w) / 2) : c.right ? el.x + dw : el.x
+  const w = c.left && c.right ? el.w + dw : el.w
+  const y = c.top && c.bottom ? el.y : c.vCenter ? round1((newH - el.h) / 2) : c.bottom ? el.y + dh : el.y
+  const h = c.top && c.bottom ? el.h + dh : el.h
+  if (x === el.x && y === el.y && w === el.w && h === el.h) return el
+  return { ...el, x, y, w, h }
+}
+
+/** Every top-level element under its constraints, after a page resize. */
+export function applyPageResize(elements: CanvasElement[], oldW: number, oldH: number, newW: number, newH: number): CanvasElement[] {
+  if (oldW === newW && oldH === newH) return elements
+  return elements.map((el) => constrainElement(el, oldW, oldH, newW, newH))
+}
+
 /**
  * Moves an element one step within its own sibling list. "up" is toward
  * the front of the page (later in the tree, higher in the Layers panel);

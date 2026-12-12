@@ -4,6 +4,8 @@ import { create } from "zustand"
 import { getTemplate } from "@/templates/registry"
 import { KINDS } from "@/templates/types"
 import { BASE_STYLE, createDesign, normalize, uid, type Design } from "./design"
+import { applyPageResize } from "./elements"
+import { pageSizeOf, type CustomSize } from "./formats"
 import { readLibrary, useLibrary, writeLibrary } from "./library"
 
 const HISTORY_LIMIT = 100
@@ -26,6 +28,8 @@ type Studio = {
 
   /** Changes the open design. Pass a key to merge rapid edits of one field into one undo step. */
   update: (recipe: (d: Design) => void, key?: string) => void
+  /** Changes the page size (a preset format or a custom size), moving the free elements under their constraints. One undo step. */
+  setPageSize: (format: string, custom?: CustomSize | null, key?: string) => void
   /** Switches template, keeping the content; restyle also takes the template's colours and fonts. */
   applyTemplate: (templateId: string, restyle?: boolean) => void
   undo: () => void
@@ -74,10 +78,20 @@ export const useStudio = create<Studio>()((set, get) => ({
     })
   },
 
+  setPageSize: (format, custom, key) =>
+    get().update((d) => {
+      const oldPage = pageSizeOf(d)
+      d.format = format
+      d.custom = custom ?? null
+      const newPage = pageSizeOf(d)
+      d.elements = applyPageResize(d.elements, oldPage.w, oldPage.h, newPage.w, newPage.h)
+    }, key),
+
   applyTemplate: (templateId, restyle = true) =>
     get().update((d) => {
       const t = getTemplate(templateId)
       const kindChanged = getTemplate(d.templateId).kind !== t.kind
+      const oldPage = pageSizeOf(d)
       d.templateId = t.id
       if (restyle) d.style = { ...BASE_STYLE, ...t.style }
       // A new kind of layout starts at its own default size; the same kind keeps the size picked.
@@ -85,6 +99,9 @@ export const useStudio = create<Studio>()((set, get) => ({
         d.format = KINDS[t.kind].defaultFormat
         d.custom = null
       }
+      // A new size moves the free elements under their constraints.
+      const newPage = pageSizeOf(d)
+      d.elements = applyPageResize(d.elements, oldPage.w, oldPage.h, newPage.w, newPage.h)
     }),
 
   undo: () => {
