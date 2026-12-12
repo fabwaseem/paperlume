@@ -232,6 +232,160 @@ export function moveElement(elements: CanvasElement[], id: string, dir: "up" | "
   return move(elements)
 }
 
+/** Axis-aligned box of an element after its rotation, in layout px. */
+export function rotatedBounds(el: CanvasElement): { x: number; y: number; w: number; h: number } {
+  const rot = ((el.rotation ?? 0) * Math.PI) / 180
+  if (!rot) return { x: el.x, y: el.y, w: el.w, h: el.h }
+  const cx = el.x + el.w / 2
+  const cy = el.y + el.h / 2
+  const cos = Math.abs(Math.cos(rot))
+  const sin = Math.abs(Math.sin(rot))
+  const w = el.w * cos + el.h * sin
+  const h = el.w * sin + el.h * cos
+  // Whole pixels: cos(90°) is 6e-17, not 0, and the noise would leak into
+  // every box that uses this.
+  return { x: Math.round(cx - w / 2), y: Math.round(cy - h / 2), w: Math.round(w), h: Math.round(h) }
+}
+
+/**
+ * Groups top-level elements into one group. The group takes the bounding
+ * box of the selection and sits where the topmost picked element sat, so
+ * the stacking order around it does not change; the children keep their
+ * places relative to the group's corner. Returns null with fewer than two.
+ */
+export function groupElements(elements: CanvasElement[], ids: string[]): { elements: CanvasElement[]; groupId: string } | null {
+  const picked = elements.filter((el) => ids.includes(el.id))
+  if (picked.length < 2) return null
+  const boxes = picked.map((el) => rotatedBounds(el))
+  const x = Math.min(...boxes.map((b) => b.x))
+  const y = Math.min(...boxes.map((b) => b.y))
+  const x2 = Math.max(...boxes.map((b) => b.x + b.w))
+  const y2 = Math.max(...boxes.map((b) => b.y + b.h))
+  const group: CanvasElement = {
+    id: uid(),
+    name: "Group",
+    type: "group",
+    x: Math.round(x),
+    y: Math.round(y),
+    w: Math.round(x2 - x),
+    h: Math.round(y2 - y),
+    children: picked.map((el) => ({ ...el, x: Math.round(el.x - x), y: Math.round(el.y - y) })),
+  }
+  const rest = elements.filter((el) => !ids.includes(el.id))
+  const at = Math.max(...picked.map((el) => elements.indexOf(el)))
+  const next = [...rest]
+  next.splice(Math.max(0, at - picked.length + 1), 0, group)
+  return { elements: next, groupId: group.id }
+}
+
+/** A child back in the page's coordinates, out of its parent's frame. */
+function toAbsolute(child: CanvasElement, parent: CanvasElement): CanvasElement {
+  const rot = ((parent.rotation ?? 0) * Math.PI) / 180
+  const pcx = parent.x + parent.w / 2
+  const pcy = parent.y + parent.h / 2
+  const ccx = parent.x + child.x + child.w / 2
+  const ccy = parent.y + child.y + child.h / 2
+  const dx = ccx - pcx
+  const dy = ccy - pcy
+  const rx = dx * Math.cos(rot) - dy * Math.sin(rot)
+  const ry = dx * Math.sin(rot) + dy * Math.cos(rot)
+  const rotation = (child.rotation ?? 0) + (parent.rotation ?? 0)
+  return {
+    ...child,
+    x: Math.round(pcx + rx - child.w / 2),
+    y: Math.round(pcy + ry - child.h / 2),
+    rotation: rotation ? Math.round(rotation * 10) / 10 : undefined,
+  }
+}
+
+/**
+ * Replaces a group with its children, in the page's coordinates. A
+ * group with no children, or an id that is not a group, returns null.
+ * Flips are not carried across: no UI sets them on a group yet.
+ */
+export function ungroupElement(elements: CanvasElement[], id: string): CanvasElement[] | null {
+  const ungroup = (list: CanvasElement[]): CanvasElement[] | null => {
+    const i = list.findIndex((el) => el.id === id)
+    if (i >= 0) {
+      const g = list[i]
+      if (!isContainer(g) || !g.children?.length) return null
+      const kids = g.children.map((c) => toAbsolute(c, g))
+      return [...list.slice(0, i), ...kids, ...list.slice(i + 1)]
+    }
+    for (let j = 0; j < list.length; j++) {
+      const el = list[j]
+      if (!el.children) continue
+      const next = ungroup(el.children)
+      if (next) return [...list.slice(0, j), { ...el, children: next }, ...list.slice(j + 1)]
+    }
+    return null
+  }
+  return ungroup(elements)
+}
+
+export type AlignEdge = "left" | "centerX" | "right" | "top" | "middleY" | "bottom"
+
+/**
+ * Aligns top-level elements to an edge of their shared box. Rotated
+ * elements align by their visible box, keeping the offset between that
+ * box and their own corner. Returns null with fewer than two.
+ */
+export function alignElements(elements: CanvasElement[], ids: string[], edge: AlignEdge): CanvasElement[] | null {
+  const picked = elements.filter((el) => ids.includes(el.id))
+  if (picked.length < 2) return null
+  const boxes = new Map(picked.map((el) => [el.id, rotatedBounds(el)]))
+  const x = Math.min(...picked.map((el) => boxes.get(el.id)!.x))
+  const y = Math.min(...picked.map((el) => boxes.get(el.id)!.y))
+  const x2 = Math.max(...picked.map((el) => boxes.get(el.id)!.x + boxes.get(el.id)!.w))
+  const y2 = Math.max(...picked.map((el) => boxes.get(el.id)!.y + boxes.get(el.id)!.h))
+  return elements.map((el) => {
+    if (!ids.includes(el.id)) return el
+    const b = boxes.get(el.id)!
+    switch (edge) {
+      case "left":
+        return { ...el, x: Math.round(x + (el.x - b.x)) }
+      case "right":
+        return { ...el, x: Math.round(x2 - b.w + (el.x - b.x)) }
+      case "centerX":
+        return { ...el, x: Math.round(x + (x2 - x) / 2 - b.w / 2 + (el.x - b.x)) }
+      case "top":
+        return { ...el, y: Math.round(y + (el.y - b.y)) }
+      case "bottom":
+        return { ...el, y: Math.round(y2 - b.h + (el.y - b.y)) }
+      case "middleY":
+        return { ...el, y: Math.round(y + (y2 - y) / 2 - b.h / 2 + (el.y - b.y)) }
+    }
+  })
+}
+
+/**
+ * Spaces top-level elements evenly along an axis, keeping the first and
+ * last where they are. Returns null with fewer than three.
+ */
+export function distributeElements(elements: CanvasElement[], ids: string[], axis: "x" | "y"): CanvasElement[] | null {
+  const picked = elements.filter((el) => ids.includes(el.id))
+  if (picked.length < 3) return null
+  const boxes = new Map(picked.map((el) => [el.id, rotatedBounds(el)]))
+  const sorted = [...picked].sort((a, b) => (axis === "x" ? boxes.get(a.id)!.x - boxes.get(b.id)!.x : boxes.get(a.id)!.y - boxes.get(b.id)!.y))
+  const first = boxes.get(sorted[0].id)!
+  const last = boxes.get(sorted[sorted.length - 1].id)!
+  const span = (axis === "x" ? last.x + last.w : last.y + last.h) - (axis === "x" ? first.x : first.y)
+  const total = sorted.reduce((s, el) => s + (axis === "x" ? boxes.get(el.id)!.w : boxes.get(el.id)!.h), 0)
+  const gap = (span - total) / (sorted.length - 1)
+  let cursor = axis === "x" ? first.x : first.y
+  const positions = new Map<string, number>()
+  for (const el of sorted) {
+    const b = boxes.get(el.id)!
+    positions.set(el.id, cursor + (axis === "x" ? el.x - b.x : el.y - b.y))
+    cursor += (axis === "x" ? b.w : b.h) + gap
+  }
+  return elements.map((el) => {
+    const p = positions.get(el.id)
+    if (p == null) return el
+    return axis === "x" ? { ...el, x: Math.round(p) } : { ...el, y: Math.round(p) }
+  })
+}
+
 /**
  * Returns a new tree with every element scaled by (sx, sy) around its
  * own frame's origin. Resizing a group scales its children the same way,

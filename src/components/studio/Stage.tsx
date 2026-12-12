@@ -4,10 +4,17 @@ import { Maximize } from "lucide-react"
 import { useEffect, useRef, useState, type Ref } from "react"
 import { DesignCanvas } from "@/components/DesignCanvas"
 import type { Design } from "@/lib/design"
+import { rotatedBounds } from "@/lib/elements"
 import { BASE_WIDTH, baseHeight, formatOf } from "@/lib/formats"
+import { measureTemplateLayers } from "@/lib/layers"
 import { useEditor } from "@/lib/editor"
 import { useEditHooks } from "./CanvasEditor"
 import { cx } from "./ui"
+
+// The marquee drag lives outside React state while it runs (like the
+// drag session in ElementHandles): the pointer handlers write it
+// directly, and only the drawn rect re-renders.
+let marqueeSession: { x0: number; y0: number } | null = null
 
 /**
  * The desk: centres the design and scales it to fit or to the chosen zoom.
@@ -33,6 +40,7 @@ export function Stage({
   const box = useRef<HTMLDivElement>(null)
   const edit = useEditHooks()
   const [size, setSize] = useState({ w: 0, h: 0 })
+  const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null)
   const h = baseHeight(formatOf(design))
 
   useEffect(() => {
@@ -69,6 +77,30 @@ export function Stage({
     return Math.hypot(a.x - b.x, a.y - b.y)
   }
 
+  /** Selects what the marquee covers, live as it grows: free elements by their own box, template slots by measurement. */
+  const selectIntersecting = (r: { x0: number; y0: number; x1: number; y1: number }) => {
+    const fit = document.querySelector(".desk .pl-fit")
+    if (!fit) return
+    const f = fit.getBoundingClientRect()
+    const k = f.width > 0 ? BASE_WIDTH / f.width : 0
+    if (!k) return
+    const lx = (Math.min(r.x0, r.x1) - f.left) * k
+    const ly = (Math.min(r.y0, r.y1) - f.top) * k
+    const lw = Math.abs(r.x1 - r.x0) * k
+    const lh = Math.abs(r.y1 - r.y0) * k
+    const hits = (bx: number, by: number, bw: number, bh: number) => bx < lx + lw && bx + bw > lx && by < ly + lh && by + bh > ly
+    const keys: string[] = []
+    for (const el of design.elements) {
+      const b = rotatedBounds(el)
+      if (hits(b.x, b.y, b.w, b.h)) keys.push(`el:${el.id}`)
+    }
+    for (const s of measureTemplateLayers(design)) {
+      if (s.rect && hits(s.rect.x, s.rect.y, s.rect.w, s.rect.h)) keys.push(s.key)
+    }
+    const cur = useEditor.getState().multi
+    if (cur.length !== keys.length || cur.some((c, i) => c !== keys[i])) useEditor.getState().selectMany(keys)
+  }
+
   return (
     <div
       ref={box}
@@ -79,8 +111,21 @@ export function Stage({
         if (!target.closest("[data-k], [data-el-id], button, input, textarea, select, a")) e.preventDefault()
       }}
       onPointerDown={(e) => {
-        // A press outside any editable element clears the selection.
+        // A drag on empty page starts a marquee; a click without movement
+        // still clears, on release. Anything else keeps the old behaviour:
+        // a press outside any editable element clears the selection.
         const target = e.target as HTMLElement
+        if (
+          e.pointerType !== "touch" &&
+          e.button === 0 &&
+          target.closest(".pl-fit") &&
+          !target.closest("[data-k], [data-el-id], button, input, textarea, select, a")
+        ) {
+          marqueeSession = { x0: e.clientX, y0: e.clientY }
+          setMarquee({ x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY })
+          e.currentTarget.setPointerCapture(e.pointerId)
+          return
+        }
         if (!target.closest("[data-k], [data-el-id]") && useEditor.getState().selected) {
           ;(document.activeElement as HTMLElement | null)?.blur?.()
           useEditor.getState().select(null)
@@ -90,15 +135,33 @@ export function Stage({
         if (pointers.current.size === 2) pinch.current = { d: dist(), scale }
       }}
       onPointerMove={(e) => {
+        if (marqueeSession) {
+          const r = { x0: marqueeSession.x0, y0: marqueeSession.y0, x1: e.clientX, y1: e.clientY }
+          setMarquee(r)
+          selectIntersecting(r)
+        }
         if (!pointers.current.has(e.pointerId)) return
         pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
         if (pinch.current && pointers.current.size === 2) onZoom(pinch.current.scale * (dist() / pinch.current.d))
       }}
       onPointerUp={(e) => {
+        if (marqueeSession) {
+          const r = { x0: marqueeSession.x0, y0: marqueeSession.y0, x1: e.clientX, y1: e.clientY }
+          marqueeSession = null
+          setMarquee(null)
+          if (Math.abs(r.x1 - r.x0) < 4 && Math.abs(r.y1 - r.y0) < 4) {
+            ;(document.activeElement as HTMLElement | null)?.blur?.()
+            useEditor.getState().select(null)
+          }
+        }
         pointers.current.delete(e.pointerId)
         if (pointers.current.size < 2) pinch.current = null
       }}
       onPointerCancel={(e) => {
+        if (marqueeSession) {
+          marqueeSession = null
+          setMarquee(null)
+        }
         pointers.current.delete(e.pointerId)
         pinch.current = null
       }}
@@ -136,6 +199,19 @@ export function Stage({
       >
         <Maximize size={13} /> Fit
       </button>
+      {marquee && (
+        <div
+          data-marquee
+          aria-hidden
+          className="pointer-events-none fixed z-50 rounded-[2px] border border-dashed border-volt bg-volt/15"
+          style={{
+            left: Math.min(marquee.x0, marquee.x1),
+            top: Math.min(marquee.y0, marquee.y1),
+            width: Math.abs(marquee.x1 - marquee.x0),
+            height: Math.abs(marquee.y1 - marquee.y0),
+          }}
+        />
+      )}
     </div>
   )
 }

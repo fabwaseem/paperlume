@@ -3,6 +3,69 @@
 Stage 2 ("A real canvas", v0.5) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-12 — Feature 4: Multi-select, group and ungroup, align and distribute
+
+More than one thing can be selected at once, and the selection acts as
+one. Shift-click adds an element or template slot to the set, and
+shift-clicking one that is already in takes it back out; the last one
+added is the primary, so its toolbar still shows for a single
+selection. Dragging a rectangle over empty page (a marquee) selects
+everything it touches, free elements by their rotated box and template
+slots by measurement, and the rectangle shows while the drag runs; a
+plain click on empty page clears the set again.
+
+**Group and ungroup.** Grouping turns the selected top-level free
+elements into one group at the place of the topmost picked element,
+with the children stored relative to the group corner; ungrouping puts
+them back on the page where they were, carrying a rotated group's turn
+onto its children. A group drags and resizes as one, and its toolbar
+has an Ungroup button that leaves the former children selected.
+
+**Align and distribute.** With two or more top-level free elements
+selected the toolbar offers the six alignments (left, centre, right,
+top, middle, bottom) against the shared box, and with three or more it
+offers distribute horizontally and vertically, which spaces the gaps
+evenly and keeps the first and last elements where they are. Template
+slots can be shift-selected together, but the group button stays off
+for them: a group only holds free elements.
+
+**Two things the tests caught while writing them.** The rotated box
+helper returned fractions of a pixel (cos 90° is 6e-17, not 0), so it
+rounds to whole pixels now, the same space the rest of the layout
+lives in. And free-element selection had two owners: the window
+capture listener in ElementHandles selected on pointer down without
+the shift flag, and the node's own handler then toggled the just
+selected element straight back off. The listener owns selection now
+and passes the shift flag through; the node's handler only keeps the
+press from reaching the stage. The marquee test's clear click also
+landed under the multi-selection toolbar, which sits above the
+selection, so it clicks below the selection instead.
+
+- `src/lib/editor.ts`: `multi` (click order, last is primary),
+  `select` with an additive flag, `selectMany`, `kindOfKey`.
+- `src/lib/elements.ts`: `rotatedBounds`, `groupElements`,
+  `ungroupElement`, `alignElements`, `distributeElements`.
+- `src/templates/kit.tsx`: text and photo shift-click passes the
+  additive flag through to selection.
+- `src/components/ElementNode.tsx`: element presses pass the shift
+  flag through; selection itself lives in the handles listener.
+- `src/components/studio/ElementHandles.tsx`: the capture listener
+  selects additively on shift, and toggles a selected element off.
+- `src/components/studio/CanvasEditor.tsx`: the union box of the
+  selection, the multi branch of the selection toolbar (count, align,
+  distribute, Group, Done), and the Ungroup button for groups.
+- `src/components/studio/Stage.tsx`: the marquee, live selection as
+  it grows, and the rectangle shown while it runs.
+- New `tests/multi-select.spec.ts` (10 tests): the four helpers
+  directly, and through the real editor with a seeded library:
+  shift-click add and toggle, marquee select and clear, group and
+  ungroup, align, distribute, and shift-selected template slots.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, all 10
+multi-select tests pass, full Playwright suite green, 95 passed (was
+85, the 10 new multi-select tests; the 126 visual baselines
+unchanged).
+
 ## 2026-12-12 — Feature 3: Layers panel
 
 A new Layers tab lists everything on the page, topmost first: the free

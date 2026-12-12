@@ -10,6 +10,7 @@ import {
   type CSSProperties,
   type ElementType,
   type KeyboardEvent,
+  type PointerEvent,
   type ReactNode,
 } from "react"
 import { encode } from "uqr"
@@ -25,7 +26,8 @@ export type Density = "full" | "compact" | "wide"
 /** Present only on the editor's stage: lets text be typed into and elements be picked. */
 export type EditHooks = {
   onText: (path: string, value: string) => void
-  onSelect: (path: string | null, kind?: "text" | "photo" | "logo" | "element") => void
+  /** Additive (shift-click) toggles the key in the selection instead of replacing it. */
+  onSelect: (path: string | null, kind?: "text" | "photo" | "logo" | "element", additive?: boolean) => void
   /** Writes the literal text of a free element (bound text goes through onText). */
   onElementText?: (id: string, value: string) => void
 }
@@ -144,7 +146,7 @@ export function Photo({ className, style, alt = "" }: { className?: string; styl
     <div
       className={cls}
       data-k="photo"
-      onPointerDown={edit ? () => edit.onSelect("photo", "photo") : undefined}
+      onPointerDown={edit ? (e) => edit.onSelect("photo", "photo", e.shiftKey) : undefined}
       // The photo panel is the mouse-free way to change the photo, but the
       // photo itself is reachable too: focus it, press Enter, and the
       // toolbar appears.
@@ -382,6 +384,13 @@ function EditableText({
       suppressContentEditableWarning
       spellCheck={false}
       aria-label={pathLabel(k)}
+      onPointerDown={(e: PointerEvent<HTMLElement>) => {
+        // Shift-click adds to the selection instead of editing: keep the
+        // caret out, or the focus that follows would replace the set.
+        if (!e.shiftKey) return
+        e.preventDefault()
+        edit.onSelect(k, "text", true)
+      }}
       onFocus={() => edit.onSelect(k, "text")}
       onInput={(e: { currentTarget: HTMLElement }) => edit.onText(k, e.currentTarget.innerText.replace(/\n$/, ""))}
       onKeyDown={(e: KeyboardEvent<HTMLElement>) => {

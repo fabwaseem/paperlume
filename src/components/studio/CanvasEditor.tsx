@@ -2,12 +2,21 @@
 
 import {
   AlignCenter,
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignHorizontalDistributeCenter,
   AlignLeft,
   AlignRight,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  AlignVerticalDistributeCenter,
   Bold,
   ClipboardPaste,
   Copy,
   EyeOff,
+  Group,
   ImagePlus,
   Italic,
   Minus,
@@ -19,13 +28,23 @@ import {
   Strikethrough,
   Type,
   Underline,
+  Ungroup,
   X,
 } from "lucide-react"
 import { MousePointerClick } from "lucide-react"
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import type { ElementStyle } from "@/lib/design"
 import { setElementStyle } from "@/lib/element-style"
-import { elementName, findElement, updateElement } from "@/lib/elements"
+import {
+  alignElements,
+  distributeElements,
+  elementName,
+  findElement,
+  groupElements,
+  ungroupElement,
+  updateElement,
+  type AlignEdge,
+} from "@/lib/elements"
 import { getPath, pathLabel, setPath, useEditor } from "@/lib/editor"
 import { ensureFont, getFont } from "@/lib/fonts"
 import { useCurrent, useStudio } from "@/lib/store"
@@ -39,7 +58,7 @@ export function useEditHooks(): EditHooks {
   return useMemo(
     () => ({
       onText: (k, v) => useStudio.getState().update((d) => setPath(d.content, k, v), `text:${k}`),
-      onSelect: (k, kind) => useEditor.getState().select(k, kind),
+      onSelect: (k, kind, additive) => useEditor.getState().select(k, kind, additive),
       onElementText: (id, v) =>
         useStudio.getState().update((d) => {
           d.elements = updateElement(d.elements, id, (el) => ({ ...el, text: v }))
@@ -57,13 +76,49 @@ const find = (k: string) =>
 /** Finds the selected element's node on the canvas, for handles and toolbars. */
 export { find }
 
-/** Marks the selected element on the canvas, and keeps it marked as the design re-renders. */
-function useSelectionMark(selected: string | null) {
+/** Marks the selected elements on the canvas, and keeps them marked as the design re-renders. */
+function useSelectionMark(multi: string[]) {
   const design = useCurrent()
   useEffect(() => {
     document.querySelectorAll(".desk [data-sel]").forEach((el) => el.removeAttribute("data-sel"))
-    if (selected) find(selected)?.setAttribute("data-sel", "")
-  }, [selected, design])
+    for (const k of multi) find(k)?.setAttribute("data-sel", "")
+  }, [multi, design])
+}
+
+/** Follows the union box of every selected element on screen while it is selected. */
+export function useMultiRect(keys: string[]) {
+  const [rect, setRect] = useState<DOMRect | null>(null)
+  const key = keys.join("|")
+  useEffect(() => {
+    const ks = key ? key.split("|") : []
+    if (ks.length === 0) return
+    let raf = 0
+    let last = ""
+    const tick = () => {
+      let union: { x: number; y: number; r: number; b: number } | null = null
+      for (const k of ks) {
+        const el = find(k)
+        if (!el) continue
+        const r = el.getBoundingClientRect()
+        union = union
+          ? { x: Math.min(union.x, r.left), y: Math.min(union.y, r.top), r: Math.max(union.r, r.right), b: Math.max(union.b, r.bottom) }
+          : { x: r.left, y: r.top, r: r.right, b: r.bottom }
+      }
+      const next = union ? new DOMRect(union.x, union.y, union.r - union.x, union.b - union.y) : null
+      const sig = next ? `${next.x | 0},${next.y | 0},${next.width | 0},${next.height | 0}` : ""
+      if (sig !== last) {
+        last = sig
+        setRect(next)
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    tick()
+    return () => {
+      cancelAnimationFrame(raf)
+      setRect(null)
+    }
+  }, [key])
+  return keys.length ? rect : null
 }
 
 /** Follows an element's box on screen while it is selected. */
@@ -98,12 +153,14 @@ function ToolButton({
   label,
   children,
   ref,
+  disabled,
 }: {
   on?: boolean
   onClick: () => void
   label: string
   children: ReactNode
   ref?: React.Ref<HTMLButtonElement>
+  disabled?: boolean
 }) {
   return (
     <button
@@ -112,12 +169,14 @@ function ToolButton({
       title={label}
       aria-label={label}
       aria-pressed={on}
+      disabled={disabled}
       // Keep the caret in the text while using the toolbar.
       onPointerDown={(e) => e.preventDefault()}
       onClick={onClick}
       className={cx(
         "press grid size-9 flex-none place-items-center rounded-[12px] transition-colors duration-150",
         on ? "bg-fg text-bg" : "text-fg-2 hover:bg-card-2 hover:text-fg",
+        "disabled:pointer-events-none disabled:opacity-35",
       )}
     >
       {children}
@@ -176,16 +235,16 @@ function GeoField({
  * styles inline, everything else in the style popover.
  */
 export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpenPanel: (tab: "text" | "photo") => void }) {
-  const { selected, kind, select, clipboard, setClipboard } = useEditor()
+  const { selected, kind, select, clipboard, setClipboard, multi } = useEditor()
   const design = useCurrent()
-  const rect = useAnchorRect(selected)
+  const rect = useMultiRect(multi)
   const bar = useRef<HTMLDivElement>(null)
   const styleBtn = useRef<HTMLButtonElement>(null)
   const colorBtn = useRef<HTMLButtonElement>(null)
   const moreBtn = useRef<HTMLButtonElement>(null)
   const [pop, setPop] = useState<null | "style" | "color" | "more">(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
-  useSelectionMark(selected)
+  useSelectionMark(multi)
 
   const o: ElementStyle = (selected && design.overrides?.[selected]) || {}
   const set = (patch: Partial<ElementStyle>) => selected && setElementStyle(selected, patch)
@@ -195,13 +254,15 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
     if (o.font) void ensureFont(o.font)
   }, [o.font])
 
-  // Deselect when the element goes away (hidden, template switched).
-  const missing = selected && rect === null
+  // Deselect when every selected element goes away (hidden, template switched).
+  const missing = multi.length > 0 && rect === null
   useEffect(() => {
     if (!missing) return
-    const t = setTimeout(() => !find(selected) && select(null), 400)
+    const t = setTimeout(() => {
+      if (useEditor.getState().multi.every((k) => !find(k))) select(null)
+    }, 400)
     return () => clearTimeout(t)
-  }, [missing, selected, select])
+  }, [missing, select])
 
   useEffect(() => {
     const el = bar.current
@@ -235,6 +296,91 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
     const top = above > desk.top + 8 ? above : Math.min(rect.bottom + 12, desk.bottom - size.h - 8)
     const left = Math.min(Math.max(desk.left + 8, rect.left + rect.width / 2 - size.w / 2), desk.right - size.w - 8)
     style = { top, left }
+  }
+
+  // Several selected at once: align, distribute and group. Those only
+  // apply to top-level free elements; template slots can be selected
+  // together but have no geometry of their own to arrange.
+  if (multi.length > 1) {
+    const tops = design.elements.filter((el) => multi.includes(`el:${el.id}`))
+    const topIds = tops.map((el) => el.id)
+    const canAlign = tops.length >= 2
+    const canDistribute = tops.length >= 3
+    const applyAlign = (edge: AlignEdge) =>
+      useStudio.getState().update((d) => {
+        const next = alignElements(d.elements, topIds, edge)
+        if (next) d.elements = next
+      }, `align:${edge}`)
+    const applyDistribute = (axis: "x" | "y") =>
+      useStudio.getState().update((d) => {
+        const next = distributeElements(d.elements, topIds, axis)
+        if (next) d.elements = next
+      }, `distribute:${axis}`)
+    const applyGroup = () => {
+      const g = groupElements(design.elements, topIds)
+      if (!g) return
+      useStudio.getState().update((d) => {
+        d.elements = g.elements
+      }, `group:${g.groupId}`)
+      select(`el:${g.groupId}`, "element")
+    }
+    return (
+      <div
+        ref={bar}
+        role="toolbar"
+        aria-label={`${multi.length} selected`}
+        data-editor-ui
+        style={style}
+        className={cx(
+          "rise fixed z-40 flex items-center gap-0.5 rounded-[18px] bg-card/95 p-1 text-fg shadow-pop ring-1 ring-hair backdrop-blur-xl",
+          !phone && "max-w-[calc(100vw-16px)]",
+        )}
+      >
+        <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
+          <span className="flex h-9 flex-none items-center rounded-[12px] px-2.5 text-[12px] font-[700] text-fg-2">{multi.length} selected</span>
+          <Divider />
+          <ToolButton label="Align left" disabled={!canAlign} onClick={() => applyAlign("left")}>
+            <AlignStartVertical size={15} />
+          </ToolButton>
+          <ToolButton label="Align centre" disabled={!canAlign} onClick={() => applyAlign("centerX")}>
+            <AlignCenterVertical size={15} />
+          </ToolButton>
+          <ToolButton label="Align right" disabled={!canAlign} onClick={() => applyAlign("right")}>
+            <AlignEndVertical size={15} />
+          </ToolButton>
+          <ToolButton label="Align top" disabled={!canAlign} onClick={() => applyAlign("top")}>
+            <AlignStartHorizontal size={15} />
+          </ToolButton>
+          <ToolButton label="Align middle" disabled={!canAlign} onClick={() => applyAlign("middleY")}>
+            <AlignCenterHorizontal size={15} />
+          </ToolButton>
+          <ToolButton label="Align bottom" disabled={!canAlign} onClick={() => applyAlign("bottom")}>
+            <AlignEndHorizontal size={15} />
+          </ToolButton>
+          <Divider />
+          <ToolButton label="Distribute horizontally" disabled={!canDistribute} onClick={() => applyDistribute("x")}>
+            <AlignHorizontalDistributeCenter size={15} />
+          </ToolButton>
+          <ToolButton label="Distribute vertically" disabled={!canDistribute} onClick={() => applyDistribute("y")}>
+            <AlignVerticalDistributeCenter size={15} />
+          </ToolButton>
+          <Divider />
+          <ToolButton label="Group" disabled={!canAlign} onClick={applyGroup}>
+            <Group size={15} />
+          </ToolButton>
+        </div>
+        <Divider />
+        <ToolButton
+          label="Done"
+          onClick={() => {
+            ;(document.activeElement as HTMLElement | null)?.blur?.()
+            select(null)
+          }}
+        >
+          <X size={15} />
+        </ToolButton>
+      </div>
+    )
   }
 
   // Free elements get a geometry toolbar: position, size and rotation
@@ -272,6 +418,25 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
           <GeoField label="Rotation" ariaLabel="Rotation" value={Math.round(el.rotation ?? 0)} min={-180} max={180} suffix="°" onChange={(rotation) => setGeo({ rotation })} />
         </div>
         <Divider />
+        {el.type === "group" && (
+          <>
+            <ToolButton
+              label="Ungroup"
+              onClick={() => {
+                const kids = (el.children ?? []).map((c) => `el:${c.id}`)
+                const next = ungroupElement(design.elements, el.id)
+                if (!next) return
+                useStudio.getState().update((d) => {
+                  d.elements = next
+                }, `ungroup:${el.id}`)
+                useEditor.getState().selectMany(kids)
+              }}
+            >
+              <Ungroup size={15} />
+            </ToolButton>
+            <Divider />
+          </>
+        )}
         <ToolButton
           label="Done"
           onClick={() => {

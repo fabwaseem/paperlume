@@ -420,7 +420,15 @@ export function ElementHandles() {
       const el = findElement(useStudio.getState().design.elements, id)
       if (!el || el.locked) return
       const already = useEditor.getState().selected === `el:${id}`
-      if (!already) {
+      if (e.shiftKey) {
+        // Shift adds to the selection instead of replacing it, and
+        // shift-clicking one that is already in takes it back out.
+        // This listener owns selection for free elements: the node's
+        // own handler must not select too, or a shift-click would
+        // toggle the element straight back off.
+        e.preventDefault()
+        useEditor.getState().select(`el:${id}`, "element", true)
+      } else if (!already) {
         e.preventDefault()
         useEditor.getState().select(`el:${id}`, "element")
       }

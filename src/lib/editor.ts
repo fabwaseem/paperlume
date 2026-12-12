@@ -3,22 +3,52 @@ import { create } from "zustand"
 import type { Content, ElementStyle } from "./design"
 import { fontStack } from "./fonts"
 
+/** The kind of selection a key holds. */
+export function kindOfKey(k: string): "text" | "photo" | "logo" | "element" {
+  if (k.startsWith("el:")) return "element"
+  if (k === "photo") return "photo"
+  if (k === "logo") return "logo"
+  return "text"
+}
+
 /** What is selected on the canvas. Not saved: it belongs to this session. */
 type EditorState = {
-  /** A content path ("headline.lead"), "photo", or a free element id ("el:<id>"). */
+  /** The primary selection: a content path ("headline.lead"), "photo", or a free element id ("el:<id>"). */
   selected: string | null
   /** The selected element's kind decides which tools the toolbar shows. */
   kind: "text" | "photo" | "logo" | "element" | null
-  select: (k: string | null, kind?: "text" | "photo" | "logo" | "element") => void
+  /** Every selected key, in click order; the last is the primary. */
+  multi: string[]
+  select: (k: string | null, kind?: "text" | "photo" | "logo" | "element", additive?: boolean) => void
+  /** Replaces the whole selection: the marquee's set, or the children of an ungrouped group. */
+  selectMany: (keys: string[]) => void
   /** Copied element style, for "paste style". */
   clipboard: ElementStyle | null
   setClipboard: (s: ElementStyle | null) => void
 }
 
-export const useEditor = create<EditorState>((set) => ({
+export const useEditor = create<EditorState>((set, get) => ({
   selected: null,
   kind: null,
-  select: (selected, kind = "text") => set({ selected, kind: selected ? kind : null }),
+  multi: [],
+  select: (selected, kind = "text", additive = false) => {
+    if (!selected || !additive) {
+      set({ selected, kind: selected ? kind : null, multi: selected ? [selected] : [] })
+      return
+    }
+    const { multi } = get()
+    if (multi.includes(selected)) {
+      const next = multi.filter((k) => k !== selected)
+      const primary = next.at(-1) ?? null
+      set({ selected: primary, kind: primary ? kindOfKey(primary) : null, multi: next })
+    } else {
+      set({ selected, kind, multi: [...multi, selected] })
+    }
+  },
+  selectMany: (keys) => {
+    const primary = keys.at(-1) ?? null
+    set({ selected: primary, kind: primary ? kindOfKey(primary) : null, multi: keys })
+  },
   clipboard: null,
   setClipboard: (clipboard) => set({ clipboard }),
 }))

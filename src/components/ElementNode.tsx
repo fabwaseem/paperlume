@@ -227,12 +227,17 @@ export function ElementNode({ el, design, edit }: { el: CanvasElement; design: D
     pointerEvents: edit && !el.locked ? "auto" : undefined,
     touchAction: edit && !el.locked ? "none" : undefined,
   }
-  const select = edit && !el.locked ? () => edit.onSelect(`el:${el.id}`, "element") : undefined
+  // Selection for free elements is owned by the window capture listener
+  // in ElementHandles (it also starts the drag): selecting here too
+  // would toggle a shift-clicked element straight back off. This only
+  // keeps the press from reaching the stage, so it never clears the
+  // selection or starts a marquee.
+  const stop = edit && !el.locked ? (e: React.PointerEvent) => { e.stopPropagation() } : undefined
   const common = {
     "data-el-id": el.id,
     "data-el-type": el.type,
     style: box,
-    onPointerDown: select ? (e: React.PointerEvent) => { e.stopPropagation(); select() } : undefined,
+    onPointerDown: stop,
     tabIndex: edit && !el.locked ? 0 : undefined,
     role: edit && !el.locked ? ("button" as const) : undefined,
     "aria-label": edit && !el.locked ? elementName(el) : undefined,
