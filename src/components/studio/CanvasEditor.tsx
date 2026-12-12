@@ -89,6 +89,7 @@ import { FontSelect } from "./panels/StylePanel"
 import { CropOverlay } from "./CropOverlay"
 import { EmojiPicker, IconPicker, ShapePicker } from "./element-pickers"
 import { TextEffectsControls, withTextEffect } from "./text-effects-ui"
+import { OpenTypeControls, VariableAxesControls } from "./font-ui"
 import { Button, ColorPicker, cx, justClosed, Label, Popover, Segmented, Select, Slider, Switch } from "./ui"
 
 /** The hooks a design canvas needs to be edited in place. Stable across renders. */
@@ -377,7 +378,8 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
   const effectsBtn = useRef<HTMLButtonElement>(null)
   const constraintsBtn = useRef<HTMLButtonElement>(null)
   const textfxBtn = useRef<HTMLButtonElement>(null)
-  const [pop, setPop] = useState<null | "style" | "color" | "more" | "icon" | "emoji" | "shape" | "frame" | "effects" | "constraints" | "textfx">(null)
+  const fontBtn = useRef<HTMLButtonElement>(null)
+  const [pop, setPop] = useState<null | "style" | "color" | "more" | "icon" | "emoji" | "shape" | "frame" | "effects" | "constraints" | "textfx" | "font">(null)
   const [menu, setMenu] = useState<{ x: number; y: number; key: string } | null>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   useSelectionMark(multi)
@@ -786,6 +788,9 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
               >
                 {align === "center" ? <AlignCenter size={15} /> : align === "right" ? <AlignRight size={15} /> : <AlignLeft size={15} />}
               </ToolButton>
+              <ToolButton ref={fontBtn} label="Font" on={!!s.font} onClick={() => !justClosed(fontBtn.current) && setPop(pop === "font" ? null : "font")}>
+                <Type size={15} />
+              </ToolButton>
               <ToolButton ref={textfxBtn} label="Text effects" on={hasTextEffect(s.effect)} onClick={() => !justClosed(textfxBtn.current) && setPop(pop === "textfx" ? null : "textfx")}>
                 <ALargeSmall size={15} />
               </ToolButton>
@@ -1186,6 +1191,15 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
             onChange={(effect) => setElField({ style: withTextEffect(el.style, effect) }, `el-fx:${id}`)}
           />
         </Popover>
+        <Popover open={pop === "font"} onClose={closePop("font")} anchor={fontBtn} width={320} title="Font">
+          <div className="grid gap-4 p-3.5">
+            <div onPointerDown={(e) => e.stopPropagation()}>
+            <FontSelect value={s.font ?? ""} onChange={(font) => setElStyle({ font: font || undefined }, `el-font:${id}`)} extra={[{ value: "", label: "Design font" }]} width={280} label="Text font" />
+            </div>
+            <VariableAxesControls fontId={s.font || design.style.bodyFont} value={s.variation} onChange={(variation) => setElStyle({ variation }, `el-var:${id}`)} />
+            <OpenTypeControls value={s.otf} onChange={(otf) => setElStyle({ otf }, `el-otf:${id}`)} />
+          </div>
+        </Popover>
       </>
     )
   }
@@ -1397,6 +1411,8 @@ export function ElementStylePanel({ k, text }: { k: string; text: boolean }) {
       {text && (
         <>
           <FontSelect label="Font" value={o.font ?? ""} onChange={(font) => set({ font })} extra={[{ value: "", label: "Design font" }]} />
+          <VariableAxesControls fontId={o.font || s.headingFont} value={o.variation} onChange={(variation) => set({ variation })} />
+          <OpenTypeControls value={o.otf} onChange={(otf) => set({ otf })} />
           <div>
             <Label>Weight</Label>
             <div className="flex flex-wrap gap-1">

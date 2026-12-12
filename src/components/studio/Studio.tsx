@@ -29,6 +29,7 @@ import { useTheme } from "next-themes"
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { useEditor } from "@/lib/editor"
 import { warmFonts } from "@/lib/fonts"
+import { useFontLibrary } from "@/lib/font-library"
 import { onIdle } from "@/lib/idle"
 import { useInstall, useOnline, useServiceWorker } from "@/lib/pwa"
 import { useCurrent, useSaveState, useStudio } from "@/lib/store"
@@ -88,6 +89,8 @@ export function Studio() {
     // The fonts the templates need, loaded on idle so the first visit
     // leaves them in the service worker cache for offline use.
     onIdle(() => warmFonts(TEMPLATES.flatMap((t) => [t.style.headingFont, t.style.bodyFont])))
+    // Uploads and Google fonts the user picked before, so designs using them render right away.
+    void useFontLibrary.getState().load()
   }, [])
   useServiceWorker()
   useEffect(() => {

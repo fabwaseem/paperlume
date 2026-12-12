@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react"
 import { create } from "zustand"
 import type { Content, ElementStyle } from "./design"
-import { fontStack } from "./fonts"
+import { fontStack, otfSettings, variationSettings } from "./fonts"
 import { textFillCss } from "./text-effects"
 
 /** The kind of selection a key holds. */
@@ -126,6 +126,8 @@ export function elementCss(o: ElementStyle | undefined): CSSProperties {
   const css: CSSProperties = {}
   if (o.font) css.fontFamily = fontStack(o.font)
   if (o.weight) css.fontWeight = o.weight
+  if (o.variation) css.fontVariationSettings = variationSettings(o.variation)
+  if (o.otf) css.fontFeatureSettings = otfSettings(o.otf)
   if (o.size && o.size !== 1) css.zoom = o.size
   if (o.color) css.color = o.color
   if (o.highlight) {

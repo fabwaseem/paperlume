@@ -1,5 +1,6 @@
 import { uid, type Design, type IconName, type Photo } from "./design"
 import { getPath } from "./editor"
+import type { OpenTypeFeatures } from "./fonts"
 import type { TextEffect } from "./text-effects"
 
 /**
@@ -137,6 +138,10 @@ export type ElementStyle = {
   glass?: boolean
   /** Curved, outlined, extruded, gradient-filled or image-masked text. Text elements. */
   effect?: TextEffect
+  /** Variable font axes the user picked, e.g. { opsz: 48 }. */
+  variation?: Record<string, number>
+  /** OpenType features the user picked. */
+  otf?: OpenTypeFeatures
 }
 
 /** The element's shadow and outline as one box-shadow, or none. */

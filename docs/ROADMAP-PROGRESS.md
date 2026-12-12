@@ -3,7 +3,25 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
-## 2026-12-13 — Stage 3, Feature 1: Text effects
+## 2026-12-13 — Stage 3, Feature 2: Fonts
+
+Fonts are no longer limited to the curated list. A user can upload their own, browse the whole Google Fonts catalogue, tune a variable font's axes, and switch on OpenType features, on template text and on free text alike.
+
+Uploads take woff2, woff, ttf or otf up to 2 MB from the Style panel. The file is validated by loading it as a FontFace, then stored as a data URL in IndexedDB and registered on every app start, so designs using it keep rendering. Uploaded fonts show in the Style panel with a remove button, and in every font picker under a Custom group. A font whose file is damaged stays listed and the picker falls back to the design font.
+
+The Google Fonts browser lives in the Style panel too. It lists the full catalogue from the public google-webfonts-helper API, which needs no key, and caches that list in the browser for a week. Search filters it; each result renders in itself and is picked for headings or body. A picked font is registered, loaded and saved in the browser, so it works in every picker from then on and designs using it reload it on open.
+
+Variable axes are sliders wherever a font is picked: the template-text style popover and the free-text Font popover. Fraunces, Bricolage Grotesque and Inter got optical size, Archivo got width, and their Google Fonts requests now ask for those axes, so the sliders move real axes. OpenType sits in the same places: ligatures off, small caps, tabular numbers and fractions, written as font-feature-settings. Free text elements also gained a Font button in the selection toolbar, since they had no way to change font before.
+
+- New `src/lib/font-library.ts`: the upload store (validation, FontFace registration, IndexedDB persistence) and the runtime font registry it feeds.
+- New `src/lib/google-fonts.ts`: the catalogue fetch with its week-long cache, the search, and turning a catalogue entry into a font definition with the right weights and axis spec.
+- `src/lib/fonts.ts`: a runtime registry for uploaded and picked fonts, variable axes on four curated fonts, local-font handling in `ensureFont` and `previewFont`, and the `variationSettings` and `otfSettings` helpers.
+- `src/lib/design.ts` and `src/lib/elements.ts`: both style types carry `variation` and `otf`; `src/lib/editor.ts` and `src/components/ElementNode.tsx` render them.
+- New `src/components/studio/font-ui.tsx`: `VariableAxesControls`, `OpenTypeControls`, `FontUpload` and `GoogleFontsBrowser`.
+- `src/components/studio/panels/StylePanel.tsx`: the picker merges runtime fonts into their groups, and the Typography section has the upload and the browser. `src/components/studio/CanvasEditor.tsx`: variable axes and OpenType in the template-text style popover, and a Font popover on the free-text toolbar. `src/components/studio/Studio.tsx` loads the saved fonts on start.
+- New `tests/fonts.spec.ts` (10 tests) and a real DejaVu fixture (`tests/fixtures/DejaVuSans.ttf`): the catalogue-to-definition helpers directly, and upload, catalogue pick, optical size, small caps and free-text font through the real UI.
+
+Verification: `tsc` clean, lint clean, `pnpm build` clean, all 10 new tests pass, and the full suite passes (163 tests, including the 126 visual baselines unchanged).
 
 Text can now be curved along a path, outlined, extruded in 3D, filled with a gradient, or filled with an image. The effects live in the text's own style, so they undo like any other edit and travel with the design. Free text boxes get all five from the selection toolbar's Text effects popover; template text gets the four that work in flow (outline, extrude, gradient, image) from the style popover's Text effects section. Curve is free-text only: template text flows in the template's layout and cannot follow a path.
 

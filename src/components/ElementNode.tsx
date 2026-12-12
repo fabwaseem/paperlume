@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react"
 import type { Design, Photo as PhotoData } from "@/lib/design"
 import { elementBoxShadow, elementFill, elementName, maskRadius, resolvePhoto, resolveText, type CanvasElement } from "@/lib/elements"
-import { fontStack } from "@/lib/fonts"
+import { fontStack, otfSettings, variationSettings } from "@/lib/fonts"
 import { Icon } from "@/lib/icons"
 import { pathLabel, useEditor } from "@/lib/editor"
 import { curvePath, gradientVector, textFillCss } from "@/lib/text-effects"
@@ -178,6 +178,8 @@ function CurvedText({ el, value }: { el: CanvasElement; value: string }) {
     fontFamily: s.font ? fontStack(s.font) : "var(--font-body)",
     fontSize: size,
     fontWeight: s.weight,
+    fontVariationSettings: variationSettings(s.variation),
+    fontFeatureSettings: otfSettings(s.otf),
     fontStyle: s.italic ? ("italic" as const) : undefined,
     letterSpacing: s.tracking != null ? s.tracking * size : undefined,
   }
@@ -228,6 +230,8 @@ function ElementText({ el, design, edit }: { el: CanvasElement; design: Design; 
     fontFamily: s.font ? fontStack(s.font) : "var(--font-body)",
     fontSize: s.size ?? 32,
     fontWeight: s.weight,
+    fontVariationSettings: variationSettings(s.variation),
+    fontFeatureSettings: otfSettings(s.otf),
     color: s.color,
     textAlign: s.align,
     lineHeight: s.leading,

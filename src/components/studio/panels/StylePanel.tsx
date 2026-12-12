@@ -1,13 +1,15 @@
 "use client"
 
 import { ArrowLeftRight, Image as ImageIcon, RotateCcw, Shuffle, Sparkles } from "lucide-react"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { BASE_STYLE, PALETTES, type Background, type Glow, type Style, type Texture } from "@/lib/design"
-import { FONT_CATEGORIES, FONTS, getFont, previewFamily, previewFont } from "@/lib/fonts"
+import { FONT_CATEGORIES, FONTS, getFont, previewFamily, previewFont, type FontDef } from "@/lib/fonts"
+import { useFontLibrary } from "@/lib/font-library"
 import { paletteFromImage } from "@/lib/palette"
 import { useCurrent, useStudio } from "@/lib/store"
 import { toast } from "@/lib/toast"
 import { getTemplate } from "@/templates/registry"
+import { FontUpload, GoogleFontsBrowser } from "../font-ui"
 import { Button, ColorField, cx, Eyebrow, Label, PanelHeader, Section, Segmented, Select, Slider, Toggle } from "../ui"
 
 const PAIRINGS = [
@@ -25,18 +27,48 @@ const PAIRINGS = [
   { name: "Handmade", heading: "caveat", body: "outfit" },
 ]
 
-export const fontOptions = FONT_CATEGORIES.flatMap((cat) =>
-  FONTS.filter((f) => f.category === cat).map((f) => ({
+function fontOption(f: FontDef) {
+  return {
     value: f.id,
     label: f.family,
-    group: cat,
+    group: f.category,
     render: (
-      <span className="block truncate text-[17px] leading-tight" style={{ fontFamily: `'${previewFamily(f.id)}', inherit` }}>
+      <span
+        className="block truncate text-[17px] leading-tight"
+        style={{ fontFamily: `'${previewFamily(f.id)}', inherit` }}
+        onPointerEnter={() => previewFont(f.id)}
+      >
         {f.family}
       </span>
     ),
-  })),
-)
+  }
+}
+
+/** The font picker options: the curated fonts, then Google fonts picked from the browser in their groups, then uploads. */
+function useFontOptions() {
+  const custom = useFontLibrary((s) => s.custom)
+  const dynamic = useFontLibrary((s) => s.dynamic)
+  return useMemo(() => {
+    const options = []
+    for (const cat of FONT_CATEGORIES) {
+      for (const f of FONTS.filter((f) => f.category === cat)) options.push(fontOption(f))
+      for (const f of dynamic.filter((f) => f.category === cat)) options.push(fontOption(f))
+    }
+    for (const f of custom) {
+      options.push({
+        value: `custom:${f.id}`,
+        label: f.family,
+        group: "Custom",
+        render: (
+          <span className="block truncate text-[17px] leading-tight" style={{ fontFamily: `"${f.family}", inherit` }}>
+            {f.family}
+          </span>
+        ),
+      })
+    }
+    return options
+  }, [custom, dynamic])
+}
 
 export function FontSelect({
   label,
@@ -52,16 +84,21 @@ export function FontSelect({
   /** Options listed before the fonts, such as "Same as design". */
   extra?: { value: string; label: string }[]
 }) {
+  const options = useFontOptions()
   return (
     <Select
       label={label}
       value={value}
-      options={[...extra, ...fontOptions]}
+      options={[...extra, ...options]}
       width={width}
       onChange={onChange}
       onOpen={() => FONTS.forEach((f) => previewFont(f.id))}
       renderValue={(o) => (
-        <span className="truncate text-[16px]" style={value ? { fontFamily: `'${previewFamily(value)}', inherit` } : undefined} onPointerEnter={() => value && previewFont(value)}>
+        <span
+          className="truncate text-[16px]"
+          style={value ? { fontFamily: value.startsWith("custom:") ? `"${o?.label}", inherit` : `'${previewFamily(value)}', inherit` } : undefined}
+          onPointerEnter={() => value && previewFont(value)}
+        >
           {o?.label}
         </span>
       )}
@@ -184,6 +221,8 @@ export function StylePanel() {
           </div>
           <FontSelect label="Headings" value={s.headingFont} onChange={(id) => set("hf", { headingFont: id, headingWeight: null })} />
           <FontSelect label="Body" value={s.bodyFont} onChange={(id) => set("bf", { bodyFont: id })} />
+          <FontUpload />
+          <GoogleFontsBrowser onPick={(id, target) => set("gf", target === "heading" ? { headingFont: id, headingWeight: null } : { bodyFont: id })} />
           <div>
             <Label>Heading weight</Label>
             <div className="flex flex-wrap gap-1">
