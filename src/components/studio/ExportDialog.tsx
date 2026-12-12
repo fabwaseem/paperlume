@@ -2,10 +2,12 @@
 
 import { AlertTriangle, Check, Clipboard, Download, Layers, Loader2, Share2, X } from "lucide-react"
 import { useEffect, useMemo, useState, type RefObject } from "react"
+import { buildAltText } from "@/lib/alttext"
 import type { Design } from "@/lib/design"
 import { canShareFiles, copyImage, download, EXPORT_TYPES, exportDesign, fileNameFor, renderBlob, shareImage, zip, type ExportType } from "@/lib/exporter"
 import { FORMATS, formatHint, formatOf, nativeWidth } from "@/lib/formats"
 import { runPreflight, type PreflightIssue } from "@/lib/preflight"
+import { useStudio } from "@/lib/store"
 import { toast } from "@/lib/toast"
 import { getTemplate } from "@/templates/registry"
 import { KINDS } from "@/templates/types"
@@ -55,6 +57,26 @@ function ExportBody({ design, canvas, onClose }: Props) {
   const [state, setState] = useState<{ busy: boolean; progress: number; label?: string; done?: string; error?: string }>({ busy: false, progress: 0 })
   const [share] = useState(canShareFiles)
   const [preflight, setPreflight] = useState<PreflightIssue[] | null>(null)
+  // The description that travels with the file: the design's own override,
+  // or one generated from its text when the dialog opens.
+  const [alt, setAlt] = useState(() => design.altText ?? (canvas.current ? buildAltText(design, canvas.current) : design.name))
+
+  // Kept with the design when it is the person's own words; a cleared field
+  // falls back to the generated text.
+  const commitAlt = () => {
+    const trimmed = alt.trim()
+    const generated = canvas.current ? buildAltText(design, canvas.current) : ""
+    if (!trimmed) {
+      setAlt(generated)
+      if (design.altText) useStudio.getState().update((d) => { delete d.altText })
+      return
+    }
+    if (trimmed === design.altText) return
+    useStudio.getState().update((d) => {
+      if (trimmed === generated) delete d.altText
+      else d.altText = trimmed
+    })
+  }
 
   // Checked live against the canvas, so only what is actually on the page
   // can be flagged. Debounced: the width field changes on every keystroke.
@@ -97,7 +119,7 @@ function ExportBody({ design, canvas, onClose }: Props) {
       const size = await exportDesign(
         canvas.current!,
         design,
-        { type, width, quality, filename: filename || "design", background: design.style.paper, bleed, marks },
+        { type, width, quality, filename: filename || "design", background: design.style.paper, bleed, marks, altText: alt },
         (p) => setState((s) => ({ ...s, progress: p })),
       )
       return size ? `Saved ${typeLabel} · ${kb(size)}` : "Print dialog opened: choose “Save as PDF”"
@@ -105,13 +127,13 @@ function ExportBody({ design, canvas, onClose }: Props) {
 
   const copy = () =>
     guard("Copying", async () => {
-      await copyImage(canvas.current!, design, Math.min(width, 2400)).catch(() => {
+      await copyImage(canvas.current!, design, Math.min(width, 2400), alt).catch(() => {
         throw new Error("Your browser blocked clipboard access")
       })
       return "Copied to clipboard as PNG"
     })
 
-  const doShare = () => guard("Preparing", () => shareImage(canvas.current!, design, Math.min(width, 3000)))
+  const doShare = () => guard("Preparing", () => shareImage(canvas.current!, design, Math.min(width, 3000), alt))
 
   const exportAll = () =>
     guard("Rendering sizes", async () => {
@@ -121,7 +143,7 @@ function ExportBody({ design, canvas, onClose }: Props) {
         setState((s) => ({ ...s, progress: i / allSizes.length, label: `Rendering ${f.label}` }))
         const w = f.unit === "px" ? f.w : nativeWidth(f, 300)
         files[`${fileNameFor(design.name)}-${f.id}.${img}`] = await withOffscreen({ ...design, format: f.id, custom: null }, (node) =>
-          renderBlob(node, { ...design, format: f.id, custom: null }, img, w, quality),
+          renderBlob(node, { ...design, format: f.id, custom: null }, img, w, quality, alt),
         )
       }
       const out = await zip(files)
@@ -235,6 +257,21 @@ function ExportBody({ design, canvas, onClose }: Props) {
               <p className="px-1 text-[11.5px] text-fg-3">Warnings only. You can still export.</p>
             </div>
           )}
+        </div>
+
+        <div>
+          <Label hint="Embedded in the exported file">Alt text</Label>
+          <textarea
+            value={alt}
+            onChange={(e) => setAlt(e.target.value)}
+            onBlur={commitAlt}
+            rows={2}
+            aria-label="Alt text"
+            className={cx(fieldCls, "min-h-11 resize-y px-3 py-2.5 text-[13.5px] leading-[1.5]")}
+          />
+          <p className="mt-1.5 text-[11.5px] leading-[1.45] text-fg-3">
+            Read aloud by screen readers, and saved with the file. Leave the generated text, or write your own.
+          </p>
         </div>
 
         <div>

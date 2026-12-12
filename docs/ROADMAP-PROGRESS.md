@@ -37,6 +37,48 @@ fresh load has nothing on disk until the first edit; and the service worker
 must stay out of tests.
 
 
+## 2026-12-12 — Feature 7: Contrast checker, plus alt text for exports
+
+Two export-time accessibility pieces, both in the export dialog.
+
+**Contrast.** Preflight now checks every rendered text field against the
+colour behind it, at the WCAG bar for its size: 4.5:1 for normal text,
+3:1 for large text. The background is the nearest solid ancestor, or the
+page colour; text over a photo, a gradient, or large artwork is skipped
+rather than guessed at. It caught a real one on the first run: the
+editorial template's steps title is lime green on white at 3.1:1. The
+template was left as it is (the warning is there so the choice is a
+conscious one); changing its palette is a design decision, not a checker
+fix.
+
+**Alt text.** The dialog shows an Alt text field, pre-filled with a
+description generated from the design's own words in reading order, and
+the person can write their own. An override is kept on the design; a
+cleared field falls back to the generated text. The description is
+embedded in the file: a PNG text chunk (iTXt when the text needs UTF-8),
+an EXIF ImageDescription tag in JPEG and WebP, a title and description
+in SVG, and the document subject in PDF. Copy, Share, and the every-size
+ZIP carry it too.
+
+- New `src/lib/alttext.ts`: the description builder, a CRC-32, the PNG
+  chunk writer, a shared TIFF EXIF builder for JPEG and WebP, and the SVG
+  title/description injector.
+- `src/lib/preflight.ts`: `parseColor`, `relativeLuminance`, and
+  `contrastRatio`, plus the contrast check in the same text pass as the
+  edge check. `isWhite` now builds on `parseColor`.
+- `src/lib/design.ts`: an optional `altText` on the design.
+- `src/lib/exporter.ts`: `altText` on the export options, embedded in the
+  raster render, the SVG branch, and the PDF subject.
+- `src/components/studio/ExportDialog.tsx`: the Alt text field, committed
+  to the design on blur, passed to every export path.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, all 32 Playwright
+tests pass in 67 s (`pnpm test`). New tests cover the byte-level
+embedding directly (PNG chunk with a valid CRC, EXIF tag, WebP RIFF size,
+SVG escaping), the dialog field, a PNG export carrying the description,
+an SVG export carrying its title, and the contrast check on the default
+design and on a seeded near-white ink.
+
 ## 2026-12-12 — Feature 6: Preflight before export
 
 The export dialog has a Preflight section that checks the live canvas

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test"
-import { effectiveDpi, isWhite, labelFor } from "../src/lib/preflight"
+import { contrastRatio, effectiveDpi, isWhite, labelFor, parseColor } from "../src/lib/preflight"
 
 /**
  * Preflight runs in the export dialog, against the live canvas. The pure
@@ -26,6 +26,17 @@ test("effectiveDpi and isWhite", () => {
   expect(isWhite("rgb(200, 60, 60)")).toBe(false)
 })
 
+test("contrastRatio and parseColor", () => {
+  expect(contrastRatio({ r: 0, g: 0, b: 0 }, { r: 255, g: 255, b: 255 })).toBe(21)
+  expect(contrastRatio({ r: 255, g: 255, b: 255 }, { r: 255, g: 255, b: 255 })).toBe(1)
+  expect(contrastRatio({ r: 119, g: 119, b: 119 }, { r: 255, g: 255, b: 255 })).toBeGreaterThan(4)
+  expect(contrastRatio({ r: 119, g: 119, b: 119 }, { r: 255, g: 255, b: 255 })).toBeLessThan(5)
+  expect(parseColor("#111214")).toEqual({ r: 17, g: 18, b: 20 })
+  expect(parseColor("rgb(1, 2, 3)")).toEqual({ r: 1, g: 2, b: 3 })
+  expect(parseColor("transparent")).toBeNull()
+  expect(parseColor("rgba(1, 2, 3, 0)")).toBeNull()
+})
+
 /** The header shows the design name once the store has hydrated. */
 async function waitForStudio(page: Page) {
   await expect(page.getByTitle("Rename")).toBeVisible({ timeout: 20_000 })
@@ -40,11 +51,14 @@ function preflight(page: Page) {
   return page.locator("text=Preflight").locator("..")
 }
 
-test("the default design reports only the missing photo", async ({ page }) => {
+test("the default design reports its missing photo and one faint title", async ({ page }) => {
   await page.goto("/")
   await waitForStudio(page)
   await openExport(page)
   await expect(preflight(page).getByText("No photo yet")).toBeVisible({ timeout: 5000 })
+  // The template's own steps title is lime green on white at 3.1:1: a real
+  // finding, not a false positive.
+  await expect(preflight(page).getByText("Steps title is hard to read")).toBeVisible({ timeout: 5000 })
   await expect(preflight(page).getByText("is empty")).toHaveCount(0)
   await expect(preflight(page).getByText("All clear")).toHaveCount(0)
 })
@@ -88,4 +102,62 @@ test("a print design with colour to the edge wants bleed", async ({ page }) => {
 
   await page.getByRole("switch", { name: "3 mm bleed" }).click()
   await expect(preflight(page).getByText("No bleed")).toHaveCount(0, { timeout: 5000 })
+})
+
+async function idbValue(page: Page, key: string): Promise<string | null> {
+  return page.evaluate(async (k) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("paperlume")
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    const value = await new Promise<unknown>((resolve, reject) => {
+      const req = db.transaction("kv", "readonly").objectStore("kv").get(k)
+      req.onsuccess = () => resolve(req.result ?? null)
+      req.onerror = () => reject(req.error)
+    })
+    db.close()
+    return typeof value === "string" ? value : null
+  }, key)
+}
+
+async function idbPut(page: Page, key: string, value: string): Promise<void> {
+  await page.evaluate(async ([k, v]) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("paperlume")
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    await new Promise<void>((resolve, reject) => {
+      const req = db.transaction("kv", "readwrite").objectStore("kv").put(v, k)
+      req.onsuccess = () => resolve()
+      req.onerror = () => reject(req.error)
+    })
+    db.close()
+  }, [key, value] as const)
+}
+
+test("ink nearly the same as the paper is flagged", async ({ page }) => {
+  await page.goto("/")
+  await waitForStudio(page)
+
+  // A fresh profile has nothing saved until the first edit, so rename the
+  // design first and wait for the save to land.
+  await page.locator("header").getByTitle("Rename").click()
+  await page.getByRole("textbox", { name: "Name" }).fill("Contrast check")
+  await page.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 5000 })
+
+  // Pale ink on a white page: about 1.1:1, far below the 4.5:1 the text needs.
+  const saved = await idbValue(page, "paperlume")
+  expect(saved).not.toBeNull()
+  const state = JSON.parse(saved!)
+  state.state.designs[0].style.ink = "#eeeeee"
+  state.state.designs[0].style.paper = "#ffffff"
+  await idbPut(page, "paperlume", JSON.stringify(state))
+  await page.reload()
+  await waitForStudio(page)
+
+  await openExport(page)
+  await expect(preflight(page).getByText("hard to read").first()).toBeVisible({ timeout: 5000 })
 })

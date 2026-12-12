@@ -131,6 +131,8 @@ export type Design = {
   custom?: CustomSize | null
   style: Style
   content: Content
+  /** Alt text for exports. Empty means generated from the design's own text. */
+  altText?: string
   /** Sections switched off, by key. */
   hidden: string[]
   /** Element styles keyed by content path, e.g. "headline.lead" or "areas.0.title". */

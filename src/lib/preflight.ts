@@ -56,22 +56,46 @@ export function effectiveDpi(px: number, mm: number): number {
   return px / (mm / 25.4)
 }
 
-/** White, or close enough that a trim through it shows nothing. */
-export function isWhite(color: string): boolean {
+/** An RGB colour, or null when the value is transparent or not a colour. */
+export function parseColor(color: string): { r: number; g: number; b: number } | null {
   const c = color.trim().toLowerCase()
-  if (c === "transparent") return true
+  if (c === "transparent") return null
   const hex = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/)
   if (hex) {
     const h = hex[1].length === 3 ? hex[1].split("").map((x) => x + x).join("") : hex[1]
-    return [0, 2, 4].every((i) => parseInt(h.slice(i, i + 2), 16) >= 250)
+    return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16) }
   }
   const rgb = c.match(/^rgba?\(([^)]+)\)$/)
   if (rgb) {
     const [r, g, b, a] = rgb[1].split(",").map((x) => Number(x))
-    if (a === 0) return true
-    return r >= 250 && g >= 250 && b >= 250
+    if (a === 0) return null
+    return { r, g, b }
   }
-  return false
+  return null
+}
+
+/** White, or close enough that a trim through it shows nothing. */
+export function isWhite(color: string): boolean {
+  if (color.trim().toLowerCase() === "transparent") return true
+  const c = parseColor(color)
+  return c != null && c.r >= 250 && c.g >= 250 && c.b >= 250
+}
+
+/** Relative luminance, 0 for black, 1 for white. */
+export function relativeLuminance({ r, g, b }: { r: number; g: number; b: number }): number {
+  const f = (v: number) => {
+    const s = v / 255
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)
+  }
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+}
+
+/** WCAG contrast ratio between two colours, 1 to 21. */
+export function contrastRatio(a: { r: number; g: number; b: number }, b: { r: number; g: number; b: number }): number {
+  const l1 = relativeLuminance(a)
+  const l2 = relativeLuminance(b)
+  const [hi, lo] = l1 >= l2 ? [l1, l2] : [l2, l1]
+  return (hi + 0.05) / (lo + 0.05)
 }
 
 type Box = { x: number; y: number; w: number; h: number }
@@ -128,6 +152,28 @@ function paints(el: HTMLElement, canvasArea: number): boolean {
   return false
 }
 
+/**
+ * The colour behind a text element: the nearest ancestor with a solid
+ * background, or the page colour. Null when it cannot be told: a gradient
+ * or mesh behind it, or a photo or large artwork overlapping it.
+ */
+function effectiveBackground(el: HTMLElement, root: HTMLElement, blockers: DOMRect[], paper: string): { r: number; g: number; b: number } | null {
+  const r = el.getBoundingClientRect()
+  for (const b of blockers) {
+    if (r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top) return null
+  }
+  let cur: HTMLElement | null = el
+  while (cur) {
+    const cs = getComputedStyle(cur)
+    if (cs.backgroundImage !== "none") return null
+    const bg = parseColor(cs.backgroundColor)
+    if (bg) return bg
+    if (cur === root) break
+    cur = cur.parentElement
+  }
+  return parseColor(paper)
+}
+
 export async function runPreflight(design: Design, node: HTMLElement, o: PreflightInput): Promise<PreflightIssue[]> {
   const issues: PreflightIssue[] = []
   const format = formatOf(design)
@@ -167,8 +213,18 @@ export async function runPreflight(design: Design, node: HTMLElement, o: Preflig
     })
   }
 
-  // Text near the edge: any rendered text box closer than the safe margin.
+  // Text near the edge, and text too faint against its background. Both
+  // read the same rendered text boxes.
+  const canvasArea = canvasRect.width * canvasRect.height
+  const blockers: DOMRect[] = [
+    ...node.querySelectorAll("img"),
+    ...[...node.querySelectorAll("svg")].filter((s) => {
+      const r = s.getBoundingClientRect()
+      return r.width * r.height > canvasArea * 0.02
+    }),
+  ].map((el) => el.getBoundingClientRect())
   const edge: { label: string; mm: number; side: string }[] = []
+  const faint: { label: string; ratio: number; needed: number }[] = []
   for (const el of node.querySelectorAll<HTMLElement>("[data-k]")) {
     const k = el.dataset.k
     if (!k || k === "photo" || !el.textContent?.trim()) continue
@@ -181,6 +237,18 @@ export async function runPreflight(design: Design, node: HTMLElement, o: Preflig
     }
     const side = (Object.keys(margins) as (keyof typeof margins)[]).reduce((a, b) => (margins[a] <= margins[b] ? a : b))
     if (margins[side] < SAFE_MM) edge.push({ label: labelFor(k), mm: margins[side], side })
+
+    const cs = getComputedStyle(el)
+    const fg = parseColor(cs.color)
+    const bg = fg ? effectiveBackground(el, node, blockers, design.style.paper) : null
+    if (fg && bg) {
+      const size = parseFloat(cs.fontSize)
+      const weight = Number(cs.fontWeight) || 400
+      const large = size >= 24 || (size >= 18.66 && weight >= 700)
+      const needed = large ? 3 : 4.5
+      const ratio = contrastRatio(fg, bg)
+      if (ratio < needed) faint.push({ label: labelFor(k), ratio, needed })
+    }
   }
   edge.sort((a, b) => a.mm - b.mm)
   for (const e of edge.slice(0, MAX_EDGE_ISSUES)) {
@@ -195,6 +263,21 @@ export async function runPreflight(design: Design, node: HTMLElement, o: Preflig
       level: "info",
       title: `${edge.length - MAX_EDGE_ISSUES} more fields near an edge`,
       detail: "Check the margins before printing.",
+    })
+  }
+  faint.sort((a, b) => a.ratio - b.ratio)
+  for (const f of faint.slice(0, MAX_EDGE_ISSUES)) {
+    issues.push({
+      level: "warn",
+      title: `${f.label} is hard to read`,
+      detail: `Contrast is ${f.ratio.toFixed(1)}:1. Text this size needs at least ${f.needed}:1 against its background.`,
+    })
+  }
+  if (faint.length > MAX_EDGE_ISSUES) {
+    issues.push({
+      level: "info",
+      title: `${faint.length - MAX_EDGE_ISSUES} more fields are hard to read`,
+      detail: "Check the text colours against their backgrounds.",
     })
   }
 
@@ -238,7 +321,6 @@ export async function runPreflight(design: Design, node: HTMLElement, o: Preflig
 
   // Missing bleed: only for print, only when ink actually reaches the edge.
   if (isPrint && !o.bleed) {
-    const canvasArea = canvasRect.width * canvasRect.height
     let reaches = false
     const all = [node, ...node.querySelectorAll<HTMLElement>("*")]
     for (const el of all) {

@@ -33,7 +33,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 | **Full backup and restore (all designs and assets as one file)** (done 2026-12-12) | Moving to another device without an account | S |
 | **Autosave state, crash recovery, and a check when two tabs edit the same design** (done 2026-12-12) | Prevents silent overwrites | S |
 | **Preflight before export: low-DPI photos, text near the edge, missing bleed, empty fields** (done 2026-12-12) | Catches print mistakes before they're paid for | M |
-| Contrast checker for text against its background, plus alt text for exports | Accessibility from the start | S |
+| **Contrast checker for text against its background, plus alt text for exports** (done 2026-12-12) | Accessibility from the start | S |
 | Keyboard-only editing, focus order, screen-reader labels, reduced motion everywhere | Required for a WCAG 2.2 AA pass | M |
 | Error boundary with a "copy debug info" report; optional, privacy-safe crash reporting | Bugs can be fixed | S |
 | Performance budget: virtualised template list, thumbnails rendered in a worker, cached fonts | Stays fast with 100+ templates | M |

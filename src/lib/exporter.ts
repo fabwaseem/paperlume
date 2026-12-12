@@ -3,6 +3,7 @@
 import type { Design } from "./design"
 import { ensureFont } from "./fonts"
 import { BASE_WIDTH, baseHeight, formatOf, sizeMm } from "./formats"
+import { buildAltText, effectiveAltText, embedAltText, svgWithAlt } from "./alttext"
 
 export type ExportType = "png" | "jpg" | "webp" | "svg" | "pdf" | "print"
 
@@ -28,6 +29,8 @@ export type ExportOptions = {
   bleed?: boolean
   /** PDF only: add crop marks outside the bleed. */
   marks?: boolean
+  /** Description embedded in the exported file. Empty means generated from the design. */
+  altText?: string
 }
 
 const MIME: Record<"png" | "jpg" | "webp", string> = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" }
@@ -108,12 +111,13 @@ async function render(node: HTMLElement, design: Design, o: ExportOptions, type:
     maximumCanvasSize: 16384,
     progress: onProgress ? (c, t) => onProgress(t ? c / t : 0) : null,
   })
-  return blob
+  const alt = o.altText?.trim() ? o.altText : buildAltText(design, node)
+  return embedAltText(blob, type, alt)
 }
 
 /** Renders one design to an image blob without downloading it. */
-export function renderBlob(node: HTMLElement, design: Design, type: "png" | "jpg" | "webp", width: number, quality = 0.92) {
-  return render(node, design, { type, width, quality, filename: "", background: design.style.paper }, type)
+export function renderBlob(node: HTMLElement, design: Design, type: "png" | "jpg" | "webp", width: number, quality = 0.92, altText?: string) {
+  return render(node, design, { type, width, quality, filename: "", background: design.style.paper, altText }, type)
 }
 
 /** Grows an image by `px` on every side by stretching its outermost pixels. */
@@ -167,7 +171,8 @@ export async function exportDesign(node: HTMLElement, design: Design, o: ExportO
     await ready(node, design)
     const { domToForeignObjectSvg } = await screenshot()
     const svg = await domToForeignObjectSvg(node, { font: { preferredFormat: "woff2" }, onCloneEachNode: cleanClone, width: BASE_WIDTH, height: baseHeight(formatOf(design)) })
-    const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" })
+    const alt = effectiveAltText(design, node, o.altText)
+    const blob = new Blob([svgWithAlt(new XMLSerializer().serializeToString(svg), design.name, alt)], { type: "image/svg+xml" })
     download(blob, filename)
     return blob.size
   }
@@ -216,13 +221,13 @@ async function buildPdf(node: HTMLElement, design: Design, o: ExportOptions, onP
       pdf.line(x1 + gap, y, x1 + gap + len, y)
     }
   }
-  pdf.setProperties({ title: design.name, creator: "Paperlume" })
+  pdf.setProperties({ title: design.name, subject: o.altText?.trim() ? o.altText : buildAltText(design, node), creator: "Paperlume" })
   return pdf.output("blob")
 }
 
 /** Shares the rendered design through the system share sheet, where supported. */
-export async function shareImage(node: HTMLElement, design: Design, width: number) {
-  const blob = await renderBlob(node, design, "png", width, 1)
+export async function shareImage(node: HTMLElement, design: Design, width: number, altText?: string) {
+  const blob = await renderBlob(node, design, "png", width, 1, altText)
   const file = new File([blob], `${fileNameFor(design.name)}.png`, { type: "image/png" })
   if (!navigator.canShare?.({ files: [file] })) throw new Error("Sharing files isn’t supported here")
   await navigator.share({ files: [file], title: design.name })
@@ -246,8 +251,8 @@ export async function zip(files: Record<string, Blob>) {
 }
 
 /** Copies the design to the clipboard as a PNG. */
-export async function copyImage(node: HTMLElement, design: Design, width: number) {
-  const blob = render(node, design, { type: "png", width, quality: 1, filename: "", background: "#fff" }, "png")
+export async function copyImage(node: HTMLElement, design: Design, width: number, altText?: string) {
+  const blob = render(node, design, { type: "png", width, quality: 1, filename: "", background: "#fff", altText }, "png")
   // Safari wants the ClipboardItem created synchronously with a promise inside.
   await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })])
 }
