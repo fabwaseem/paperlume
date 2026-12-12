@@ -1,6 +1,6 @@
 "use client"
 
-import { Icon, Logo, Photo, Socials, useDesign } from "@/templates/kit"
+import { Icon, Logo, Photo, Socials, useDesign, T } from "@/templates/kit"
 import s from "./Banner.module.css"
 
 /**
@@ -14,24 +14,24 @@ export function Banner() {
       <div className={s.text}>
         <div className={s.brand}>
           <Logo size={40} />
-          <span>{c.brand.name}</span>
-          <i>{c.brand.role}</i>
+          <span><T k="brand.name" /></span>
+          <i><T k="brand.role" /></i>
         </div>
         <h1 className={s.h1}>
-          {c.headline.lead} <em>{c.headline.accent}</em>
+          <T k="headline.lead" /> <em><T k="headline.accent" /></em>
         </h1>
         {show("areas") && (
           <ul className={s.chips}>
-            {c.areas.slice(0, 4).map((a) => (
-              <li key={a.title}>
+            {c.areas.slice(0, 4).map((a, _i) => (
+              <li key={_i}>
                 <Icon name={a.icon} size={18} />
-                {a.title}
+                <T k={`areas.${_i}.title`} />
               </li>
             ))}
           </ul>
         )}
         <div className={s.meta}>
-          {show("contact") && <b>{c.contact.website}</b>}
+          {show("contact") && <b><T k="contact.website" /></b>}
           <Socials size={16} gap={12} handles={false} />
         </div>
       </div>

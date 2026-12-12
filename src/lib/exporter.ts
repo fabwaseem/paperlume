@@ -48,6 +48,46 @@ async function ready(node: HTMLElement, design: Design) {
   )
 }
 
+const INLINE = new Set(["BDI", "SPAN", "B", "I", "EM", "STRONG", "SMALL", "A", "BR", "SUP", "SUB", "U", "S", "MARK"])
+
+/** Holds only text (and inline wrappers around text). */
+function isTextBox(el: HTMLElement) {
+  if (!el.textContent?.trim()) return false
+  for (const n of el.childNodes) {
+    if (n.nodeType === Node.TEXT_NODE) continue
+    if (!(n instanceof HTMLElement) || !INLINE.has(n.tagName) || n.querySelector("div, p, svg, img, ul, ol")) return false
+  }
+  return true
+}
+
+/**
+ * Cleans each cloned node before it is drawn. The clone pins every element's
+ * measured width and height; if the drawn font comes out a hair wider, pinned
+ * text boxes wrap. Text boxes get those sizes as minimums instead, so they
+ * keep their size but may grow. Editor-only marks are dropped too.
+ */
+function cleanClone(node: Node) {
+  if (!(node instanceof HTMLElement)) return
+  const st = node.style
+  if (node.hasAttribute("data-k")) {
+    for (const p of ["outline", "outline-offset", "cursor", "caret-color"]) st.removeProperty(p)
+    node.removeAttribute("contenteditable")
+    node.removeAttribute("data-sel")
+  }
+  if (!isTextBox(node)) return
+  for (const [size, min] of [
+    ["width", "min-width"],
+    ["height", "min-height"],
+  ]) {
+    const v = st.getPropertyValue(size)
+    if (!v.endsWith("px")) continue
+    st.setProperty(min, v)
+    st.removeProperty(size)
+  }
+  st.removeProperty("inline-size")
+  st.removeProperty("block-size")
+}
+
 async function screenshot() {
   // Loaded on first export only; keeps the editor's first load small.
   return import("modern-screenshot")
@@ -64,6 +104,7 @@ async function render(node: HTMLElement, design: Design, o: ExportOptions, type:
     height: baseHeight(formatOf(design)),
     backgroundColor: type === "jpg" ? o.background : null,
     font: { preferredFormat: "woff2" },
+    onCloneEachNode: cleanClone,
     maximumCanvasSize: 16384,
     progress: onProgress ? (c, t) => onProgress(t ? c / t : 0) : null,
   })
@@ -125,7 +166,7 @@ export async function exportDesign(node: HTMLElement, design: Design, o: ExportO
   if (o.type === "svg") {
     await ready(node, design)
     const { domToForeignObjectSvg } = await screenshot()
-    const svg = await domToForeignObjectSvg(node, { font: { preferredFormat: "woff2" }, width: BASE_WIDTH, height: baseHeight(formatOf(design)) })
+    const svg = await domToForeignObjectSvg(node, { font: { preferredFormat: "woff2" }, onCloneEachNode: cleanClone, width: BASE_WIDTH, height: baseHeight(formatOf(design)) })
     const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" })
     download(blob, filename)
     return blob.size

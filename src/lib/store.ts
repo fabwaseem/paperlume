@@ -26,6 +26,7 @@ export function normalize(d: Design): Design {
       event: { ...base.content.event, ...d.content?.event },
     },
     hidden: Array.isArray(d.hidden) ? d.hidden : [],
+    overrides: d.overrides && typeof d.overrides === "object" ? d.overrides : {},
   }
 }
 
@@ -107,7 +108,8 @@ export const useStudio = create<Studio>()(
           const kindChanged = getTemplate(d.templateId).kind !== t.kind
           d.templateId = t.id
           if (restyle) d.style = { ...BASE_STYLE, ...t.style }
-          if (kindChanged || (d.format !== "custom" && !KINDS[t.kind].formats.includes(d.format))) {
+          // A new kind of layout starts at its own default size; the same kind keeps the size picked.
+          if (kindChanged) {
             d.format = KINDS[t.kind].defaultFormat
             d.custom = null
           }

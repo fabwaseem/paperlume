@@ -25,7 +25,7 @@ const PAIRINGS = [
   { name: "Handmade", heading: "caveat", body: "outfit" },
 ]
 
-const fontOptions = FONT_CATEGORIES.flatMap((cat) =>
+export const fontOptions = FONT_CATEGORIES.flatMap((cat) =>
   FONTS.filter((f) => f.category === cat).map((f) => ({
     value: f.id,
     label: f.family,
@@ -38,16 +38,30 @@ const fontOptions = FONT_CATEGORIES.flatMap((cat) =>
   })),
 )
 
-function FontSelect({ label, value, onChange }: { label: string; value: string; onChange: (id: string) => void }) {
+export function FontSelect({
+  label,
+  value,
+  onChange,
+  extra = [],
+  width,
+}: {
+  label?: string
+  width?: number
+  value: string
+  onChange: (id: string) => void
+  /** Options listed before the fonts, such as "Same as design". */
+  extra?: { value: string; label: string }[]
+}) {
   return (
     <Select
       label={label}
       value={value}
-      options={fontOptions}
+      options={[...extra, ...fontOptions]}
+      width={width}
       onChange={onChange}
       onOpen={() => FONTS.forEach((f) => previewFont(f.id))}
       renderValue={(o) => (
-        <span className="text-[16px]" style={{ fontFamily: `'${previewFamily(value)}', inherit` }} onPointerEnter={() => previewFont(value)}>
+        <span className="truncate text-[16px]" style={value ? { fontFamily: `'${previewFamily(value)}', inherit` } : undefined} onPointerEnter={() => value && previewFont(value)}>
           {o?.label}
         </span>
       )}

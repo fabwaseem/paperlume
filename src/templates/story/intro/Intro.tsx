@@ -1,7 +1,7 @@
 "use client"
 
 import { ArrowUp } from "lucide-react"
-import { Icon, Logo, Photo, useDesign } from "@/templates/kit"
+import { Icon, Logo, Photo, useDesign, T } from "@/templates/kit"
 import s from "./Intro.module.css"
 
 /** A 9:16 introduction: full-bleed photo, headline, services and a swipe-up line. */
@@ -17,25 +17,25 @@ export function Intro() {
         {show("badge") && (
           <span className={s.badge}>
             <i />
-            {c.badge}
+            <T k="badge" />
           </span>
         )}
       </header>
 
       <div className={s.bottom}>
         <p className={s.name}>
-          {c.brand.name} · {c.brand.role}
+          <T k="brand.name" /> · <T k="brand.role" />
         </p>
         <h1 className={s.h1}>
-          {c.headline.lead} <span>{c.headline.accent}</span>
+          <T k="headline.lead" /> <span><T k="headline.accent" /></span>
         </h1>
 
         {show("areas") && (
           <ul className={s.list}>
-            {c.areas.map((a) => (
-              <li key={a.title}>
+            {c.areas.map((a, _i) => (
+              <li key={_i}>
                 <Icon name={a.icon} size={30} />
-                {a.title}
+                <T k={`areas.${_i}.title`} />
               </li>
             ))}
           </ul>
@@ -44,8 +44,8 @@ export function Intro() {
         {show("cta") && (
           <div className={s.cta}>
             <ArrowUp size={30} strokeWidth={2.6} aria-hidden />
-            <span>{c.cta.button}</span>
-            {show("contact") && <em>{c.contact.website}</em>}
+            <span><T k="cta.button" /></span>
+            {show("contact") && <em><T k="contact.website" /></em>}
           </div>
         )}
       </div>

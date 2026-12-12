@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type Ref } from "react"
 import { DesignCanvas } from "@/components/DesignCanvas"
 import type { Design } from "@/lib/design"
 import { BASE_WIDTH, baseHeight, formatOf } from "@/lib/formats"
+import { useEditor } from "@/lib/editor"
+import { useEditHooks } from "./CanvasEditor"
 import { cx } from "./ui"
 
 /**
@@ -29,6 +31,7 @@ export function Stage({
   padding?: number
 }) {
   const box = useRef<HTMLDivElement>(null)
+  const edit = useEditHooks()
   const [size, setSize] = useState({ w: 0, h: 0 })
   const h = baseHeight(formatOf(design))
 
@@ -69,7 +72,19 @@ export function Stage({
   return (
     <div
       ref={box}
+      onMouseDown={(e) => {
+        // Chrome puts the caret in the nearest editable text when you press
+        // empty space beside it. Only a press on the text itself may edit it.
+        const target = e.target as HTMLElement
+        if (!target.closest("[data-k], button, input, textarea, select, a")) e.preventDefault()
+      }}
       onPointerDown={(e) => {
+        // A press outside any editable element clears the selection.
+        const target = e.target as HTMLElement
+        if (!target.closest("[data-k]") && useEditor.getState().selected) {
+          ;(document.activeElement as HTMLElement | null)?.blur?.()
+          useEditor.getState().select(null)
+        }
         if (e.pointerType !== "touch") return
         pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
         if (pointers.current.size === 2) pinch.current = { d: dist(), scale }
@@ -88,7 +103,8 @@ export function Stage({
         pinch.current = null
       }}
       onDoubleClick={(e) => e.target === e.currentTarget && onFitRequest()}
-      className="desk scroll-thin relative min-h-0 min-w-0 flex-1 overflow-auto [touch-action:pan_x_pan_y]"
+      style={{ "--zoom": scale } as React.CSSProperties}
+      className="desk pl-editing scroll-thin relative min-h-0 min-w-0 flex-1 overflow-auto [touch-action:pan_x_pan_y]"
     >
       <div
         className="grid min-h-full min-w-full place-items-center"
@@ -96,14 +112,13 @@ export function Stage({
         onDoubleClick={(e) => e.target === e.currentTarget && onFitRequest()}
       >
         <div
-          className="relative rounded-[2px] shadow-[0_1px_2px_rgb(0_0_0/0.08),0_30px_70px_-30px_rgb(0_0_0/0.45)] transition-[width,height] duration-300 ease-out-soft"
-          style={{ width: BASE_WIDTH * scale, height: h * scale, viewTransitionName: "design" }}
+          className="relative rounded-[2px] shadow-[0_1px_2px_rgb(0_0_0/0.08),0_30px_70px_-30px_rgb(0_0_0/0.45)]"
+          style={{ width: BASE_WIDTH * scale, height: h * scale }}
         >
           <div
-            className="transition-transform duration-300 ease-out-soft"
             style={{ transform: `scale(${scale})`, transformOrigin: "0 0", width: BASE_WIDTH, height: h }}
           >
-            <DesignCanvas design={design} ref={canvasRef} />
+            <DesignCanvas design={design} ref={canvasRef} edit={edit} />
           </div>
         </div>
       </div>

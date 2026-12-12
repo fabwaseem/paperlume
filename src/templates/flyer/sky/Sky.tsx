@@ -1,13 +1,13 @@
 "use client"
 
 import { ArrowRight, CheckCircle2, Globe, Mail, Phone } from "lucide-react"
-import { Fill, Icon, Logo, Photo, QR, Socials, useDesign } from "@/templates/kit"
+import { Fill, Icon, Logo, Photo, QR, Socials, useDesign, T, flatItems } from "@/templates/kit"
 import s from "./Sky.module.css"
 
 /** Friendly and bright: a sky hero with floating cards, a feature grid and a "Meet" band. */
 export function Sky() {
   const { c, show, compact } = useDesign()
-  const items = c.areas.flatMap((a) => a.items.map((it) => ({ ...it, icon: a.icon })))
+  const items = flatItems(c)
   const [s1, s2, s3] = c.stats
 
   return (
@@ -16,20 +16,20 @@ export function Sky() {
         <header className={s.top}>
           <div className={s.brand}>
             <Logo size={42} tone="accent" />
-            <b>{c.brand.name}</b>
+            <b><T k="brand.name" /></b>
           </div>
-          {show("badge") && <span className={s.badge}>{c.badge}</span>}
+          {show("badge") && <span className={s.badge}><T k="badge" /></span>}
         </header>
 
         <div className={s.heroGrid}>
           <div className={s.heroText}>
-            <p className={s.kicker}>{c.brand.role}</p>
+            <p className={s.kicker}><T k="brand.role" /></p>
             <h1 className={s.h1}>
-              {c.headline.lead} <span>{c.headline.accent}</span>
+              <T k="headline.lead" /> <span><T k="headline.accent" /></span>
             </h1>
-            <p className={s.lede}>{c.lede}</p>
+            <p className={s.lede}><T k="lede" /></p>
             <span className={s.button}>
-              {c.cta.button}
+              <T k="cta.button" />
               <ArrowRight size={18} strokeWidth={2.4} aria-hidden />
             </span>
           </div>
@@ -39,8 +39,8 @@ export function Sky() {
             <Photo className={s.photo} alt={c.brand.name} />
             {show("stats") && s1 && (
               <div className={`${s.float} ${s.f1}`}>
-                <b>{s1.value}</b>
-                <span>{s1.label}</span>
+                <b><T k="stats.0.value" /></b>
+                <span><T k="stats.0.label" /></span>
               </div>
             )}
             {show("stats") && s2 && (
@@ -49,15 +49,15 @@ export function Sky() {
                   <Icon name="sparkles" size={18} />
                 </i>
                 <div>
-                  <b>{s2.value}</b>
-                  <span>{s2.label}</span>
+                  <b><T k="stats.1.value" /></b>
+                  <span><T k="stats.1.label" /></span>
                 </div>
               </div>
             )}
             {show("stats") && s3 && (
               <div className={`${s.float} ${s.f3}`}>
-                <b>{s3.value}</b>
-                <span>{s3.label}</span>
+                <b><T k="stats.2.value" /></b>
+                <span><T k="stats.2.label" /></span>
               </div>
             )}
           </div>
@@ -67,15 +67,15 @@ export function Sky() {
       <div className={s.body}>
         {show("areas") && (
           <section>
-            <h2 className={s.h2}>{c.areasTitle}</h2>
+            <h2 className={s.h2}><T k="areasTitle" /></h2>
             <div className={s.grid}>
               {items.slice(0, compact ? 3 : 6).map((it) => (
-                <article key={it.name} className={s.card}>
+                <article key={it.path} className={s.card}>
                   <i>
                     <Icon name={it.icon} size={22} />
                   </i>
-                  <b>{it.name}</b>
-                  {!compact && <p>{it.body}</p>}
+                  <b><T k={`${it.path}.name`} /></b>
+                  {!compact && <p><T k={`${it.path}.body`} /></p>}
                 </article>
               ))}
             </div>
@@ -87,14 +87,14 @@ export function Sky() {
         {show("steps") && !compact && (
           <section className={s.meet}>
             <div className={s.meetText}>
-              <h2 className={s.h2}>{c.stepsTitle}</h2>
+              <h2 className={s.h2}><T k="stepsTitle" /></h2>
               <ul>
-                {c.steps.map((st) => (
-                  <li key={st.title}>
+                {c.steps.map((st, _i) => (
+                  <li key={_i}>
                     <CheckCircle2 size={20} strokeWidth={2.2} aria-hidden />
                     <div>
-                      <b>{st.title}</b>
-                      <span>{st.body}</span>
+                      <b><T k={`steps.${_i}.title`} /></b>
+                      <span><T k={`steps.${_i}.body`} /></span>
                     </div>
                   </li>
                 ))}
@@ -103,11 +103,11 @@ export function Sky() {
             {show("statement") && (
               <blockquote className={s.quote}>
                 <p>
-                  {c.statement.lead} <span>{c.statement.accent}</span>
+                  <T k="statement.lead" /> <span><T k="statement.accent" /></span>
                 </p>
                 <footer>
                   <Logo size={30} tone="accent" />
-                  {c.brand.name}
+                  <T k="brand.name" />
                 </footer>
               </blockquote>
             )}
@@ -119,12 +119,12 @@ export function Sky() {
         {show("cta") && (
           <section className={s.cta}>
             <div>
-              <h2>{c.cta.title}</h2>
-              <p>{c.cta.body}</p>
+              <h2><T k="cta.title" /></h2>
+              <p><T k="cta.body" /></p>
               {show("stack") && (
                 <div className={s.stack}>
-                  {c.stack.map((t) => (
-                    <span key={t}>{t}</span>
+                  {c.stack.map((t, _i) => (
+                    <span key={_i}><T k={`stack.${_i}`} /></span>
                   ))}
                 </div>
               )}
@@ -133,23 +133,23 @@ export function Sky() {
               <div className={s.contact}>
                 <span>
                   <Globe size={18} aria-hidden />
-                  {c.contact.website}
+                  <T k="contact.website" />
                 </span>
                 <span>
                   <Mail size={18} aria-hidden />
-                  {c.contact.email}
+                  <T k="contact.email" />
                 </span>
                 {c.contact.phone && (
                   <span>
                     <Phone size={18} aria-hidden />
-                    {c.contact.phone}
+                    <T k="contact.phone" />
                   </span>
                 )}
                 <Socials size={17} gap={14} />
                 {show("qr") && (
                   <span className={s.qrRow}>
                     <QR size={76} tone="paper" />
-                    {c.qr.label}
+                    <T k="qr.label" />
                   </span>
                 )}
               </div>

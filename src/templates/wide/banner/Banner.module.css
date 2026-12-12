@@ -80,7 +80,7 @@
 
 .photo {
   flex: none;
-  height: 100%;
+  width: min(40cqw, 82cqh);
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--sunk);

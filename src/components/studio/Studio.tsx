@@ -20,13 +20,17 @@ import {
   Undo2,
   Upload,
   WifiOff,
+  X,
 } from "lucide-react"
 import { useTheme } from "next-themes"
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
+import { useEditor } from "@/lib/editor"
 import { useInstall, useOnline, useServiceWorker } from "@/lib/pwa"
 import { useCurrent, useStudio } from "@/lib/store"
 import { toast } from "@/lib/toast"
 import { Mark, Wordmark } from "./Brand"
+import { EditHint, SelectionToolbar } from "./CanvasEditor"
+import { DocTitle } from "./DocTitle"
 import { ExportDialog } from "./ExportDialog"
 import { DesignsPanel } from "./panels/DesignsPanel"
 import { PhotoPanel } from "./panels/PhotoPanel"
@@ -36,7 +40,7 @@ import { TemplatesPanel } from "./panels/TemplatesPanel"
 import { TextPanel } from "./panels/TextPanel"
 import { Stage } from "./Stage"
 import { Toaster } from "./Toaster"
-import { Button, cx, justClosed, Popover, Segmented } from "./ui"
+import { Button, cx, justClosed, Modal, Popover, Segmented } from "./ui"
 
 const TABS = [
   { id: "templates", label: "Templates", short: "Layouts", icon: LayoutTemplate, Panel: TemplatesPanel },
@@ -68,6 +72,15 @@ export function Studio() {
     void Promise.resolve(useStudio.persist.rehydrate()).then(() => setHydrated(true))
   }, [])
   useServiceWorker()
+  useEffect(() => {
+    // Lets the browser console drive the studio during development.
+    if (process.env.NODE_ENV !== "production") {
+      Object.assign(window, { __studio: useStudio })
+      void Promise.all([import("./offscreen"), import("@/lib/exporter")]).then(([o, e]) =>
+        Object.assign(window, { __export: { withOffscreen: o.withOffscreen, renderBlob: e.renderBlob } }),
+      )
+    }
+  }, [])
 
   if (!hydrated) {
     return (
@@ -143,7 +156,7 @@ const SHORTCUTS = [
 
 function Workspace() {
   const design = useCurrent()
-  const { update, undo, redo } = useStudio.getState()
+  const { undo, redo } = useStudio.getState()
   const canUndo = useStudio((s) => s.history.past.length > 0)
   const canRedo = useStudio((s) => s.history.future.length > 0)
   const saveError = useStudio((s) => s.saveError)
@@ -157,8 +170,13 @@ function Workspace() {
   const [exporting, setExporting] = useState(false)
   const [shortcuts, setShortcuts] = useState(false)
   const canvas = useRef<HTMLDivElement>(null)
-  const kbdAnchor = useRef<HTMLDivElement>(null)
   const scale = zoom === "fit" ? fit : zoom
+  const openExport = useCallback(() => {
+    // Exports read the stage's canvas, so it should carry no editing marks.
+    ;(document.activeElement as HTMLElement | null)?.blur?.()
+    useEditor.getState().select(null)
+    setExporting(true)
+  }, [])
 
   const onFit = useCallback((f: number) => setFit(f), [])
   const zoomTo = useCallback((z: number) => setZoom(Math.round(Math.min(4, Math.max(0.05, z)) * 1000) / 1000), [])
@@ -181,7 +199,7 @@ function Workspace() {
       const actions: Record<string, () => void> = {
         z: e.shiftKey ? redo : undo,
         y: redo,
-        e: () => setExporting(true),
+        e: openExport,
         "0": fitNow,
         "=": () => zoomTo(scale * 1.2),
         "+": () => zoomTo(scale * 1.2),
@@ -194,7 +212,15 @@ function Workspace() {
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [undo, redo, scale, zoomTo, fitNow])
+  }, [undo, redo, scale, zoomTo, fitNow, openExport])
+
+  // On phones the canvas needs the room while editing on it.
+  useEffect(() => {
+    if (!phone) return
+    return useEditor.subscribe((s, prev) => {
+      if (s.selected && s.selected !== prev.selected) setSheet("closed")
+    })
+  }, [phone])
 
   const Panel = TABS.find((t) => t.id === tab)!.Panel
 
@@ -223,53 +249,61 @@ function Workspace() {
   const sheetH = sheet === "full" ? 86 : sheet === "half" ? 50 : 0
 
   const header = (
-    <header className="safe-t z-20 flex flex-none items-center gap-1.5 border-b border-hair bg-bg/85 px-2.5 backdrop-blur-xl md:gap-3 md:px-4">
-      <div className="flex h-14 min-w-0 flex-1 items-center gap-1.5 md:gap-3">
-        <span className="hidden md:block">
-          <Wordmark />
-        </span>
-        <span className="md:hidden">
-          <Mark size={30} />
-        </span>
-        <span className="mx-1 hidden h-5 w-px bg-hair-2 md:block" />
-        <input
-          value={design.name}
-          onChange={(e) => update((d) => void (d.name = e.target.value), "name")}
-          aria-label="Design name"
-          className="h-9 min-w-0 flex-1 truncate rounded-[12px] bg-transparent px-2.5 text-[14px] font-[650] outline-none transition-colors hover:bg-card-2 focus:bg-card-2 md:w-56 md:flex-none"
-        />
-        <div className="flex flex-none items-center">
-          <Button size="icon" variant="ghost" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
-            <Undo2 size={17} />
-          </Button>
-          <Button size="icon" variant="ghost" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
-            <Redo2 size={17} />
-          </Button>
-        </div>
-        <div className="hidden flex-1 md:block" />
-        {!online && (
-          <span className="hidden items-center gap-1.5 rounded-full bg-card-2 px-2.5 py-1 text-[12px] font-[650] text-fg-2 lg:flex" title="Everything still works offline">
-            <WifiOff size={13} /> Offline
+    <header className="safe-t z-20 flex-none border-b border-hair bg-bg/80 backdrop-blur-xl">
+      <div className="flex h-[60px] items-center gap-1.5 px-2.5 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4 md:px-4">
+        {/* Left: brand and document. */}
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 md:gap-2">
+          <span className="hidden flex-none md:block">
+            <Wordmark />
           </span>
-        )}
-        <div ref={kbdAnchor} className="hidden items-center rounded-[15px] bg-card-2 p-0.5 md:flex">
-          <Button size="icon-sm" variant="ghost" onClick={() => zoomTo(scale / 1.2)} aria-label="Zoom out" title="Zoom out (Ctrl −)">
-            <Minus size={15} />
+          <span className="flex-none md:hidden">
+            <Mark size={30} />
+          </span>
+          <span className="mx-1.5 hidden h-6 w-px flex-none bg-hair-2 md:block" />
+          <DocTitle compact={phone} />
+        </div>
+
+        {/* Centre: history and view. */}
+        <div className="flex flex-none items-center gap-0.5 rounded-[16px] bg-card-2/80 p-1 ring-1 ring-inset ring-hair">
+          <Button size="icon-sm" variant="ghost" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
+            <Undo2 size={16} />
           </Button>
-          <button type="button" onClick={fitNow} title="Fit (Ctrl 0)" className="w-14 font-mono text-[12px] tabular-nums text-fg-2 hover:text-fg">
-            {Math.round(scale * 100)}%
-          </button>
-          <Button size="icon-sm" variant="ghost" onClick={() => zoomTo(scale * 1.2)} aria-label="Zoom in" title="Zoom in (Ctrl +)">
-            <Plus size={15} />
+          <Button size="icon-sm" variant="ghost" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
+            <Redo2 size={16} />
           </Button>
-          <Button size="icon-sm" variant="ghost" className={cx(zoom === "fit" && "text-fg")} onClick={fitNow} aria-label="Fit to screen" title="Fit">
-            <Maximize size={14} />
+          <span className="mx-1 hidden h-5 w-px bg-hair-2 md:block" />
+          <div className="hidden items-center md:flex">
+            <Button size="icon-sm" variant="ghost" onClick={() => zoomTo(scale / 1.2)} aria-label="Zoom out" title="Zoom out (Ctrl −)">
+              <Minus size={15} />
+            </Button>
+            <button type="button" onClick={fitNow} title="Fit (Ctrl 0)" className="h-8 w-[52px] rounded-[10px] font-mono text-[12px] tabular-nums text-fg-2 transition-colors hover:bg-card hover:text-fg">
+              {Math.round(scale * 100)}%
+            </button>
+            <Button size="icon-sm" variant="ghost" onClick={() => zoomTo(scale * 1.2)} aria-label="Zoom in" title="Zoom in (Ctrl +)">
+              <Plus size={15} />
+            </Button>
+            <Button size="icon-sm" variant="ghost" className={cx(zoom === "fit" && "text-fg")} onClick={fitNow} aria-label="Fit to screen" title="Fit">
+              <Maximize size={14} />
+            </Button>
+          </div>
+        </div>
+
+        {/* Right: status and actions. */}
+        <div className="flex flex-none items-center justify-end gap-1.5 md:gap-2">
+          {online ? (
+            <span key={design.updatedAt} className="save-pulse hidden items-center gap-1.5 text-[12px] font-[600] text-fg-3 lg:flex" title="Saved in this browser">
+              <i className="round size-1.5 rounded-full bg-[#22c55e]" /> Saved
+            </span>
+          ) : (
+            <span className="hidden items-center gap-1.5 rounded-full bg-card-2 px-2.5 py-1 text-[12px] font-[650] text-fg-2 lg:flex" title="Everything still works offline">
+              <WifiOff size={13} /> Offline
+            </span>
+          )}
+          <MoreMenu onShortcuts={() => setShortcuts(true)} />
+          <Button variant="volt" onClick={openExport} title="Export (Ctrl+E)" className="max-md:size-10 max-md:px-0">
+            <Upload size={15} /> <span className="max-md:hidden">Export</span>
           </Button>
         </div>
-        <MoreMenu onShortcuts={() => setShortcuts(true)} />
-        <Button variant="volt" onClick={() => setExporting(true)} title="Export (Ctrl+E)" className="max-md:size-10 max-md:px-0">
-          <Upload size={15} /> <span className="max-md:hidden">Export</span>
-        </Button>
       </div>
     </header>
   )
@@ -309,6 +343,15 @@ function Workspace() {
         </aside>
 
         <Stage design={design} zoom={zoom} onFit={onFit} onZoom={zoomTo} onFitRequest={fitNow} canvasRef={canvas} padding={phone ? 20 : 48} />
+
+        <EditHint phone={phone} />
+        <SelectionToolbar
+          phone={phone}
+          onOpenPanel={(id) => {
+            setTab(id)
+            if (phone) setSheet("half")
+          }}
+        />
 
         {/* Phone: a sheet that slides up from the tab bar. */}
         {phone && (
@@ -367,18 +410,24 @@ function Workspace() {
         </nav>
       </div>
 
-      <Popover open={shortcuts} onClose={() => setShortcuts(false)} anchor={kbdAnchor} width={300} title="Shortcuts">
-        <div className="grid gap-1 p-3">
+      <Modal open={shortcuts} onClose={() => setShortcuts(false)} label="Keyboard shortcuts" className="w-[min(400px,calc(100vw-32px))] rounded-[28px]">
+        <div className="flex items-center justify-between px-6 pt-5">
+          <h2 className="text-[19px] font-[750] tracking-[-0.02em]">Keyboard shortcuts</h2>
+          <Button size="icon" variant="ghost" onClick={() => setShortcuts(false)} aria-label="Close">
+            <X size={18} />
+          </Button>
+        </div>
+        <div className="grid gap-0.5 px-4 pb-5 pt-2">
           {SHORTCUTS.map(([k, v]) => (
-            <div key={k} className="flex items-center justify-between gap-3 rounded-[11px] px-2 py-1.5 text-[13px]">
+            <div key={k} className="flex items-center justify-between gap-3 rounded-[11px] px-2 py-2 text-[13.5px]">
               <span className="text-fg-2">{v}</span>
-              <kbd className="rounded-[8px] bg-card-2 px-2 py-0.5 font-mono text-[11.5px] text-fg">{k}</kbd>
+              <kbd className="rounded-[8px] bg-card-2 px-2 py-0.5 font-mono text-[11.5px] text-fg ring-1 ring-inset ring-hair">{k}</kbd>
             </div>
           ))}
         </div>
-      </Popover>
+      </Modal>
 
-      {exporting && <ExportDialog design={design} canvas={canvas} onClose={() => setExporting(false)} />}
+      <ExportDialog open={exporting} design={design} canvas={canvas} onClose={() => setExporting(false)} />
       <Toaster />
     </div>
   )

@@ -247,22 +247,46 @@ html {
 }
 
 /* Dialogs rise in; on phones they slide up as a sheet. */
+/*
+ * Modals: the closed state is the "from" state, so closing plays the opening
+ * animation in reverse. display and overlay stay discrete until it ends.
+ */
 .sheet-dialog {
+  opacity: 0;
+  transform: translateY(14px) scale(0.97);
   transition:
-    opacity 0.25s var(--ease),
-    transform 0.35s var(--ease),
-    overlay 0.35s allow-discrete,
-    display 0.35s allow-discrete;
+    opacity 0.26s var(--ease),
+    transform 0.36s var(--ease-spring),
+    overlay 0.36s allow-discrete,
+    display 0.36s allow-discrete;
+}
+
+.sheet-dialog[open] {
+  opacity: 1;
+  transform: none;
 }
 
 @starting-style {
   .sheet-dialog[open] {
     opacity: 0;
-    transform: translateY(14px) scale(0.98);
+    transform: translateY(14px) scale(0.97);
   }
 }
 
 @media (max-width: 639px) {
+  .sheet-dialog {
+    opacity: 1;
+    transform: translateY(100%);
+    transition:
+      transform 0.38s var(--ease),
+      overlay 0.38s allow-discrete,
+      display 0.38s allow-discrete;
+  }
+
+  .sheet-dialog[open] {
+    transform: none;
+  }
+
   @starting-style {
     .sheet-dialog[open] {
       opacity: 1;
@@ -272,14 +296,44 @@ html {
 }
 
 .sheet-dialog::backdrop {
+  opacity: 0;
   transition:
     opacity 0.3s var(--ease),
-    overlay 0.3s allow-discrete,
-    display 0.3s allow-discrete;
+    overlay 0.36s allow-discrete,
+    display 0.36s allow-discrete;
+}
+
+.sheet-dialog[open]::backdrop {
+  opacity: 1;
 }
 
 @starting-style {
   .sheet-dialog[open]::backdrop {
     opacity: 0;
+  }
+}
+
+
+/* The header's "Saved" dot blinks once whenever the design changes. */
+.save-pulse i {
+  animation: save-pulse 0.9s var(--ease);
+}
+
+@keyframes save-pulse {
+  0% {
+    background: var(--fg-3, #999);
+    scale: 0.6;
+  }
+  50% {
+    scale: 1.8;
+  }
+  100% {
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .save-pulse i {
+    animation: none;
   }
 }

@@ -55,6 +55,19 @@ export type TemplateDef = {
   style: Partial<Style>
   sections: SectionKey[]
   Component: ComponentType
+  /** Height ÷ width range the layout is built for. Defaults to its kind's. */
+  aspect?: [number, number]
+}
+
+/**
+ * The shapes each kind of layout works in (height ÷ width). On a page outside
+ * the range the layout keeps its closest good shape, centred on the page.
+ */
+export const KIND_ASPECT: Record<Kind, [number, number]> = {
+  flyer: [0.55, 2.2],
+  post: [0.7, 1.8],
+  story: [0.95, 2.3],
+  wide: [0.25, 0.8],
 }
 
 /** Typed helper for template folders' index files. */

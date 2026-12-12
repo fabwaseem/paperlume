@@ -76,6 +76,7 @@ export function TextField({
   icon,
   type = "text",
   inputMode,
+  autoFocus,
 }: {
   label?: string
   value: string
@@ -86,6 +87,7 @@ export function TextField({
   icon?: ReactNode
   type?: "text" | "url" | "email" | "tel"
   inputMode?: "text" | "url" | "email" | "tel" | "numeric"
+  autoFocus?: boolean
 }) {
   const id = useId()
   const hint = maxLength ? `${value.length}/${maxLength}` : undefined
@@ -113,6 +115,8 @@ export function TextField({
             id={id}
             type={type}
             inputMode={inputMode}
+            autoFocus={autoFocus}
+            onFocus={autoFocus ? (e) => e.currentTarget.select() : undefined}
             value={value}
             placeholder={placeholder}
             maxLength={maxLength}
@@ -433,7 +437,20 @@ export function Toggle({ label, checked, onChange, hint, icon }: { label: ReactN
   )
 }
 
-export function Chip({ on, onClick, children, title }: { on: boolean; onClick: () => void; children: ReactNode; title?: string }) {
+export function Chip({
+  on,
+  onClick,
+  children,
+  title,
+  tone = "solid",
+}: {
+  on: boolean
+  onClick: () => void
+  children: ReactNode
+  title?: string
+  /** "soft" for on/off lists where most items are on. */
+  tone?: "solid" | "soft"
+}) {
   return (
     <button
       type="button"
@@ -442,7 +459,13 @@ export function Chip({ on, onClick, children, title }: { on: boolean; onClick: (
       onClick={onClick}
       className={cx(
         "press inline-flex h-8 flex-none items-center gap-1.5 rounded-[11px] px-2.5 text-[12.5px] font-[650] transition-[background,color,scale] duration-200",
-        on ? "bg-fg text-bg" : "bg-card-2 text-fg-3 hover:text-fg",
+        on
+          ? tone === "soft"
+            ? "bg-card-2 text-fg ring-1 ring-inset ring-hair-2 hover:ring-fg/30"
+            : "bg-fg text-bg"
+          : tone === "soft"
+            ? "border border-dashed border-hair-2 text-fg-3 hover:text-fg"
+            : "bg-card-2 text-fg-3 hover:text-fg",
       )}
     >
       {children}
@@ -944,4 +967,59 @@ export function PanelHeader({ title, sub, aside }: { title: string; sub?: string
 /** Small uppercase heading inside a section. */
 export function Eyebrow({ children }: { children: ReactNode }) {
   return <h3 className="mb-2.5 font-mono text-[10.5px] uppercase tracking-[0.14em] text-fg-3">{children}</h3>
+}
+
+/* ───────────────────────── Modal ───────────────────────── */
+
+/**
+ * A modal dialog that animates in and out. It stays mounted through the
+ * closing animation, then drops its children so their state starts fresh
+ * next time. A bottom sheet on phones.
+ */
+export function Modal({
+  open,
+  onClose,
+  children,
+  className,
+  label,
+}: {
+  open: boolean
+  onClose: () => void
+  children: ReactNode
+  className?: string
+  label: string
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const [shown, setShown] = useState(open)
+  if (open && !shown) setShown(true)
+
+  useEffect(() => {
+    const d = ref.current
+    if (!d) return
+    if (open) {
+      if (!d.open) d.showModal()
+      return
+    }
+    if (d.open) d.close()
+    const t = setTimeout(() => setShown(false), 380)
+    return () => clearTimeout(t)
+  }, [open, shown])
+
+  return (
+    <dialog
+      ref={ref}
+      aria-label={label}
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+      onClick={(e) => e.target === ref.current && onClose()}
+      className={cx(
+        "sheet-dialog m-auto overflow-hidden bg-card p-0 text-fg shadow-[0_40px_100px_-30px_rgb(0_0_0/0.6)] backdrop:bg-black/40 backdrop:backdrop-blur-[3px] open:flex open:flex-col max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none",
+        className,
+      )}
+    >
+      {shown && children}
+    </dialog>
+  )
 }

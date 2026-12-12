@@ -1,7 +1,7 @@
 "use client"
 
 import { Check, Clipboard, Download, Layers, Loader2, Share2, X } from "lucide-react"
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react"
+import { useMemo, useState, type RefObject } from "react"
 import type { Design } from "@/lib/design"
 import { canShareFiles, copyImage, download, EXPORT_TYPES, exportDesign, fileNameFor, renderBlob, shareImage, zip, type ExportType } from "@/lib/exporter"
 import { FORMATS, formatHint, formatOf, nativeWidth } from "@/lib/formats"
@@ -9,11 +9,26 @@ import { toast } from "@/lib/toast"
 import { getTemplate } from "@/templates/registry"
 import { KINDS } from "@/templates/types"
 import { withOffscreen } from "./offscreen"
-import { Button, cx, fieldCls, Label, NumberField, Slider, Toggle } from "./ui"
+import { Button, cx, fieldCls, Label, Modal, NumberField, Slider, Toggle } from "./ui"
 
 const kb = (n: number) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.round(n / 1e3)} KB`)
 
-export function ExportDialog({ design, canvas, onClose }: { design: Design; canvas: RefObject<HTMLDivElement | null>; onClose: () => void }) {
+type Props = { design: Design; canvas: RefObject<HTMLDivElement | null>; onClose: () => void }
+
+export function ExportDialog({ open, ...props }: Props & { open: boolean }) {
+  return (
+    <Modal
+      open={open}
+      onClose={props.onClose}
+      label="Export"
+      className="max-h-[min(860px,calc(100dvh-32px))] w-[min(580px,calc(100vw-32px))] rounded-[30px] max-sm:max-h-[92dvh]"
+    >
+      <ExportBody {...props} />
+    </Modal>
+  )
+}
+
+function ExportBody({ design, canvas, onClose }: Props) {
   const format = formatOf(design)
   const isPrint = format.unit !== "px"
   const [type, setType] = useState<ExportType>(isPrint ? "pdf" : "png")
@@ -37,14 +52,7 @@ export function ExportDialog({ design, canvas, onClose }: { design: Design; canv
   const [marks, setMarks] = useState(false)
   const [filename, setFilename] = useState(fileNameFor(design.name))
   const [state, setState] = useState<{ busy: boolean; progress: number; label?: string; done?: string; error?: string }>({ busy: false, progress: 0 })
-  const dialog = useRef<HTMLDialogElement>(null)
   const [share] = useState(canShareFiles)
-
-  useEffect(() => {
-    // Unmounting removes the dialog; closing it here would fire onClose.
-    const d = dialog.current
-    if (d && !d.open) d.showModal()
-  }, [])
 
   const height = Math.round((width * format.h) / format.w)
   const raster = type !== "print" && type !== "svg"
@@ -104,12 +112,7 @@ export function ExportDialog({ design, canvas, onClose }: { design: Design; canv
     })
 
   return (
-    <dialog
-      ref={dialog}
-      onClose={onClose}
-      onClick={(e) => e.target === dialog.current && onClose()}
-      className="sheet-dialog m-auto max-h-[min(860px,calc(100dvh-32px))] w-[min(580px,calc(100vw-32px))] overflow-hidden rounded-[30px] bg-card p-0 text-fg shadow-[0_40px_100px_-30px_rgb(0_0_0/0.6)] backdrop:bg-black/40 backdrop:backdrop-blur-[3px] open:flex open:flex-col max-sm:mb-0 max-sm:max-h-[92dvh] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none"
-    >
+    <>
       <div className="flex flex-none items-start justify-between px-6 pt-6 max-sm:px-5 max-sm:pt-3">
         <div className="min-w-0">
           <span className="mx-auto mb-3 block h-1.5 w-11 rounded-full bg-hair-2 sm:hidden" aria-hidden />
@@ -247,6 +250,6 @@ export function ExportDialog({ design, canvas, onClose }: { design: Design; canv
           </Button>
         </div>
       </div>
-    </dialog>
+    </>
   )
 }

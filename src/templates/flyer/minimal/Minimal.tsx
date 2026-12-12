@@ -1,40 +1,40 @@
 "use client"
 
-import { Fill, Logo, QR, Socials, useDesign } from "@/templates/kit"
+import { Fill, Logo, QR, Socials, useDesign, T, flatItems } from "@/templates/kit"
 import s from "./Minimal.module.css"
 
 /** Swiss-style typography: huge headline, hairline rules, a numbered list. No boxes. */
 export function Minimal() {
   const { c, show } = useDesign()
-  const items = c.areas.flatMap((a) => a.items)
+  const items = flatItems(c)
   return (
     <div className={s.page} data-surface>
       <header className={s.top}>
-        <span>{c.brand.name}</span>
-        <span>{c.brand.role}</span>
+        <span><T k="brand.name" /></span>
+        <span><T k="brand.role" /></span>
         <Logo size={40} />
       </header>
 
       <h1 className={s.h1}>
-        {c.headline.lead} <em>{c.headline.accent}</em>
+        <T k="headline.lead" /> <em><T k="headline.accent" /></em>
       </h1>
 
       <div className={s.intro}>
-        <p>{c.lede}</p>
-        {show("badge") && <span className={s.badge}>● {c.badge}</span>}
+        <p><T k="lede" /></p>
+        {show("badge") && <span className={s.badge}>● <T k="badge" /></span>}
       </div>
 
       <Fill />
 
       {show("areas") && (
         <section>
-          <div className={s.label}>{c.areasTitle}</div>
+          <div className={s.label}><T k="areasTitle" /></div>
           <ol className={s.list}>
             {items.map((it, i) => (
-              <li key={it.name}>
+              <li key={it.path}>
                 <span>{String(i + 1).padStart(2, "0")}</span>
-                <b data-heading>{it.name}</b>
-                <p>{it.body}</p>
+                <b data-heading><T k={`${it.path}.name`} /></b>
+                <p><T k={`${it.path}.body`} /></p>
               </li>
             ))}
           </ol>
@@ -45,10 +45,10 @@ export function Minimal() {
 
       {show("stats") && (
         <section className={s.stats}>
-          {c.stats.map((st) => (
-            <div key={st.label}>
-              <b data-heading>{st.value}</b>
-              <span>{st.label}</span>
+          {c.stats.map((st, _i) => (
+            <div key={_i}>
+              <b data-heading><T k={`stats.${_i}.value`} /></b>
+              <span><T k={`stats.${_i}.label`} /></span>
             </div>
           ))}
         </section>
@@ -56,11 +56,11 @@ export function Minimal() {
 
       <footer className={s.foot}>
         <div>
-          {show("cta") && <h2>{c.cta.title}</h2>}
+          {show("cta") && <h2><T k="cta.title" /></h2>}
           {show("contact") && (
             <p>
-              {c.contact.website} — {c.contact.email}
-              {c.contact.phone && ` — ${c.contact.phone}`}
+              <T k="contact.website" /> — <T k="contact.email" />
+              {c.contact.phone && ` — $<T k="contact.phone" />`}
             </p>
           )}
           <Socials size={16} className={s.socials} />

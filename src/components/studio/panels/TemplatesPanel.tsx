@@ -4,7 +4,6 @@ import { Check, Search } from "lucide-react"
 import { useMemo, useState } from "react"
 import { BASE_STYLE } from "@/lib/design"
 import { useCurrent, useStudio } from "@/lib/store"
-import { withTransition } from "@/lib/transition"
 import { KIND_ORDER, TEMPLATES } from "@/templates/registry"
 import { KINDS, type Kind } from "@/templates/types"
 import { Thumb } from "../Thumb"
@@ -76,26 +75,30 @@ export function TemplatesPanel() {
                   key={t.id}
                   type="button"
                   style={{ "--i": i, contentVisibility: "auto", containIntrinsicSize: "auto 260px" } as React.CSSProperties}
-                  onClick={() => withTransition(() => applyTemplate(t.id, !keepStyle))}
-                  className="press group text-left"
+                  onClick={() => applyTemplate(t.id, !keepStyle)}
+                  className="press group select-none text-left"
                   aria-pressed={active}
                 >
                   <span
                     className={cx(
-                      "relative grid min-h-[110px] place-items-center overflow-hidden rounded-[18px] bg-card-2 p-2 transition-[box-shadow,translate] duration-300 ease-out-soft group-hover:-translate-y-0.5",
-                      active ? "shadow-[0_0_0_2px_var(--fg)]" : "shadow-[0_0_0_1px_var(--hair)] group-hover:shadow-[0_0_0_1px_var(--hair-2),0_14px_28px_-16px_rgb(0_0_0/0.45)]",
+                      "relative grid min-h-[110px] place-items-center overflow-hidden rounded-[18px] p-2 transition-[box-shadow,translate,background-color] duration-300 ease-out-soft",
+                      active
+                        ? "bg-card-2 shadow-[inset_0_0_0_2px_var(--fg)]"
+                        : "bg-card-2 shadow-[0_0_0_1px_var(--hair)] group-hover:-translate-y-0.5 group-hover:shadow-[0_0_0_1px_var(--hair-2),0_14px_28px_-16px_rgb(0_0_0/0.45)]",
                     )}
                   >
                     <span className="overflow-hidden rounded-[8px] shadow-[0_2px_10px_-3px_rgb(0_0_0/0.3)]">
                       <Thumb design={preview} width={128} />
                     </span>
+                  </span>
+                  <span className="mt-2 flex items-center justify-between gap-2">
+                    <span className="truncate text-[13px] font-[700]">{t.name}</span>
                     {active && (
-                      <span className="round rise absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-volt text-ink">
-                        <Check size={14} strokeWidth={3} />
+                      <span className="rise flex flex-none items-center gap-1 rounded-full bg-fg py-0.5 pl-1.5 pr-2 text-[10.5px] font-[700] text-bg">
+                        <Check size={10} strokeWidth={3.4} className="text-volt" /> In use
                       </span>
                     )}
                   </span>
-                  <span className="mt-2 block text-[13px] font-[700]">{t.name}</span>
                   <span className="line-clamp-2 block text-[11.5px] leading-[1.35] text-fg-3">{t.description}</span>
                 </button>
               )

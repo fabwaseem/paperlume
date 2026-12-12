@@ -1,7 +1,7 @@
 "use client"
 
 import { CalendarDays, Clock, MapPin } from "lucide-react"
-import { Fill, Logo, Photo, QR, Socials, useDesign } from "@/templates/kit"
+import { Fill, Logo, Photo, QR, Socials, useDesign, T, flatItems } from "@/templates/kit"
 import s from "./Event.module.css"
 
 /** An event or offer: a big title, date, time and place, and a QR code to sign up. */
@@ -12,16 +12,16 @@ export function Event() {
       <header className={s.top}>
         <div className={s.brand}>
           <Logo size={44} />
-          <span>{c.brand.name}</span>
+          <span><T k="brand.name" /></span>
         </div>
-        {show("badge") && <span className={s.badge}>{c.badge}</span>}
+        {show("badge") && <span className={s.badge}><T k="badge" /></span>}
       </header>
 
       <section className={s.hero}>
         <div className={s.heroText}>
-          <p className={s.kicker}>{c.headline.lead}</p>
-          <h1 className={s.h1}>{c.event.title}</h1>
-          <p className={s.lede}>{c.lede}</p>
+          <p className={s.kicker}><T k="headline.lead" /></p>
+          <h1 className={s.h1}><T k="event.title" /></h1>
+          <p className={s.lede}><T k="lede" /></p>
         </div>
         <Photo className={s.photo} alt={c.brand.name} />
       </section>
@@ -31,17 +31,17 @@ export function Event() {
           <div>
             <CalendarDays size={30} aria-hidden />
             <span>Date</span>
-            <b data-heading>{c.event.date}</b>
+            <b data-heading><T k="event.date" /></b>
           </div>
           <div>
             <Clock size={30} aria-hidden />
             <span>Time</span>
-            <b data-heading>{c.event.time}</b>
+            <b data-heading><T k="event.time" /></b>
           </div>
           <div>
             <MapPin size={30} aria-hidden />
             <span>Where</span>
-            <b data-heading>{c.event.place}</b>
+            <b data-heading><T k="event.place" /></b>
           </div>
         </section>
       )}
@@ -50,14 +50,14 @@ export function Event() {
 
       {show("areas") && (
         <section className={s.agenda}>
-          <h2 className={s.h2}>{c.areasTitle}</h2>
+          <h2 className={s.h2}><T k="areasTitle" /></h2>
           <ol>
-            {c.areas.flatMap((a) => a.items).slice(0, 4).map((it, i) => (
-              <li key={it.name}>
+            {flatItems(c).slice(0, 4).map((it, i) => (
+              <li key={it.path}>
                 <span>{String(i + 1).padStart(2, "0")}</span>
                 <div>
-                  <b>{it.name}</b>
-                  <p>{it.body}</p>
+                  <b><T k={`${it.path}.name`} /></b>
+                  <p><T k={`${it.path}.body`} /></p>
                 </div>
               </li>
             ))}
@@ -69,10 +69,10 @@ export function Event() {
 
       <footer className={s.foot}>
         <div className={s.footText}>
-          {show("cta") && <h2 className={s.cta}>{c.cta.title}</h2>}
+          {show("cta") && <h2 className={s.cta}><T k="cta.title" /></h2>}
           {show("contact") && (
             <p>
-              {c.contact.website} · {c.contact.email}
+              <T k="contact.website" /> · <T k="contact.email" />
             </p>
           )}
           <Socials size={18} className={s.socials} />
@@ -80,7 +80,7 @@ export function Event() {
         {show("qr") && (
           <div className={s.qr}>
             <QR size={150} />
-            <span>{c.qr.label}</span>
+            <span><T k="qr.label" /></span>
           </div>
         )}
       </footer>

@@ -1,11 +1,13 @@
 "use client"
 
-import { ArrowLeftRight, Check, Lock, Unlock } from "lucide-react"
+import { ArrowLeftRight, Check, Lock, Sparkles, Unlock } from "lucide-react"
 import { useState } from "react"
 import { FORMATS, formatHint, formatOf, type CustomSize, type Format, type Unit } from "@/lib/formats"
 import { useCurrent, useStudio } from "@/lib/store"
-import { getTemplate } from "@/templates/registry"
-import { KINDS } from "@/templates/types"
+import { layoutBox } from "@/components/DesignCanvas"
+import { aspect } from "@/lib/formats"
+import { getTemplate, templatesOf } from "@/templates/registry"
+import { KIND_ASPECT, KINDS, type Kind } from "@/templates/types"
 import { Button, cx, Eyebrow, NumberField, PanelHeader, Section, Segmented } from "../ui"
 
 function Ratio({ f, on }: { f: { w: number; h: number }; on: boolean }) {
@@ -56,6 +58,28 @@ export function SizePanel() {
   const setH = (h: number) => setCustom({ ...custom, h, w: locked ? Math.round((h * custom.w) / custom.h * 100) / 100 : custom.w })
 
   const groups = [...new Set(formats.map((f) => f.group))]
+  const others = FORMATS.filter((f) => !allowed.includes(f.id))
+  const box = layoutBox(design)
+  const shape = aspect(current)
+  // A layout kind built for this page's shape, to suggest when the current one is letterboxed.
+  const fitting = (["wide", "post", "flyer", "story"] as Kind[]).find((k) => shape >= KIND_ASPECT[k][0] && shape <= KIND_ASPECT[k][1])
+  const suggestion = box.letterbox && fitting ? templatesOf(fitting)[0] : undefined
+
+  const pick = (id: string) =>
+    update((d) => {
+      d.format = id
+    })
+
+  const switchLayout = () => {
+    if (!suggestion) return
+    const { format, custom: keep } = design
+    useStudio.getState().applyTemplate(suggestion.id, false)
+    // Keep the size the person chose.
+    update((d) => {
+      d.format = format
+      d.custom = keep
+    })
+  }
 
   return (
     <div>
@@ -67,37 +91,34 @@ export function SizePanel() {
             <div className="stagger grid grid-cols-2 gap-2">
               {formats
                 .filter((f) => f.group === g)
-                .map((f, i) => {
-                  const on = f.id === design.format
-                  return (
-                    <button
-                      key={f.id}
-                      type="button"
-                      style={{ "--i": i } as React.CSSProperties}
-                      onClick={() =>
-                        update((d) => {
-                          d.format = f.id
-                        })
-                      }
-                      className={cx(
-                        "press relative flex flex-col items-start gap-1 rounded-[18px] p-3 text-left transition-colors duration-200",
-                        on ? "bg-fg text-bg" : "bg-card-2/70 hover:bg-card-2",
-                      )}
-                    >
-                      <Ratio f={f} on={on} />
-                      <span className="text-[13px] font-[700] leading-tight">{f.label}</span>
-                      <span className={cx("font-mono text-[10.5px]", on ? "text-bg/60" : "text-fg-3")}>{formatHint(f)}</span>
-                      {on && (
-                        <span className="round absolute right-2.5 top-2.5 grid size-5 place-items-center rounded-full bg-volt text-ink">
-                          <Check size={12} strokeWidth={3} />
-                        </span>
-                      )}
-                    </button>
-                  )
-                })}
+                .map((f, i) => (
+                  <FormatCard key={f.id} f={f} i={i} on={f.id === design.format} onPick={() => pick(f.id)} />
+                ))}
             </div>
           </section>
         ))}
+
+        {box.letterbox && (
+          <div className="rise mb-3 rounded-[18px] bg-card-2 p-3.5">
+            <p className="text-[12.5px] leading-[1.5] text-fg-2">
+              This layout is built for {shape > KIND_ASPECT[kind][1] ? "wider" : "taller"} pages, so it sits centred and its background fills the rest.
+            </p>
+            {suggestion && (
+              <Button size="sm" variant="volt" className="mt-2.5" onClick={switchLayout}>
+                <Sparkles size={14} /> Use {suggestion.name}, made for this shape
+              </Button>
+            )}
+          </div>
+        )}
+
+        <Section title="Other sizes" defaultOpen={!allowed.includes(design.format) && design.format !== "custom"} count={others.length}>
+          <p className="-mt-1 text-[12px] leading-[1.45] text-fg-3">Sizes made for other layouts. This one adapts or sits centred.</p>
+          <div className="grid grid-cols-2 gap-2">
+            {others.map((f, i) => (
+              <FormatCard key={f.id} f={f} i={i} on={f.id === design.format} onPick={() => pick(f.id)} />
+            ))}
+          </div>
+        </Section>
 
         <Section title="Custom size" defaultOpen={design.format === "custom"}>
           <div className="flex flex-wrap gap-1.5">
@@ -141,12 +162,33 @@ export function SizePanel() {
           <Button variant="soft" onClick={() => setCustom({ ...custom, w: custom.h, h: custom.w })}>
             <ArrowLeftRight size={15} /> Swap orientation
           </Button>
-          <p className="text-[12px] leading-[1.45] text-fg-3">
-            Very different shapes from the template’s own may crowd or space out the layout. Wide sizes hide secondary copy.
-          </p>
         </Section>
         <div className="h-6" />
       </div>
     </div>
+  )
+}
+
+function FormatCard({ f, i, on, onPick }: { f: Format; i: number; on: boolean; onPick: () => void }) {
+  return (
+    <button
+      type="button"
+      style={{ "--i": i } as React.CSSProperties}
+      onClick={onPick}
+      aria-pressed={on}
+      className={cx(
+        "press relative flex flex-col items-start gap-1 rounded-[18px] p-3 text-left transition-colors duration-200",
+        on ? "bg-fg text-bg" : "bg-card-2/70 hover:bg-card-2",
+      )}
+    >
+      <Ratio f={f} on={on} />
+      <span className="text-[13px] font-[700] leading-tight">{f.label}</span>
+      <span className={cx("font-mono text-[10.5px]", on ? "text-bg/60" : "text-fg-3")}>{formatHint(f)}</span>
+      {on && (
+        <span className="round absolute right-2.5 top-2.5 grid size-5 place-items-center rounded-full bg-volt text-ink">
+          <Check size={12} strokeWidth={3} />
+        </span>
+      )}
+    </button>
   )
 }

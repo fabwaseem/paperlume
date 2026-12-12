@@ -19,6 +19,7 @@
   grid-template-columns: 1fr 330px;
   gap: 40px;
   align-items: start;
+  margin-bottom: 28px;
 }
 
 .brand {

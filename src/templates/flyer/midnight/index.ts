@@ -5,8 +5,16 @@ export default defineTemplate({
   id: "midnight",
   name: "Midnight",
   kind: "flyer",
-  description: "Dark with a luminous gradient and a ringed portrait",
-  style: { accent: "#a78bfa", accent2: "#22d3ee", paper: "#ffffff", ink: "#0b0b14", headingFont: "sora", bodyFont: "inter" },
+  description: "Dark editorial: a serif headline, one warm accent, hairline rules",
+  style: {
+    accent: "#ff7a4d",
+    accent2: "#d8ccb6",
+    paper: "#f2ece2",
+    ink: "#161513",
+    headingFont: "fraunces",
+    bodyFont: "inter",
+    shadows: false,
+  },
   sections: ["badge", "photo", "stats", "areas", "cta", "contact", "socials", "qr"],
   Component: Midnight,
 })

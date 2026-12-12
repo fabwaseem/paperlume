@@ -1,14 +1,14 @@
 "use client"
 
 import { ArrowRight, Globe, Mail, Sparkles } from "lucide-react"
-import { Fill, Icon, Logo, Photo, QR, Socials, useDesign } from "@/templates/kit"
+import { Fill, Icon, Logo, Photo, QR, Socials, useDesign, T, flatItems } from "@/templates/kit"
 import s from "./Lavender.module.css"
 
 /** Airy SaaS landing look: soft gradient, two-tone headline, floating stat cards, icon row. */
 export function Lavender() {
   const { c, show, density } = useDesign()
   const compact = density === "compact"
-  const items = c.areas.flatMap((a) => a.items.map((it) => ({ ...it, icon: a.icon })))
+  const items = flatItems(c)
 
   return (
     <div className={s.page} data-surface>
@@ -16,28 +16,28 @@ export function Lavender() {
         <div className={s.brand}>
           <Logo size={40} className={s.logo} />
           <div>
-            <b>{c.brand.name}</b>
-            <span>{c.brand.role}</span>
+            <b><T k="brand.name" /></b>
+            <span><T k="brand.role" /></span>
           </div>
         </div>
-        <span className={s.navButton}>{c.cta.button}</span>
+        <span className={s.navButton}><T k="cta.button" /></span>
       </header>
 
       <section className={s.hero}>
         <div className={s.heroText}>
-          {show("badge") && <span className={s.pill}>{c.badge}</span>}
+          {show("badge") && <span className={s.pill}><T k="badge" /></span>}
           <h1 className={s.h1}>
-            <span>{c.headline.lead}</span> <span data-accent>{c.headline.accent}</span>
+            <span><T k="headline.lead" /></span> <span data-accent><T k="headline.accent" /></span>
           </h1>
-          <p className={s.lede}>{c.lede}</p>
+          <p className={s.lede}><T k="lede" /></p>
           <div className={s.actions}>
             <span className={s.primary}>
-              {c.cta.button}
+              <T k="cta.button" />
               <ArrowRight size={18} strokeWidth={2.2} aria-hidden />
             </span>
             <span className={s.link}>
               <Globe size={18} strokeWidth={2} aria-hidden />
-              {c.contact.website}
+              <T k="contact.website" />
             </span>
           </div>
         </div>
@@ -50,13 +50,13 @@ export function Lavender() {
           {show("stats") && (
             <div className={s.statCards}>
               {c.stats.map((st, i) => (
-                <div key={st.label} className={s.statCard}>
+                <div key={i} className={s.statCard}>
                   <i>
                     <Icon name={(["rocket", "search", "sparkles"] as const)[i % 3]} size={18} strokeWidth={2} />
                   </i>
                   <div>
-                    <b>{st.value}</b>
-                    <span>{st.label}</span>
+                    <b><T k={`stats.${i}.value`} /></b>
+                    <span><T k={`stats.${i}.label`} /></span>
                   </div>
                 </div>
               ))}
@@ -71,8 +71,8 @@ export function Lavender() {
         <section className={s.trust}>
           <p>Built with</p>
           <div>
-            {c.stack.map((t) => (
-              <span key={t}>{t}</span>
+            {c.stack.map((t, _i) => (
+              <span key={_i}><T k={`stack.${_i}`} /></span>
             ))}
           </div>
         </section>
@@ -82,15 +82,15 @@ export function Lavender() {
 
       {show("areas") && (
         <section className={s.features}>
-          <h2 className={s.h2}>{c.areasTitle}</h2>
+          <h2 className={s.h2}><T k="areasTitle" /></h2>
           <div className={s.featureRow} data-count={items.length}>
             {items.map((it) => (
-              <div key={it.name} className={s.feature}>
+              <div key={it.path} className={s.feature}>
                 <i>
                   <Icon name={it.icon} size={26} strokeWidth={1.8} />
                 </i>
-                <b>{it.name}</b>
-                {!compact && <span>{it.body}</span>}
+                <b><T k={`${it.path}.name`} /></b>
+                {!compact && <span><T k={`${it.path}.body`} /></span>}
               </div>
             ))}
           </div>
@@ -101,13 +101,13 @@ export function Lavender() {
         <>
           <Fill />
           <section className={s.stepsWrap}>
-            <h2 className={s.h2}>{c.stepsTitle}</h2>
+            <h2 className={s.h2}><T k="stepsTitle" /></h2>
             <ol className={s.steps}>
               {c.steps.map((st, i) => (
-                <li key={st.title}>
+                <li key={i}>
                   <span>{i + 1}</span>
-                  <b>{st.title}</b>
-                  <p>{st.body}</p>
+                  <b><T k={`steps.${i}.title`} /></b>
+                  <p><T k={`steps.${i}.body`} /></p>
                 </li>
               ))}
             </ol>
@@ -123,19 +123,19 @@ export function Lavender() {
             <Sparkles size={34} strokeWidth={1.8} aria-hidden />
           </i>
           <div className={s.bannerText}>
-            <h2>{c.cta.title}</h2>
-            <p>{c.cta.body}</p>
+            <h2><T k="cta.title" /></h2>
+            <p><T k="cta.body" /></p>
           </div>
           {show("qr") && <QR size={96} />}
           <div className={s.bannerSide}>
             <span className={s.primary}>
-              {c.cta.button}
+              <T k="cta.button" />
               <ArrowRight size={18} strokeWidth={2.2} aria-hidden />
             </span>
             {show("contact") && (
               <span className={s.mail}>
                 <Mail size={16} strokeWidth={2} aria-hidden />
-                {c.contact.email}
+                <T k="contact.email" />
               </span>
             )}
           </div>

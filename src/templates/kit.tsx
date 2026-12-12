@@ -1,8 +1,20 @@
 "use client"
 
-import { createContext, useContext, useId, useMemo, type CSSProperties, type ReactNode } from "react"
+import {
+  createContext,
+  useContext,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type CSSProperties,
+  type ElementType,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react"
 import { encode } from "uqr"
 import type { Design, Photo as PhotoData } from "@/lib/design"
+import { applyCase, elementCss, getPath } from "@/lib/editor"
 import type { SectionKey } from "./types"
 
 export { Icon } from "@/lib/icons"
@@ -10,7 +22,13 @@ export { Icon } from "@/lib/icons"
 /** "compact" on square-ish formats, where templates drop secondary copy; "wide" on banners. */
 export type Density = "full" | "compact" | "wide"
 
-type Ctx = { design: Design; density: Density; height: number }
+/** Present only on the editor's stage: lets text be typed into and elements be picked. */
+export type EditHooks = {
+  onText: (path: string, value: string) => void
+  onSelect: (path: string | null, kind?: "text" | "photo" | "logo") => void
+}
+
+type Ctx = { design: Design; density: Density; height: number; edit?: EditHooks }
 
 const DesignContext = createContext<Ctx | null>(null)
 export const DesignProvider = DesignContext.Provider
@@ -19,15 +37,21 @@ export const DesignProvider = DesignContext.Provider
 export function useDesign() {
   const ctx = useContext(DesignContext)
   if (!ctx) throw new Error("useDesign must be used inside a design canvas")
-  const { design, density, height } = ctx
+  const { design, density, height, edit } = ctx
   return {
     design,
+    edit,
     c: design.content,
     density,
     compact: density !== "full",
     height,
     show: (key: SectionKey) => !design.hidden.includes(key),
   }
+}
+
+/** Every service item in order, with its area's icon and its content path (for editable text). */
+export function flatItems(c: Design["content"]) {
+  return c.areas.flatMap((a, i) => a.items.map((it, j) => ({ ...it, icon: a.icon, path: `areas.${i}.items.${j}` })))
 }
 
 /** Black or white, whichever reads better on a hex colour. */
@@ -107,14 +131,20 @@ function PlaceholderArt({ seed }: { seed: number }) {
 
 /** A photo cropped to its box, with focal point, zoom, flip and colour filters. */
 export function Photo({ className, style, alt = "" }: { className?: string; style?: CSSProperties; alt?: string }) {
-  const { c, show } = useDesign()
+  const { c, show, design, edit } = useDesign()
   const p: PhotoData = c.photo
   const cls = `pl-photo ${className ?? ""}`
+  const o = design.overrides?.photo
   if (!show("photo")) return <div className={cls} style={{ ...style, background: "transparent" }} />
   const filter = `grayscale(${p.grayscale}) brightness(${p.brightness}) contrast(${p.contrast}) saturate(${p.saturate})`
   const transform = `scale(${p.zoom}) ${p.flip ? "scaleX(-1)" : ""}`
   return (
-    <div className={cls} style={{ overflow: "hidden", ...style }}>
+    <div
+      className={cls}
+      data-k="photo"
+      onPointerDown={edit ? () => edit.onSelect("photo", "photo") : undefined}
+      style={{ overflow: "hidden", ...style, opacity: o?.opacity, rotate: o?.rotate ? `${o.rotate}deg` : undefined }}
+    >
       {p.src ? (
         // eslint-disable-next-line @next/next/no-img-element -- exported with the DOM; next/image would route through a loader
         <img
@@ -260,5 +290,89 @@ export function Socials({ className, size = 20, gap = 18, handles = true }: { cl
         </span>
       ))}
     </div>
+  )
+}
+
+/**
+ * A piece of the design's text, bound to a content path. On the editor's
+ * stage it can be clicked and typed into; everywhere else (thumbnails,
+ * exports) it renders as plain text. Per-element styles from the canvas
+ * style popover apply here.
+ */
+export function T({
+  k,
+  as: Tag = "bdi",
+  className,
+  style,
+  multiline,
+}: {
+  k: string
+  as?: ElementType
+  className?: string
+  style?: CSSProperties
+  /** Enter adds a line instead of finishing the edit. */
+  multiline?: boolean
+}) {
+  const { c, design, edit } = useDesign()
+  const raw = getPath(c, k)
+  const o = design.overrides?.[k]
+  const value = applyCase(raw == null ? "" : String(raw), o?.case)
+  const css: CSSProperties = { whiteSpace: "pre-line", ...style, ...elementCss(o) }
+  if (o?.rotate && Tag === "bdi") css.display = "inline-block"
+  if (o?.hidden) return null
+  if (!edit) {
+    return (
+      <Tag className={className} style={css} data-k={k}>
+        {value}
+      </Tag>
+    )
+  }
+  return <EditableText k={k} Tag={Tag} className={className} style={css} value={raw == null ? "" : String(raw)} multiline={multiline} edit={edit} />
+}
+
+function EditableText({
+  k,
+  Tag,
+  className,
+  style,
+  value,
+  multiline,
+  edit,
+}: {
+  k: string
+  Tag: ElementType
+  className?: string
+  style: CSSProperties
+  value: string
+  multiline?: boolean
+  edit: EditHooks
+}) {
+  const ref = useRef<HTMLElement>(null)
+  // The DOM owns the text while it is being typed into; React only writes it
+  // when the value changes from elsewhere (panels, undo), so the caret never jumps.
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el && el.innerText !== value && document.activeElement !== el) el.textContent = value
+  })
+  return (
+    <Tag
+      ref={ref}
+      className={className}
+      style={style}
+      data-k={k}
+      data-ph={value ? undefined : "Type here"}
+      contentEditable="plaintext-only"
+      suppressContentEditableWarning
+      spellCheck={false}
+      onFocus={() => edit.onSelect(k, "text")}
+      onInput={(e: { currentTarget: HTMLElement }) => edit.onText(k, e.currentTarget.innerText.replace(/\n$/, ""))}
+      onKeyDown={(e: KeyboardEvent<HTMLElement>) => {
+        if ((e.key === "Enter" && !multiline && !e.shiftKey) || e.key === "Escape") {
+          e.preventDefault()
+          e.currentTarget.blur()
+          if (e.key === "Escape") edit.onSelect(null)
+        }
+      }}
+    />
   )
 }

@@ -5,6 +5,7 @@ import { useRef, useState } from "react"
 import type { Content, IconName } from "@/lib/design"
 import { ICON_NAMES, ICONS } from "@/lib/icons"
 import { fileToLogo } from "@/lib/images"
+import { pathLabel } from "@/lib/editor"
 import { useCurrent, useStudio } from "@/lib/store"
 import { getTemplate } from "@/templates/registry"
 import { SECTION_LABELS } from "@/templates/types"
@@ -92,17 +93,39 @@ export function TextPanel() {
     })
 
   const logoMode = c.brand.logo === "none" ? "none" : c.brand.logo ? "custom" : "auto"
+  const hiddenOnCanvas = Object.entries(design.overrides ?? {})
+    .filter(([, o]) => o.hidden)
+    .map(([k]) => k)
+  const unhide = (k: string) =>
+    update((d) => {
+      const o = d.overrides?.[k]
+      if (!o) return
+      delete o.hidden
+      if (!Object.keys(o).length) delete d.overrides![k]
+    })
 
   return (
     <div>
-      <PanelHeader title="Content" sub="Every word on the design. Changes show live." />
+      <PanelHeader title="Content" sub="Every word on the design. Or click any text on the design to type there." />
       <div className="px-5">
+        {hiddenOnCanvas.length > 0 && (
+          <div className="rise mb-3 rounded-[16px] bg-card-2 p-3">
+            <p className="mb-2 text-[12px] font-[650] text-fg-2">Hidden on the design</p>
+            <div className="flex flex-wrap gap-1.5">
+              {hiddenOnCanvas.map((k) => (
+                <Chip key={k} on={false} onClick={() => unhide(k)} title="Show again" tone="soft">
+                  <EyeOff size={13} /> {pathLabel(k)}
+                </Chip>
+              ))}
+            </div>
+          </div>
+        )}
         <Section title="Show on this design">
           <div className="flex flex-wrap gap-1.5">
             {sections.map((k) => {
               const on = !design.hidden.includes(k)
               return (
-                <Chip key={k} on={on} onClick={() => toggle(k)}>
+                <Chip key={k} on={on} onClick={() => toggle(k)} tone="soft">
                   {on ? <Eye size={13} /> : <EyeOff size={13} />}
                   <span className={cx(!on && "line-through decoration-1")}>{SECTION_LABELS[k]}</span>
                 </Chip>

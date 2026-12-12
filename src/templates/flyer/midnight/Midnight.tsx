@@ -1,27 +1,27 @@
 "use client"
 
 import { ArrowUpRight } from "lucide-react"
-import { Fill, Icon, Logo, Photo, QR, Socials, useDesign } from "@/templates/kit"
+import { Fill, Icon, Logo, Photo, QR, Socials, useDesign, T, flatItems } from "@/templates/kit"
 import s from "./Midnight.module.css"
 
-/** Dark and luminous: glowing accent, a portrait in a ring, services in a list. */
+/** Dark editorial: serif headline with an italic accent line, hairline rules, one warm accent. */
 export function Midnight() {
   const { c, show } = useDesign()
-  const items = c.areas.flatMap((a) => a.items.map((it) => ({ ...it, icon: a.icon }))).slice(0, 6)
+  const items = flatItems(c).slice(0, 6)
   return (
     <div className={s.page} data-surface>
       <header className={s.top}>
         <div className={s.brand}>
           <Logo size={44} tone="accent" />
           <div>
-            <b>{c.brand.name}</b>
-            <span>{c.brand.role}</span>
+            <b><T k="brand.name" /></b>
+            <span><T k="brand.role" /></span>
           </div>
         </div>
         {show("badge") && (
           <span className={s.badge}>
             <i aria-hidden />
-            {c.badge}
+            <T k="badge" />
           </span>
         )}
       </header>
@@ -29,21 +29,25 @@ export function Midnight() {
       <section className={s.hero}>
         <div>
           <h1 className={s.h1}>
-            {c.headline.lead} <span>{c.headline.accent}</span>
+            <T k="headline.lead" /> <span><T k="headline.accent" /></span>
           </h1>
-          <p className={s.lede}>{c.lede}</p>
+          <p className={s.lede}><T k="lede" /></p>
         </div>
-        <div className={s.portrait}>
+        <figure className={s.portrait} style={{ margin: 0 }}>
           <Photo className={s.photo} alt={c.brand.name} />
-        </div>
+          <figcaption className={s.caption}>
+            <T k="brand.name" />
+            <span>{new Date().getFullYear()}</span>
+          </figcaption>
+        </figure>
       </section>
 
       {show("stats") && (
         <section className={s.stats}>
-          {c.stats.map((st) => (
-            <div key={st.label}>
-              <b data-heading>{st.value}</b>
-              <span>{st.label}</span>
+          {c.stats.map((st, _i) => (
+            <div key={_i}>
+              <b data-heading><T k={`stats.${_i}.value`} /></b>
+              <span><T k={`stats.${_i}.label`} /></span>
             </div>
           ))}
         </section>
@@ -53,16 +57,19 @@ export function Midnight() {
 
       {show("areas") && (
         <section className={s.services}>
-          <h2 className={s.h2}>{c.areasTitle}</h2>
+          <h2 className={s.h2}>
+            <T k="areasTitle" />
+            <small>{String(items.length).padStart(2, "0")} services</small>
+          </h2>
           <ul>
             {items.map((it) => (
-              <li key={it.name}>
+              <li key={it.path}>
                 <span className={s.ico}>
                   <Icon name={it.icon} size={24} />
                 </span>
                 <div>
-                  <b>{it.name}</b>
-                  <p>{it.body}</p>
+                  <b><T k={`${it.path}.name`} /></b>
+                  <p><T k={`${it.path}.body`} /></p>
                 </div>
               </li>
             ))}
@@ -75,10 +82,10 @@ export function Midnight() {
       {show("cta") && (
         <footer className={s.foot}>
           <div className={s.footText}>
-            <h2>{c.cta.title}</h2>
+            <h2><T k="cta.title" /></h2>
             {show("contact") && (
               <p>
-                {c.contact.website} · {c.contact.email}
+                <T k="contact.website" /> · <T k="contact.email" />
               </p>
             )}
             <Socials size={17} className={s.socials} />
@@ -87,7 +94,7 @@ export function Midnight() {
             <QR size={120} tone="paper" />
           ) : (
             <span className={s.go}>
-              {c.cta.button}
+              <T k="cta.button" />
               <ArrowUpRight size={24} strokeWidth={2.4} aria-hidden />
             </span>
           )}

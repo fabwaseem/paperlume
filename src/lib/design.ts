@@ -99,6 +99,29 @@ export type Style = {
   squircle: boolean
 }
 
+/** Per-element style, set from the canvas. Every field is optional; unset means "as the template". */
+export type ElementStyle = {
+  font?: string
+  weight?: number
+  /** Multiplies the element's template size. */
+  size?: number
+  color?: string
+  highlight?: string
+  italic?: boolean
+  underline?: boolean
+  strike?: boolean
+  align?: "left" | "center" | "right"
+  /** Letter spacing in em. */
+  tracking?: number
+  /** Line height as a multiple of the font size. */
+  leading?: number
+  case?: "none" | "upper" | "lower" | "title"
+  opacity?: number
+  rotate?: number
+  shadow?: boolean
+  hidden?: boolean
+}
+
 export type Design = {
   id: string
   name: string
@@ -110,6 +133,8 @@ export type Design = {
   content: Content
   /** Sections switched off, by key. */
   hidden: string[]
+  /** Element styles keyed by content path, e.g. "headline.lead" or "areas.0.title". */
+  overrides?: Record<string, ElementStyle>
   updatedAt: number
 }
 
