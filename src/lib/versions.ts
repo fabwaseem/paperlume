@@ -3,6 +3,7 @@
 import { create } from "zustand"
 import type { Design } from "./design"
 import { dbDelete, dbGet, dbPut } from "./db"
+import { normalize } from "./store"
 
 /**
  * Version history, one design at a time. A version is a whole design as it
@@ -60,7 +61,12 @@ export function pruneVersions(list: DesignVersion[], limit = VERSION_LIMIT): Des
 /** Every version of a design, newest first. */
 export async function listVersions(designId: string): Promise<DesignVersion[]> {
   const list = await readAll(designId)
-  return list.sort((a, b) => b.createdAt - a.createdAt)
+  // Versions are read raw from IndexedDB, so fill anything an older save
+  // is missing (elements, style, content) before anything renders or
+  // restores one: a sparse design crashes the canvas.
+  return list
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .map((v) => ({ ...v, design: normalize(v.design) }))
 }
 
 /** Saves a snapshot and returns it. */

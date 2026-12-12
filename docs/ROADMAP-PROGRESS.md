@@ -114,6 +114,36 @@ in the panel overflows, the pairings row does not scroll, the knob
 stays inside the track at its maximum), plus screenshots of the Style
 panel at 390px and 1440px inspected by eye.
 
+## 2026-12-12 — Fix 2: Version history becomes a modal
+
+The Designs panel listed every version inline, so twenty rows of text
+ate the whole panel. It now holds a single "Version history" button
+with the "N saved" count; the list lives in a modal.
+
+- The modal shows only the latest 15 versions, newest first, with a
+  note when older ones are hidden. Each row has a real preview of the
+  design (the same thumbnail rendering the Designs list uses), the
+  name, the time, an automatic badge where it applies, and Restore,
+  Rename and Delete.
+- The name-stacking bug is fixed: restoring saved the safety snapshot
+  as "Before restoring <the version's name>", so restoring a snapshot
+  stacked the prefix every time ("Before restoring Before restoring
+  Before Service cards"). An auto-version name now comes from the
+  design name ("Before restoring Summer sale flyer"), never from
+  another version's name, so it cannot stack. The template-switch
+  snapshot already named itself after the template and is unchanged.
+- While testing the modal with old versions, a sparse version design
+  crashed the editor: versions are read raw from IndexedDB, and the
+  canvas expects a full design (elements, style, content). Versions
+  are now normalized when listed, so an old or hand-edited version
+  renders and restores safely.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, `tests/versions.spec.ts`
+now 6 tests (the old save/restore/rename flows updated for the modal,
+plus restoring twice never stacks the name, plus the modal shows only
+the latest 15 of 17 seeded versions, each with a rendered preview),
+screenshots of the modal at 1440px and 390px inspected by eye.
+
 ## Stage 1 entries
 
 Stage 1 ("Solid ground", v0.4) work, one entry per feature as it lands. Each
