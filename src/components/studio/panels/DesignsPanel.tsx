@@ -1,25 +1,29 @@
 "use client"
 
-import { Copy, FileDown, FileUp, Plus, Search, Trash2 } from "lucide-react"
+import { Archive, ArchiveRestore, Copy, FileDown, FileUp, Plus, Search, Trash2 } from "lucide-react"
 import { useMemo, useRef, useState } from "react"
+import { backupFileName, buildBackup, readAllVersions, totalVersions, validateBackup, writeBackupVersions, type BackupFile } from "@/lib/backup"
 import type { Design } from "@/lib/design"
 import { download, fileNameFor } from "@/lib/exporter"
 import { useCurrent, useStudio } from "@/lib/store"
 import { ago } from "@/lib/time"
 import { toast } from "@/lib/toast"
+import { useVersions } from "@/lib/versions"
 import { getTemplate } from "@/templates/registry"
 import { Thumb } from "../Thumb"
 import { StorageMeter } from "../StorageMeter"
 import { VersionHistory } from "../VersionHistory"
-import { Button, cx, fieldCls, PanelHeader, Segmented } from "../ui"
+import { Button, cx, fieldCls, Modal, PanelHeader, Segmented } from "../ui"
 
 export function DesignsPanel() {
   const designs = useStudio((s) => s.designs)
   const current = useCurrent()
-  const { add, duplicate, remove, open, importDesign, restore } = useStudio.getState()
+  const { add, duplicate, remove, open, importDesign, restore, replaceAll } = useStudio.getState()
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<"recent" | "name">("recent")
+  const [pendingBackup, setPendingBackup] = useState<BackupFile | null>(null)
   const file = useRef<HTMLInputElement>(null)
+  const backupFile = useRef<HTMLInputElement>(null)
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -31,6 +35,25 @@ export function DesignsPanel() {
     const index = designs.findIndex((x) => x.id === d.id)
     remove(d.id)
     toast(`Deleted “${d.name}”`, { action: { label: "Undo", run: () => restore(d, index) } })
+  }
+
+  const backUpAll = async () => {
+    const { designs: all, currentId } = useStudio.getState()
+    const versions = await readAllVersions(all)
+    const backup = buildBackup(all, currentId, versions)
+    download(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }), backupFileName())
+    toast(`Backed up ${all.length} design${all.length === 1 ? "" : "s"}`, { tone: "success" })
+  }
+
+  const confirmRestore = async () => {
+    const backup = pendingBackup
+    if (!backup) return
+    setPendingBackup(null)
+    await writeBackupVersions(backup)
+    replaceAll(backup.designs, backup.currentId)
+    const openId = backup.designs.find((d) => d.id === backup.currentId)?.id ?? backup.designs[0]?.id
+    if (openId) await useVersions.getState().load(openId)
+    toast(`Restored ${backup.designs.length} design${backup.designs.length === 1 ? "" : "s"} from backup`, { tone: "success" })
   }
 
   return (
@@ -59,6 +82,31 @@ export function DesignsPanel() {
         <Button onClick={() => file.current?.click()}>
           <FileUp size={15} /> Open file
         </Button>
+        <Button onClick={() => void backUpAll()}>
+          <Archive size={15} /> Back up all
+        </Button>
+        <Button onClick={() => backupFile.current?.click()}>
+          <ArchiveRestore size={15} /> Restore backup
+        </Button>
+        <input
+          ref={backupFile}
+          type="file"
+          accept=".json,application/json"
+          data-testid="restore-backup-input"
+          hidden
+          onChange={async (e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ""
+            if (!f) return
+            try {
+              const checked = validateBackup(JSON.parse(await f.text()))
+              if (!checked.ok) return toast(checked.error, { tone: "error" })
+              setPendingBackup(checked.backup)
+            } catch {
+              toast("That file isn’t a Paperlume backup.", { tone: "error" })
+            }
+          }}
+        />
         <input
           ref={file}
           type="file"
@@ -135,6 +183,33 @@ export function DesignsPanel() {
         })}
       </ul>
       {list.length === 0 && <p className="px-5 pb-6 text-center text-[13px] text-fg-3">No designs match “{query}”.</p>}
+
+      <Modal open={pendingBackup != null} onClose={() => setPendingBackup(null)} label="Restore backup" className="w-[min(420px,calc(100vw-32px))] rounded-[20px]">
+        {pendingBackup && (
+          <div className="grid gap-4 p-5">
+            <div className="grid gap-1">
+              <h2 className="text-[17px] font-[800] tracking-[-0.01em]">Restore this backup?</h2>
+              <p className="text-[13.5px] leading-[1.5] text-fg-2">
+                Made {ago(pendingBackup.exportedAt)} · {pendingBackup.designs.length} design
+                {pendingBackup.designs.length === 1 ? "" : "s"} · {totalVersions(pendingBackup)} saved version
+                {totalVersions(pendingBackup) === 1 ? "" : "s"}
+              </p>
+              <p className="text-[13.5px] leading-[1.5] text-fg-2">
+                This replaces your current library of {designs.length} design{designs.length === 1 ? "" : "s"}. Back up
+                first if anything here is not saved elsewhere.
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="primary" className="flex-1 justify-center" onClick={() => void confirmRestore()}>
+                Restore backup
+              </Button>
+              <Button className="flex-1 justify-center" onClick={() => setPendingBackup(null)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   )
 }

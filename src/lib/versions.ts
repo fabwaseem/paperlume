@@ -83,6 +83,15 @@ export async function putVersion(version: DesignVersion): Promise<void> {
   await writeAll(version.designId, pruneVersions([version, ...list.filter((v) => v.id !== version.id)]))
 }
 
+/** Replaces a design's whole version list, for backup restore. */
+export async function replaceVersions(designId: string, list: DesignVersion[]): Promise<void> {
+  if (list.length === 0) {
+    await dbDelete(keyFor(designId))
+    return
+  }
+  await writeAll(designId, list)
+}
+
 export async function renameVersion(designId: string, id: string, name: string): Promise<void> {
   const list = await readAll(designId)
   const v = list.find((x) => x.id === id)

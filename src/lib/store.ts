@@ -71,6 +71,8 @@ type Studio = {
   /** Puts back a design removed a moment ago, at its old place. */
   restore: (d: Design, index: number) => void
   rename: (id: string, name: string) => void
+  /** Replaces the whole library, for backup restore. Clears undo history. */
+  replaceAll: (designs: Design[], currentId: string | null) => void
 }
 
 const initial = createDesign("editorial", "My first flyer")
@@ -179,6 +181,17 @@ export const useStudio = create<Studio>()(
       importDesign: (d) => {
         const copy: Design = { ...normalize(d), id: uid(), updatedAt: Date.now() }
         set((s) => ({ designs: [copy, ...s.designs], currentId: copy.id, history: emptyHistory() }))
+      },
+
+      replaceAll: (designs, currentId) => {
+        const list = designs.map(normalize)
+        if (list.length === 0) {
+          const fresh = createDesign()
+          set({ designs: [fresh], currentId: fresh.id, history: emptyHistory() })
+          return
+        }
+        const open = list.find((d) => d.id === currentId) ?? list[0]
+        set({ designs: list, currentId: open.id, history: emptyHistory() })
       },
     }),
     {

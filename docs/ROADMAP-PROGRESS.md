@@ -38,6 +38,39 @@ must stay out of tests.
 
 Commit: fceefbb
 
+## 2026-12-12 — Feature 4: Full backup and restore
+
+The Designs panel has "Back up all" and "Restore backup" next to the
+single-design save and open. A backup is one JSON file with every design,
+photos included, plus each design's version history. Restoring asks first:
+the dialog shows when the backup was made, how many designs and versions
+it holds, and that it replaces the current library.
+
+- New `src/lib/backup.ts`: the backup format (kind, format version, app
+  version, date, designs, versions), `buildBackup`, `readAllVersions`,
+  `validateBackup` with plain-word errors (not a backup, damaged, made by
+  a newer version), and `writeBackupVersions`. The format version, not the
+  app version, decides compatibility, and older backups still restore
+  because missing fields are filled in on the way back.
+- New `src/lib/version.ts`: the app version stamped into backups, kept in
+  step with package.json (Turbopack cannot resolve a JSON import from
+  outside `src`, so the package.json import that was tried first did not
+  build).
+- `src/lib/versions.ts`: `replaceVersions`, for writing a backup's whole
+  version lists back in one go.
+- `src/lib/store.ts`: a `replaceAll` action that swaps the whole library,
+  opens the backed-up design, and clears undo history.
+- `src/components/studio/panels/DesignsPanel.tsx`: the two buttons, the
+  hidden file input, and the confirm dialog.
+- New `tests/backup.spec.ts` (3 tests): the format round trip and
+  rejections directly, and a full UI round trip: download the backup,
+  read the file, rename the design, restore the file, the name comes back.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, all 11 Playwright
+tests pass in 30 s (`pnpm test`).
+
+Commit: (see below)
+
 ## 2026-12-12 — Feature 3: Version history per design
 
 The Designs panel has a Version history section for the design being
