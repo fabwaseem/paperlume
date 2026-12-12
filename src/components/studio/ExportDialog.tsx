@@ -1,0 +1,186 @@
+"use client"
+
+import { Check, Clipboard, Download, Loader2, X } from "lucide-react"
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react"
+import type { Design } from "@/lib/design"
+import { copyImage, EXPORT_TYPES, exportDesign, fileNameFor, type ExportType } from "@/lib/exporter"
+import { formatHint, getFormat, nativeWidth } from "@/lib/formats"
+import { Button, cx, Label, Slider } from "./ui"
+
+const kb = (n: number) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.round(n / 1e3)} KB`)
+
+export function ExportDialog({ design, canvas, onClose }: { design: Design; canvas: RefObject<HTMLDivElement | null>; onClose: () => void }) {
+  const format = getFormat(design.format)
+  const isPrint = format.unit !== "px"
+  const [type, setType] = useState<ExportType>(isPrint ? "pdf" : "png")
+  const presets = useMemo(() => {
+    if (isPrint)
+      return [
+        { label: "Screen", sub: "96 DPI", width: nativeWidth(format, 96) },
+        { label: "Draft print", sub: "150 DPI", width: nativeWidth(format, 150) },
+        { label: "Print", sub: "300 DPI", width: nativeWidth(format, 300) },
+      ]
+    const w = format.w
+    return [
+      { label: "1×", sub: "Native", width: w },
+      { label: "2×", sub: "Retina", width: w * 2 },
+      { label: "3×", sub: "Extra sharp", width: w * 3 },
+    ]
+  }, [format, isPrint])
+  const [width, setWidth] = useState(presets[isPrint ? 2 : 1].width)
+  const [quality, setQuality] = useState(0.92)
+  const [filename, setFilename] = useState(fileNameFor(design.name))
+  const [state, setState] = useState<{ busy: boolean; progress: number; done?: string; error?: string }>({ busy: false, progress: 0 })
+  const dialog = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    // Unmounting removes the dialog; closing it here would fire onClose.
+    const d = dialog.current
+    if (d && !d.open) d.showModal()
+  }, [])
+
+  const height = Math.round((width * format.h) / format.w)
+  const raster = type !== "print" && type !== "svg"
+  const tooBig = width * height > 120_000_000
+
+  const run = async () => {
+    if (!canvas.current) return
+    setState({ busy: true, progress: 0 })
+    try {
+      const size = await exportDesign(
+        canvas.current,
+        design,
+        { type, width, quality, filename: filename || "design", background: design.style.paper },
+        (p) => setState((s) => ({ ...s, progress: p })),
+      )
+      setState({ busy: false, progress: 1, done: size ? `Saved · ${kb(size)}` : "Print dialog opened: choose “Save as PDF”" })
+    } catch (e) {
+      setState({ busy: false, progress: 0, error: e instanceof Error ? e.message : "Export failed" })
+    }
+  }
+
+  const copy = async () => {
+    if (!canvas.current) return
+    setState({ busy: true, progress: 0 })
+    try {
+      await copyImage(canvas.current, design, Math.min(width, 2400))
+      setState({ busy: false, progress: 1, done: "Copied to clipboard as PNG" })
+    } catch {
+      setState({ busy: false, progress: 0, error: "Your browser blocked clipboard access" })
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      onClose={onClose}
+      onClick={(e) => e.target === dialog.current && onClose()}
+      className="sq m-auto w-[min(560px,calc(100vw-32px))] rounded-[24px] bg-card p-0 text-fg shadow-[0_40px_100px_-30px_rgb(0_0_0/0.6)] backdrop:bg-black/40 backdrop:backdrop-blur-[3px]"
+    >
+      <div className="flex items-start justify-between px-6 pt-6">
+        <div>
+          <h2 className="text-[22px] font-[750] tracking-[-0.025em]">Export</h2>
+          <p className="mt-0.5 text-[13px] text-fg-3">
+            {format.label} · {formatHint(format)}
+          </p>
+        </div>
+        <Button size="icon" variant="ghost" onClick={onClose} aria-label="Close">
+          <X size={18} />
+        </Button>
+      </div>
+
+      <div className="grid gap-5 px-6 py-5">
+        <div>
+          <Label>File type</Label>
+          <div className="grid grid-cols-3 gap-2">
+            {EXPORT_TYPES.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setType(t.id)}
+                className={cx(
+                  "sq rounded-[14px] p-3 text-left transition-[background,box-shadow] duration-200",
+                  type === t.id ? "bg-fg text-bg" : "bg-card-2 hover:shadow-[inset_0_0_0_1px_var(--hair-2)]",
+                )}
+              >
+                <span className="flex items-center justify-between text-[14px] font-[750]">
+                  {t.label}
+                  {type === t.id && <Check size={14} className="text-volt" strokeWidth={3} />}
+                </span>
+                <span className={cx("mt-1 block text-[11.5px] leading-[1.35]", type === t.id ? "text-bg/65" : "text-fg-3")}>{t.hint}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {raster && (
+          <div>
+            <Label hint={`${width} × ${height} px`}>Size</Label>
+            <div className="grid grid-cols-4 gap-2">
+              {presets.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => setWidth(p.width)}
+                  className={cx("sq rounded-[12px] px-3 py-2 text-left", width === p.width ? "bg-volt text-ink" : "bg-card-2 hover:text-fg")}
+                >
+                  <span className="block text-[13.5px] font-[750]">{p.label}</span>
+                  <span className="block font-mono text-[10.5px] opacity-70">{p.sub}</span>
+                </button>
+              ))}
+              <label className="sq flex flex-col justify-center rounded-[12px] bg-card-2 px-3 py-1.5">
+                <span className="font-mono text-[10.5px] text-fg-3">Custom width</span>
+                <input
+                  type="number"
+                  min={200}
+                  max={12000}
+                  step={10}
+                  value={width}
+                  onChange={(e) => setWidth(Math.max(200, Math.min(12000, Number(e.target.value) || 0)))}
+                  className="w-full bg-transparent text-[14px] font-[700] outline-none"
+                />
+              </label>
+            </div>
+            {tooBig && <p className="mt-2 text-[12px] text-amber-600">That’s very large; some browsers can’t draw images this big.</p>}
+          </div>
+        )}
+
+        {(type === "jpg" || type === "webp" || type === "pdf") && (
+          <Slider label="Quality" min={0.5} max={1} step={0.01} value={quality} format={(v) => `${Math.round(v * 100)}%`} onChange={setQuality} />
+        )}
+
+        {type === "print" && (
+          <p className="sq rounded-[12px] bg-card-2 p-3 text-[12.5px] leading-[1.5] text-fg-2">
+            Opens your browser’s print dialog at exactly {formatHint(format)}. Choose <b>Save as PDF</b> and turn on <b>Background graphics</b>. Text stays selectable and sharp at any zoom.
+          </p>
+        )}
+
+        <label className="block">
+          <Label>File name</Label>
+          <div className="sq flex h-10 items-center rounded-[11px] border border-hair bg-card-2/60 pr-3 focus-within:border-fg/40">
+            <input value={filename} onChange={(e) => setFilename(fileNameFor(e.target.value) || e.target.value)} className="min-w-0 flex-1 bg-transparent px-3 text-[14px] outline-none" />
+            <span className="font-mono text-[12px] text-fg-3">.{type === "print" ? "pdf" : type}</span>
+          </div>
+        </label>
+      </div>
+
+      <div className="flex items-center gap-3 border-t border-hair px-6 py-4">
+        <div className="min-w-0 flex-1 text-[12.5px]">
+          {state.busy && (
+            <span className="flex items-center gap-2 text-fg-2">
+              <Loader2 size={14} className="animate-spin" /> Rendering {state.progress > 0 && `${Math.round(state.progress * 100)}%`}
+            </span>
+          )}
+          {state.done && <span className="text-fg-2">{state.done}</span>}
+          {state.error && <span className="text-red-500">{state.error}</span>}
+        </div>
+        <Button onClick={copy} disabled={state.busy} title="Copy as PNG">
+          <Clipboard size={15} /> Copy
+        </Button>
+        <Button variant="volt" onClick={run} disabled={state.busy}>
+          <Download size={15} /> Export {EXPORT_TYPES.find((t) => t.id === type)?.label}
+        </Button>
+      </div>
+    </dialog>
+  )
+}

@@ -1,0 +1,24 @@
+import bento from "./flyer/bento"
+import deck from "./flyer/deck"
+import editorial from "./flyer/editorial"
+import soft from "./flyer/lavender"
+import sky from "./flyer/sky"
+import postQuote from "./post/quote"
+import postSpotlight from "./post/spotlight"
+import storyIntro from "./story/intro"
+import { KINDS, type Kind, type TemplateDef } from "./types"
+
+/**
+ * Every template, in the order the picker shows them. To add one: make a
+ * folder under its kind with the component, its CSS module and an index.ts
+ * calling defineTemplate, then list it here.
+ */
+export const TEMPLATES: TemplateDef[] = [editorial, bento, soft, deck, sky, postSpotlight, postQuote, storyIntro]
+
+const byId = new Map(TEMPLATES.map((t) => [t.id, t]))
+
+export const getTemplate = (id: string) => byId.get(id) ?? TEMPLATES[0]
+
+export const templatesOf = (kind: Kind) => TEMPLATES.filter((t) => t.kind === kind)
+
+export const KIND_ORDER = Object.keys(KINDS) as Kind[]

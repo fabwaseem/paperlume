@@ -1,0 +1,209 @@
+import type { FormatId } from "./formats"
+
+export type IconName =
+  | "bot"
+  | "layers"
+  | "zap"
+  | "workflow"
+  | "plug"
+  | "server"
+  | "gauge"
+  | "wrench"
+  | "code"
+  | "database"
+  | "shield"
+  | "sparkles"
+  | "rocket"
+  | "search"
+  | "heart"
+  | "star"
+  | "camera"
+  | "chart"
+  | "globe"
+  | "users"
+
+export type Photo = {
+  /** An uploaded image (data URL) or "" for the generated placeholder. */
+  src: string
+  /** Picks the placeholder's colours and pose. */
+  seed: number
+  /** Focal point in percent. */
+  x: number
+  y: number
+  zoom: number
+  flip: boolean
+  grayscale: number
+  brightness: number
+  contrast: number
+  saturate: number
+}
+
+export type Area = { title: string; icon: IconName; items: { name: string; body: string }[] }
+
+/** Everything a design says. Templates choose which parts to show. */
+export type Content = {
+  brand: { name: string; role: string; logo: string }
+  headline: { lead: string; accent: string }
+  lede: string
+  badge: string
+  greeting: { title: string; subtitle: string }
+  photo: Photo
+  areasTitle: string
+  areas: Area[]
+  moreLine: string
+  statement: { lead: string; accent: string }
+  stats: { value: string; label: string }[]
+  stepsTitle: string
+  steps: { title: string; body: string }[]
+  cta: { title: string; body: string; button: string }
+  stack: string[]
+  promise: string
+  contact: { website: string; email: string; phone: string }
+}
+
+export type Texture = "none" | "dots" | "grid" | "lines" | "grain"
+export type Glow = "none" | "top-right" | "top-left" | "bottom"
+
+export type Style = {
+  accent: string
+  accent2: string
+  /** Page surface and main text colour. */
+  paper: string
+  ink: string
+  headingFont: string
+  bodyFont: string
+  /** null keeps each template's own weights. */
+  headingWeight: number | null
+  /** Multiplies headline sizes. */
+  headingScale: number
+  /** Headline letter spacing in em; null keeps the template's. */
+  tracking: number | null
+  uppercase: boolean
+  /** Corner softness: 0 square, 1 the template's, up to 1.8. */
+  roundness: number
+  shadows: boolean
+  texture: Texture
+  glow: Glow
+}
+
+export type Design = {
+  id: string
+  name: string
+  templateId: string
+  format: FormatId
+  style: Style
+  content: Content
+  /** Sections switched off, by key. */
+  hidden: string[]
+  updatedAt: number
+}
+
+export const uid = () => Math.random().toString(36).slice(2, 10)
+
+const photo = (seed: number): Photo => ({
+  src: "",
+  seed,
+  x: 50,
+  y: 30,
+  zoom: 1,
+  flip: false,
+  grayscale: 0,
+  brightness: 1,
+  contrast: 1,
+  saturate: 1,
+})
+
+export const freshPhoto = photo
+
+/** Sample copy, from the fabwaseem.com services and process. Every field is editable. */
+export const SAMPLE_CONTENT: Content = {
+  brand: { name: "Waseem Anjum", role: "Full Stack & AI Automation Engineer", logo: "" },
+  headline: { lead: "Software that does real work.", accent: "Built end to end." },
+  lede: "I build AI agents, MCP servers and automation pipelines, and the Next.js, React and NestJS products they run inside. From the interface to the AI layer, as one product.",
+  badge: "Open to new projects",
+  greeting: { title: "Hi, I’m Waseem!", subtitle: "Full stack & AI automation engineer" },
+  photo: photo(3),
+  areasTitle: "What I build",
+  areas: [
+    {
+      title: "AI & Automation",
+      icon: "bot",
+      items: [
+        { name: "AI Automation", body: "LLM workflows in queues, with retries, validated output and human review where it matters." },
+        { name: "AI Agents & MCP", body: "Agents that act on live data, and MCP servers that let Claude, Cursor and VS Code call your tools." },
+      ],
+    },
+    {
+      title: "Full Stack",
+      icon: "layers",
+      items: [
+        { name: "Full Stack Products", body: "Next.js and React on NestJS APIs and PostgreSQL, with auth, payments, admin and deployment." },
+        { name: "APIs & System Design", body: "Typed APIs with validation, webhooks, job queues and live progress, built to grow." },
+      ],
+    },
+    {
+      title: "Speed & Tools",
+      icon: "zap",
+      items: [
+        { name: "Performance & SEO", body: "Fast pages that search engines and AI assistants can read, from Core Web Vitals to structured data." },
+        { name: "Developer Tools", body: "Open-source utilities, starter kits and desktop apps in Tauri and Electron." },
+      ],
+    },
+  ],
+  moreLine: "See every service at fabwaseem.com/services",
+  statement: { lead: "One engineer for the whole path, interface to AI layer,", accent: "without hiring and managing a whole team." },
+  // Counts from fabwaseem.com in December 2026; edit as they change.
+  stats: [
+    { value: "22", label: "Projects shipped" },
+    { value: "79", label: "Guides published" },
+    { value: "2,083", label: "Open-source icons" },
+  ],
+  stepsTitle: "How I work",
+  steps: [
+    { title: "A short call", body: "You describe the problem, your systems and the deadline." },
+    { title: "A written scope", body: "What I’ll build, milestones and the estimate, before work starts." },
+    { title: "Weekly progress", body: "Small working increments you can try, with an update each week." },
+    { title: "Handover", body: "Documented code in your repo, on infrastructure you control." },
+  ],
+  cta: {
+    title: "Let’s build what’s next.",
+    body: "Send the problem and a rough timeline. I reply personally, usually within a day.",
+    button: "Start a project",
+  },
+  stack: ["Next.js", "NestJS", "PostgreSQL", "MCP", "Node.js", "Python"],
+  promise: "Your code, your repo, your infrastructure",
+  contact: { website: "fabwaseem.com", email: "waseemaofficial@gmail.com", phone: "" },
+}
+
+export const BASE_STYLE: Style = {
+  accent: "#65a30d",
+  accent2: "#bef264",
+  paper: "#f3f3f1",
+  ink: "#0d0f12",
+  headingFont: "urbanist",
+  bodyFont: "urbanist",
+  headingWeight: null,
+  headingScale: 1,
+  tracking: null,
+  uppercase: false,
+  roundness: 1,
+  shadows: true,
+  texture: "none",
+  glow: "none",
+}
+
+/** Curated palettes offered in the Style panel. */
+export const PALETTES: { name: string; accent: string; accent2: string; paper: string; ink: string }[] = [
+  { name: "Lime", accent: "#65a30d", accent2: "#bef264", paper: "#f3f3f1", ink: "#0d0f12" },
+  { name: "Volt", accent: "#cfff1a", accent2: "#111214", paper: "#f4f3ee", ink: "#111214" },
+  { name: "Sun", accent: "#ffd600", accent2: "#111214", paper: "#fbfbfa", ink: "#121212" },
+  { name: "Violet", accent: "#7c5cfc", accent2: "#c4b5fd", paper: "#f7f5ff", ink: "#15131f" },
+  { name: "Grape", accent: "#8b7cf6", accent2: "#ff9f1c", paper: "#ffffff", ink: "#0f0f14" },
+  { name: "Sky", accent: "#3ea6f2", accent2: "#ffb547", paper: "#f4faff", ink: "#0e1b2b" },
+  { name: "Coral", accent: "#ff5a4e", accent2: "#ffd2c2", paper: "#fff8f5", ink: "#1d1210" },
+  { name: "Emerald", accent: "#10b981", accent2: "#a7f3d0", paper: "#f3fbf7", ink: "#0b1a14" },
+  { name: "Ocean", accent: "#0e7490", accent2: "#67e8f9", paper: "#f2f9fa", ink: "#0a1a1f" },
+  { name: "Rose", accent: "#e11d74", accent2: "#fbcfe8", paper: "#fff6fa", ink: "#1f0d16" },
+  { name: "Ember", accent: "#ea580c", accent2: "#fed7aa", paper: "#fffaf5", ink: "#1c120b" },
+  { name: "Mono", accent: "#111214", accent2: "#d4d4d8", paper: "#fafafa", ink: "#111214" },
+]

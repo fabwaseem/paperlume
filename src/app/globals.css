@@ -1,0 +1,99 @@
+@import "tailwindcss";
+@import "../templates/canvas.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Studio chrome, in the Reelspan look: warm paper, ink, one volt accent. */
+:root {
+  --paper: #f4f3ee;
+  --ink: #111214;
+  --volt: #cfff1a;
+  --bg: #f4f3ee;
+  --card: #ffffff;
+  --card-2: #f0efe9;
+  --fg: #111214;
+  --fg-2: #55575c;
+  --fg-3: #8a8b8f;
+  --hair: rgb(17 18 20 / 0.08);
+  --hair-2: rgb(17 18 20 / 0.14);
+  --desk: #e9e8e2;
+  --dot: rgb(17 18 20 / 0.09);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark {
+  --bg: #0e0f11;
+  --card: #1b1c1f;
+  --card-2: #25262a;
+  --fg: #ecebe4;
+  --fg-2: #a9a9a4;
+  --fg-3: #74746f;
+  --hair: rgb(236 235 228 / 0.08);
+  --hair-2: rgb(236 235 228 / 0.14);
+  --desk: #08090a;
+  --dot: rgb(236 235 228 / 0.06);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-card-2: var(--card-2);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-hair: var(--hair);
+  --color-hair-2: var(--hair-2);
+  --color-volt: var(--volt);
+  --color-ink: var(--ink);
+  --font-sans: var(--font-brand);
+  --font-mono: var(--font-code);
+  --ease-out-soft: var(--ease);
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-brand), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Squircle corners where the browser supports them. */
+@supports (corner-shape: squircle) {
+  .sq {
+    corner-shape: squircle;
+  }
+}
+
+::selection {
+  background: var(--volt);
+  color: var(--ink);
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--hair-2) transparent;
+}
+
+.desk {
+  background-color: var(--desk);
+  background-image: radial-gradient(var(--dot) 1px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+
+input[type="range"] {
+  accent-color: var(--fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

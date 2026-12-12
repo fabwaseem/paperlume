@@ -1,0 +1,130 @@
+/*
+ * Rules every template shares. Templates style themselves with CSS modules
+ * and read these variables; the Style panel's options land here so each new
+ * template gets them for free.
+ */
+
+.design {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-synthesis: none;
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.design *,
+.design *::before,
+.design *::after {
+  box-sizing: border-box;
+}
+
+.design :is(h1, h2, h3, [data-heading]) {
+  font-family: var(--font-heading);
+}
+
+.design :is(h1, h2) {
+  text-wrap: balance;
+}
+
+.design p {
+  text-wrap: pretty;
+}
+
+.design[data-hw] :is(h1, h2, [data-heading]) {
+  font-weight: var(--hw) !important;
+}
+
+.design[data-tracking] :is(h1, h2, [data-heading]) {
+  letter-spacing: var(--tracking) !important;
+}
+
+.design[data-upper] :is(h1, h2, [data-heading]) {
+  text-transform: uppercase;
+}
+
+.design[data-flat] * {
+  box-shadow: none !important;
+}
+
+/*
+ * A template marks its page element with data-surface. Texture and glow are
+ * painted between its background and its content.
+ */
+.design [data-surface] {
+  position: relative;
+  isolation: isolate;
+}
+
+:where(.design [data-surface] > *) {
+  position: relative;
+  z-index: 1;
+}
+
+.design [data-surface]::before,
+.design [data-surface]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.design[data-texture="dots"] [data-surface]::before {
+  background-image: radial-gradient(color-mix(in srgb, var(--ink) 16%, transparent) 1.4px, transparent 1.6px);
+  background-size: 26px 26px;
+}
+
+.design[data-texture="grid"] [data-surface]::before {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--ink) 8%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--ink) 8%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.design[data-texture="lines"] [data-surface]::before {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--ink) 7%, transparent) 0 1px,
+    transparent 1px 16px
+  );
+}
+
+.design[data-texture="grain"] [data-surface]::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.55;
+  mix-blend-mode: multiply;
+}
+
+.design[data-texture]:not([data-texture="grain"]) [data-surface]::before {
+  mask-image: radial-gradient(90% 70% at 50% 30%, #000 30%, transparent 85%);
+}
+
+.design[data-glow="top-right"] [data-surface]::after {
+  background: radial-gradient(55% 40% at 95% 0%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 70%);
+}
+
+.design[data-glow="top-left"] [data-surface]::after {
+  background: radial-gradient(55% 40% at 5% 0%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 70%);
+}
+
+.design[data-glow="bottom"] [data-surface]::after {
+  background: radial-gradient(80% 40% at 50% 105%, color-mix(in srgb, var(--accent) 36%, transparent), transparent 70%);
+}
+
+/* Derived colours every template can use, so any palette stays legible. */
+.design {
+  --muted: color-mix(in oklab, var(--ink) 62%, var(--paper));
+  --line: color-mix(in oklab, var(--ink) 11%, transparent);
+  --sunk: color-mix(in oklab, var(--paper) 95%, var(--ink));
+  --sunk-2: color-mix(in oklab, var(--paper) 90%, var(--ink));
+}
+
+/* Photos are positioned boxes unless a template places them absolutely. */
+:where(.design .pl-photo) {
+  position: relative;
+}

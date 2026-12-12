@@ -1,0 +1,82 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 80px 88px;
+  background:
+    radial-gradient(60% 50% at 100% 100%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%),
+    var(--paper);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.badge {
+  padding: 12px 22px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.mark {
+  margin-top: auto;
+  height: 150px;
+  font-family: Georgia, serif;
+  font-size: 300px;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.quote {
+  margin: 0;
+  font-size: calc(76px * var(--hs));
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+}
+
+.quote span {
+  color: color-mix(in oklab, var(--accent) 75%, var(--ink));
+}
+
+.author {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-top: auto;
+  padding-top: 40px;
+  border-top: 2px solid var(--line);
+}
+
+.avatar {
+  width: 92px;
+  height: 92px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.author b {
+  display: block;
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.author span {
+  display: block;
+  margin-top: 4px;
+  font-size: 20px;
+  color: var(--muted);
+}
+
+.author em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 22px;
+  font-weight: 700;
+  color: color-mix(in oklab, var(--accent) 75%, var(--ink));
+}
