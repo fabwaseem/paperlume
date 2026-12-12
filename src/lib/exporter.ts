@@ -2,7 +2,7 @@
 
 import type { Design } from "./design"
 import { ensureFont } from "./fonts"
-import { BASE_WIDTH, baseHeight, getFormat, sizeMm } from "./formats"
+import { BASE_WIDTH, baseHeight, formatOf, sizeMm } from "./formats"
 
 export type ExportType = "png" | "jpg" | "webp" | "svg" | "pdf" | "print"
 
@@ -24,6 +24,10 @@ export type ExportOptions = {
   filename: string
   /** JPG has no transparency; this fills behind the design. */
   background: string
+  /** PDF only: extend the edges 3 mm past the trim for professional printing. */
+  bleed?: boolean
+  /** PDF only: add crop marks outside the bleed. */
+  marks?: boolean
 }
 
 const MIME: Record<"png" | "jpg" | "webp", string> = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" }
@@ -57,13 +61,38 @@ async function render(node: HTMLElement, design: Design, o: ExportOptions, type:
     quality: o.quality,
     scale: o.width / BASE_WIDTH,
     width: BASE_WIDTH,
-    height: baseHeight(getFormat(design.format)),
+    height: baseHeight(formatOf(design)),
     backgroundColor: type === "jpg" ? o.background : null,
     font: { preferredFormat: "woff2" },
     maximumCanvasSize: 16384,
     progress: onProgress ? (c, t) => onProgress(t ? c / t : 0) : null,
   })
   return blob
+}
+
+/** Renders one design to an image blob without downloading it. */
+export function renderBlob(node: HTMLElement, design: Design, type: "png" | "jpg" | "webp", width: number, quality = 0.92) {
+  return render(node, design, { type, width, quality, filename: "", background: design.style.paper }, type)
+}
+
+/** Grows an image by `px` on every side by stretching its outermost pixels. */
+async function extendEdges(blob: Blob, px: number, quality: number) {
+  const bmp = await createImageBitmap(blob)
+  const { width: w, height: h } = bmp
+  const c = Object.assign(document.createElement("canvas"), { width: w + px * 2, height: h + px * 2 })
+  const ctx = c.getContext("2d")!
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(bmp, px, px)
+  ctx.drawImage(bmp, 0, 0, w, 1, px, 0, w, px)
+  ctx.drawImage(bmp, 0, h - 1, w, 1, px, px + h, w, px)
+  ctx.drawImage(bmp, 0, 0, 1, h, 0, px, px, h)
+  ctx.drawImage(bmp, w - 1, 0, 1, h, px + w, px, px, h)
+  ctx.drawImage(bmp, 0, 0, 1, 1, 0, 0, px, px)
+  ctx.drawImage(bmp, w - 1, 0, 1, 1, px + w, 0, px, px)
+  ctx.drawImage(bmp, 0, h - 1, 1, 1, 0, px + h, px, px)
+  ctx.drawImage(bmp, w - 1, h - 1, 1, 1, px + w, px + h, px, px)
+  bmp.close()
+  return new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Couldn’t draw the bleed"))), "image/jpeg", quality))
 }
 
 export function download(blob: Blob, filename: string) {
@@ -96,21 +125,14 @@ export async function exportDesign(node: HTMLElement, design: Design, o: ExportO
   if (o.type === "svg") {
     await ready(node, design)
     const { domToForeignObjectSvg } = await screenshot()
-    const svg = await domToForeignObjectSvg(node, { font: { preferredFormat: "woff2" }, width: BASE_WIDTH, height: baseHeight(getFormat(design.format)) })
+    const svg = await domToForeignObjectSvg(node, { font: { preferredFormat: "woff2" }, width: BASE_WIDTH, height: baseHeight(formatOf(design)) })
     const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" })
     download(blob, filename)
     return blob.size
   }
 
   if (o.type === "pdf") {
-    const blob = await render(node, design, o, "jpg", onProgress)
-    const { jsPDF } = await import("jspdf")
-    const mm = sizeMm(getFormat(design.format))
-    const pdf = new jsPDF({ unit: "mm", format: [mm.w, mm.h], orientation: mm.h >= mm.w ? "portrait" : "landscape", compress: true })
-    const bytes = new Uint8Array(await blob.arrayBuffer())
-    pdf.addImage(bytes, "JPEG", 0, 0, mm.w, mm.h, undefined, "FAST")
-    pdf.setProperties({ title: design.name, creator: "Paperlume" })
-    const out = pdf.output("blob")
+    const out = await buildPdf(node, design, o, onProgress)
     download(out, filename)
     return out.size
   }
@@ -118,6 +140,68 @@ export async function exportDesign(node: HTMLElement, design: Design, o: ExportO
   const blob = await render(node, design, o, o.type, onProgress)
   download(blob, filename)
   return blob.size
+}
+
+const BLEED_MM = 3
+const SLUG_MM = 9
+
+async function buildPdf(node: HTMLElement, design: Design, o: ExportOptions, onProgress?: (p: number) => void) {
+  let blob = await render(node, design, o, "jpg", onProgress)
+  const { jsPDF } = await import("jspdf")
+  const mm = sizeMm(formatOf(design))
+  const bleed = o.bleed ? BLEED_MM : 0
+  const slug = o.marks ? SLUG_MM : 0
+  if (bleed) blob = await extendEdges(blob, Math.round((bleed / mm.w) * o.width), o.quality)
+  const pageW = mm.w + 2 * (bleed + slug)
+  const pageH = mm.h + 2 * (bleed + slug)
+  const pdf = new jsPDF({ unit: "mm", format: [pageW, pageH], orientation: pageH >= pageW ? "portrait" : "landscape", compress: true })
+  pdf.addImage(new Uint8Array(await blob.arrayBuffer()), "JPEG", slug, slug, mm.w + 2 * bleed, mm.h + 2 * bleed, undefined, "FAST")
+  if (o.marks) {
+    // Crop marks sit in the slug, 1 mm clear of the bleed, lined up with the trim.
+    pdf.setDrawColor(0, 0, 0)
+    pdf.setLineWidth(0.1)
+    const x0 = slug + bleed
+    const y0 = slug + bleed
+    const x1 = x0 + mm.w
+    const y1 = y0 + mm.h
+    const gap = bleed + 1
+    const len = slug - 2
+    for (const x of [x0, x1]) {
+      pdf.line(x, y0 - gap, x, y0 - gap - len)
+      pdf.line(x, y1 + gap, x, y1 + gap + len)
+    }
+    for (const y of [y0, y1]) {
+      pdf.line(x0 - gap, y, x0 - gap - len, y)
+      pdf.line(x1 + gap, y, x1 + gap + len, y)
+    }
+  }
+  pdf.setProperties({ title: design.name, creator: "Paperlume" })
+  return pdf.output("blob")
+}
+
+/** Shares the rendered design through the system share sheet, where supported. */
+export async function shareImage(node: HTMLElement, design: Design, width: number) {
+  const blob = await renderBlob(node, design, "png", width, 1)
+  const file = new File([blob], `${fileNameFor(design.name)}.png`, { type: "image/png" })
+  if (!navigator.canShare?.({ files: [file] })) throw new Error("Sharing files isn’t supported here")
+  await navigator.share({ files: [file], title: design.name })
+}
+
+export const canShareFiles = () => {
+  if (typeof navigator === "undefined" || !navigator.canShare) return false
+  try {
+    return navigator.canShare({ files: [new File([""], "x.png", { type: "image/png" })] })
+  } catch {
+    return false
+  }
+}
+
+/** Zips files named by path. Images are stored as-is; they are already compressed. */
+export async function zip(files: Record<string, Blob>) {
+  const { zipSync } = await import("fflate")
+  const entries: Record<string, [Uint8Array, { level: 0 }]> = {}
+  for (const [name, blob] of Object.entries(files)) entries[name] = [new Uint8Array(await blob.arrayBuffer()), { level: 0 }]
+  return new Blob([zipSync(entries) as BlobPart], { type: "application/zip" })
 }
 
 /** Copies the design to the clipboard as a PNG. */
@@ -133,7 +217,7 @@ export async function copyImage(node: HTMLElement, design: Design, width: number
  */
 async function printVector(node: HTMLElement, design: Design) {
   await ready(node, design)
-  const mm = sizeMm(getFormat(design.format))
+  const mm = sizeMm(formatOf(design))
   const pagePx = (mm.w / 25.4) * 96
   const frame = Object.assign(document.createElement("iframe"), { title: "print" })
   Object.assign(frame.style, { position: "fixed", right: "0", bottom: "0", width: "0", height: "0", border: "0" })

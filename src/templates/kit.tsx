@@ -1,13 +1,14 @@
 "use client"
 
-import { createContext, useContext, useId, type CSSProperties, type ReactNode } from "react"
+import { createContext, useContext, useId, useMemo, type CSSProperties, type ReactNode } from "react"
+import { encode } from "uqr"
 import type { Design, Photo as PhotoData } from "@/lib/design"
 import type { SectionKey } from "./types"
 
 export { Icon } from "@/lib/icons"
 
-/** "compact" on square-ish formats, where templates drop secondary copy. */
-export type Density = "full" | "compact"
+/** "compact" on square-ish formats, where templates drop secondary copy; "wide" on banners. */
+export type Density = "full" | "compact" | "wide"
 
 type Ctx = { design: Design; density: Density; height: number }
 
@@ -23,7 +24,7 @@ export function useDesign() {
     design,
     c: design.content,
     density,
-    compact: density === "compact",
+    compact: density !== "full",
     height,
     show: (key: SectionKey) => !design.hidden.includes(key),
   }
@@ -182,5 +183,82 @@ export function Logo({ size, className, style, tone = "ink" }: { size: number; c
     >
       {initials(c.brand.name)}
     </span>
+  )
+}
+
+const withProtocol = (u: string) => (!u ? "" : /^[a-z]+:/i.test(u) ? u : `https://${u}`)
+
+/** A QR code for the design's link (or website), drawn as crisp SVG modules. */
+export function QR({ size, className, style, tone = "ink" }: { size: number; className?: string; style?: CSSProperties; tone?: "ink" | "paper" }) {
+  const { c } = useDesign()
+  const value = withProtocol(c.qr.url || c.contact.website)
+  const path = useMemo(() => {
+    if (!value) return { d: "", n: 21 }
+    const { data, size: n } = encode(value, { ecc: "M", border: 0 })
+    let d = ""
+    data.forEach((row, y) => row.forEach((on, x) => on && (d += `M${x} ${y}h1v1h-1z`)))
+    return { d, n }
+  }, [value])
+  if (!value) return null
+  const fg = tone === "ink" ? "var(--ink)" : "var(--paper)"
+  return (
+    <svg
+      className={className}
+      style={{ display: "block", flex: "none", ...style }}
+      width={size}
+      height={size}
+      viewBox={`-2 -2 ${path.n + 4} ${path.n + 4}`}
+      shapeRendering="crispEdges"
+      aria-label={`QR code for ${value}`}
+    >
+      <rect x="-2" y="-2" width={path.n + 4} height={path.n + 4} fill={tone === "ink" ? "var(--paper)" : "var(--ink)"} rx="1.5" />
+      <path d={path.d} fill={fg} />
+    </svg>
+  )
+}
+
+/** Brand glyphs for social handles (lucide no longer ships brand icons). */
+const SOCIAL_PATHS = {
+  instagram:
+    "M12 2.2c3.2 0 3.6 0 4.8.1 3.3.1 4.8 1.7 4.9 4.9.1 1.3.1 1.6.1 4.8s0 3.6-.1 4.8c-.1 3.2-1.7 4.8-4.9 4.9-1.3.1-1.6.1-4.8.1s-3.6 0-4.8-.1c-3.3-.1-4.8-1.7-4.9-4.9C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.8C2.4 3.9 3.9 2.4 7.2 2.3 8.4 2.2 8.8 2.2 12 2.2zm0 4.9a4.9 4.9 0 1 0 0 9.8 4.9 4.9 0 0 0 0-9.8zm0 8.1a3.2 3.2 0 1 1 0-6.4 3.2 3.2 0 0 1 0 6.4zm5.1-9.4a1.2 1.2 0 1 0 0 2.3 1.2 1.2 0 0 0 0-2.3z",
+  linkedin:
+    "M20.4 20.5h-3.6v-5.6c0-1.3 0-3-1.8-3s-2.1 1.4-2.1 2.9v5.7H9.4V9h3.4v1.6c.5-.9 1.6-1.8 3.4-1.8 3.6 0 4.3 2.4 4.3 5.5v6.2zM5.3 7.4a2.1 2.1 0 1 1 0-4.2 2.1 2.1 0 0 1 0 4.2zM7.1 20.5H3.6V9h3.5v11.5z",
+  x: "M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.2-8.3L1.8 3h6.4l4.4 5.8L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z",
+  github:
+    "M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.7.3-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5A10 10 0 0 0 12 2z",
+  youtube:
+    "M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12 31 31 0 0 0 1 16.8a3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15V9l5.8 3-5.8 3z",
+} as const
+
+export type SocialKey = keyof typeof SOCIAL_PATHS
+
+export function SocialIcon({ name, size = 20 }: { name: SocialKey; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden style={{ flex: "none" }}>
+      <path d={SOCIAL_PATHS[name]} />
+    </svg>
+  )
+}
+
+/** Filled-in social handles, in a fixed order. */
+export function useSocials() {
+  const { c } = useDesign()
+  return (Object.keys(SOCIAL_PATHS) as SocialKey[]).filter((k) => c.socials[k]?.trim()).map((k) => ({ key: k, handle: c.socials[k].trim() }))
+}
+
+/** A row of social handles; renders nothing when none are filled in. */
+export function Socials({ className, size = 20, gap = 18, handles = true }: { className?: string; size?: number; gap?: number; handles?: boolean }) {
+  const { show } = useDesign()
+  const list = useSocials()
+  if (!show("socials") || list.length === 0) return null
+  return (
+    <div className={className} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap }}>
+      {list.map((s) => (
+        <span key={s.key} style={{ display: "inline-flex", alignItems: "center", gap: size * 0.4 }}>
+          <SocialIcon name={s.key} size={size} />
+          {handles && s.handle}
+        </span>
+      ))}
+    </div>
   )
 }

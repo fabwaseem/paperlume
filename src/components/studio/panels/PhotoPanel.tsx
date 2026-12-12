@@ -1,11 +1,12 @@
 "use client"
 
-import { FlipHorizontal, ImageUp, Loader2, RotateCcw, Shuffle, Sparkles, Trash2 } from "lucide-react"
-import { useRef, useState } from "react"
-import { freshPhoto, type Photo } from "@/lib/design"
+import { Circle, ClipboardPaste, FlipHorizontal, ImageUp, Loader2, RotateCcw, Shuffle, Sparkles, Trash2 } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { freshPhoto, type Photo, type PhotoShape, type Style } from "@/lib/design"
 import { imageToDataUrl, randomPhoto } from "@/lib/images"
 import { useCurrent, useStudio } from "@/lib/store"
-import { Button, cx, Label, PanelHeader, Section, Slider } from "../ui"
+import { toast } from "@/lib/toast"
+import { Button, cx, Label, PanelHeader, Section, Segmented, Slider, Toggle } from "../ui"
 
 const FILTERS: { name: string; v: Pick<Photo, "grayscale" | "brightness" | "contrast" | "saturate"> }[] = [
   { name: "Original", v: { grayscale: 0, brightness: 1, contrast: 1, saturate: 1 } },
@@ -26,6 +27,18 @@ export function PhotoPanel() {
   const [dragging, setDragging] = useState(false)
 
   const set = (key: string, patch: Partial<Photo>) => update((d) => Object.assign(d.content.photo, patch), key)
+  const setStyle = (key: string, patch: Partial<Style>) => update((d) => Object.assign(d.style, patch), key)
+  const frame = useRef<HTMLDivElement>(null)
+  const [aiming, setAiming] = useState(false)
+
+  // Drag on the preview to choose the focal point.
+  const aim = (e: React.PointerEvent) => {
+    const r = frame.current!.getBoundingClientRect()
+    set("photo.xy", {
+      x: Math.round(Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100))),
+      y: Math.round(Math.min(100, Math.max(0, ((e.clientY - r.top) / r.height) * 100))),
+    })
+  }
 
   const load = async (fn: () => Promise<string>) => {
     setBusy(true)
@@ -33,6 +46,7 @@ export function PhotoPanel() {
     try {
       const src = await fn()
       set("photo.src", { src, x: 50, y: 35, zoom: 1 })
+      toast("Photo updated", { tone: "success" })
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn’t load that image")
     } finally {
@@ -40,11 +54,32 @@ export function PhotoPanel() {
     }
   }
 
+  // Paste an image from the clipboard while this panel is open.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith("image/"))
+      if (!f) return
+      e.preventDefault()
+      void load(() => imageToDataUrl(f))
+    }
+    window.addEventListener("paste", onPaste)
+    return () => window.removeEventListener("paste", onPaste)
+  })
+
   return (
     <div>
       <PanelHeader title="Photo" sub="Upload your own, pull a random stock photo, or keep the generated art." />
       <div className="px-5">
         <div
+          ref={frame}
+          onPointerDown={(e) => {
+            if (!p.src) return
+            e.currentTarget.setPointerCapture(e.pointerId)
+            setAiming(true)
+            aim(e)
+          }}
+          onPointerMove={(e) => aiming && aim(e)}
+          onPointerUp={() => setAiming(false)}
           onDragOver={(e) => {
             e.preventDefault()
             setDragging(true)
@@ -57,7 +92,8 @@ export function PhotoPanel() {
             if (f?.type.startsWith("image/")) void load(() => imageToDataUrl(f))
           }}
           className={cx(
-            "sq relative grid aspect-[4/3] place-items-center overflow-hidden rounded-[16px] border border-dashed transition-colors",
+            "relative grid aspect-[4/3] touch-none place-items-center overflow-hidden rounded-[20px] border border-dashed transition-colors",
+            p.src && "cursor-crosshair",
             dragging ? "border-fg bg-card-2" : "border-hair-2 bg-card-2/50",
           )}
         >
@@ -78,12 +114,18 @@ export function PhotoPanel() {
           {/* focal point marker */}
           {p.src && (
             <span
-              className="absolute size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_rgb(0_0_0/0.4)]"
+              className={cx(
+                "round pointer-events-none absolute size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white shadow-[0_0_0_1px_rgb(0_0_0/0.4),0_4px_12px_rgb(0_0_0/0.4)] transition-[scale] duration-200",
+                aiming && "scale-125",
+              )}
               style={{ left: `${p.x}%`, top: `${p.y}%` }}
             />
           )}
         </div>
-        <p className="mt-2 text-[12px] text-fg-3">Drop an image here, or:</p>
+        <p className="mt-2 flex items-center gap-1.5 text-[12px] text-fg-3">
+          {p.src ? "Drag on the photo to set its focus." : "Drop or paste an image here, or:"}
+          <ClipboardPaste size={12} className="hidden md:block" />
+        </p>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <Button variant="primary" onClick={() => input.current?.click()}>
             <ImageUp size={15} /> Upload
@@ -112,12 +154,34 @@ export function PhotoPanel() {
         />
 
         <div className="mt-4">
+          <Section title="Shape">
+            <Segmented<PhotoShape>
+              value={design.style.photoShape}
+              onChange={(v) => setStyle("ps", { photoShape: v })}
+              size="sm"
+              options={[
+                { value: "template", label: "Design" },
+                { value: "rounded", label: "Rounded" },
+                { value: "circle", label: "Circle" },
+                { value: "arch", label: "Arch" },
+                { value: "blob", label: "Blob" },
+                { value: "square", label: "Square" },
+              ]}
+            />
+            <Toggle label="Accent ring" hint="An outline in your accent colour" icon={<Circle size={16} />} checked={design.style.photoRing} onChange={(v) => setStyle("pr", { photoRing: v })} />
+            <Toggle
+              label="Show photo"
+              checked={!design.hidden.includes("photo")}
+              onChange={(on) => update((d) => void (d.hidden = on ? d.hidden.filter((x) => x !== "photo") : [...d.hidden, "photo"]))}
+            />
+          </Section>
+
           <Section title="Framing">
-            <Slider label="Zoom" min={1} max={2.5} step={0.01} value={p.zoom} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set("photo.zoom", { zoom: v })} />
-            <Slider label="Horizontal focus" min={0} max={100} value={p.x} format={(v) => `${v}%`} onChange={(v) => set("photo.x", { x: v })} />
-            <Slider label="Vertical focus" min={0} max={100} value={p.y} format={(v) => `${v}%`} onChange={(v) => set("photo.y", { y: v })} />
+            <Slider label="Zoom" min={1} max={3} step={0.01} defaultValue={1} value={p.zoom} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set("photo.zoom", { zoom: v })} />
+            <Slider label="Horizontal focus" min={0} max={100} defaultValue={50} value={p.x} format={(v) => `${v}%`} onChange={(v) => set("photo.x", { x: v })} />
+            <Slider label="Vertical focus" min={0} max={100} defaultValue={35} value={p.y} format={(v) => `${v}%`} onChange={(v) => set("photo.y", { y: v })} />
             <div className="flex gap-2">
-              <Button size="sm" onClick={() => set("photo.flip", { flip: !p.flip })} className={p.flip ? "bg-fg text-bg" : ""}>
+              <Button size="sm" onClick={() => set("photo.flip", { flip: !p.flip })} variant={p.flip ? "primary" : "soft"}>
                 <FlipHorizontal size={14} /> Mirror
               </Button>
               <Button size="sm" variant="ghost" onClick={() => set("photo.reset", { x: 50, y: 30, zoom: 1, flip: false })}>
@@ -137,7 +201,7 @@ export function PhotoPanel() {
                       key={f.name}
                       type="button"
                       onClick={() => set("photo.filter", f.v)}
-                      className={cx("sq h-8 rounded-[10px] text-[12.5px] font-[650] transition-colors", on ? "bg-fg text-bg" : "bg-card-2 text-fg-2 hover:text-fg")}
+                      className={cx("press h-9 rounded-[12px] text-[12.5px] font-[650] transition-colors", on ? "bg-fg text-bg" : "bg-card-2 text-fg-2 hover:text-fg")}
                     >
                       {f.name}
                     </button>
@@ -145,10 +209,10 @@ export function PhotoPanel() {
                 })}
               </div>
             </div>
-            <Slider label="Brightness" min={0.5} max={1.5} step={0.01} value={p.brightness} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set("photo.b", { brightness: v })} />
-            <Slider label="Contrast" min={0.5} max={1.6} step={0.01} value={p.contrast} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set("photo.c", { contrast: v })} />
-            <Slider label="Saturation" min={0} max={2} step={0.01} value={p.saturate} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set("photo.s", { saturate: v })} />
-            <Slider label="Black and white" min={0} max={1} step={0.01} value={p.grayscale} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set("photo.g", { grayscale: v })} />
+            <Slider label="Brightness" min={0.5} max={1.5} step={0.01} defaultValue={1} value={p.brightness} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set("photo.b", { brightness: v })} />
+            <Slider label="Contrast" min={0.5} max={1.6} step={0.01} defaultValue={1} value={p.contrast} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set("photo.c", { contrast: v })} />
+            <Slider label="Saturation" min={0} max={2} step={0.01} defaultValue={1} value={p.saturate} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set("photo.s", { saturate: v })} />
+            <Slider label="Black and white" min={0} max={1} step={0.01} defaultValue={0} value={p.grayscale} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set("photo.g", { grayscale: v })} />
             <Button size="sm" variant="ghost" onClick={() => set("photo.reset", { ...freshPhoto(p.seed), src: p.src })}>
               <RotateCcw size={14} /> Reset photo
             </Button>

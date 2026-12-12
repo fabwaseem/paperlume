@@ -5,47 +5,65 @@
  */
 export const BASE_WIDTH = 1200
 
-export type FormatId =
-  | "flyer-4x5"
-  | "a4"
-  | "a5"
-  | "letter"
-  | "tabloid"
-  | "ig-post"
-  | "ig-square"
-  | "linkedin"
-  | "ig-story"
+export type Unit = "px" | "mm" | "in"
 
 export type Format = {
-  id: FormatId
+  id: string
   label: string
-  group: "Print" | "Social" | "Story"
-  unit: "mm" | "in" | "px"
+  group: "Print" | "Social" | "Story" | "Wide" | "Custom"
+  unit: Unit
   w: number
   h: number
 }
 
 export const FORMATS: Format[] = [
-  { id: "flyer-4x5", label: "Flyer 4:5", group: "Print", unit: "px", w: 1600, h: 2000 },
+  // Print
+  { id: "flyer-4x5", label: "Digital flyer 4:5", group: "Print", unit: "px", w: 1600, h: 2000 },
+  { id: "a3", label: "A3 poster", group: "Print", unit: "mm", w: 297, h: 420 },
   { id: "a4", label: "A4", group: "Print", unit: "mm", w: 210, h: 297 },
   { id: "a5", label: "A5", group: "Print", unit: "mm", w: 148, h: 210 },
+  { id: "a6", label: "A6 postcard", group: "Print", unit: "mm", w: 105, h: 148 },
+  { id: "dl", label: "DL rack card", group: "Print", unit: "mm", w: 99, h: 210 },
   { id: "letter", label: "US Letter", group: "Print", unit: "in", w: 8.5, h: 11 },
-  { id: "tabloid", label: "Tabloid", group: "Print", unit: "in", w: 11, h: 17 },
-  { id: "ig-post", label: "Instagram 4:5", group: "Social", unit: "px", w: 1080, h: 1350 },
-  { id: "ig-square", label: "Square 1:1", group: "Social", unit: "px", w: 1080, h: 1080 },
-  { id: "linkedin", label: "LinkedIn portrait", group: "Social", unit: "px", w: 1080, h: 1350 },
-  { id: "ig-story", label: "Story 9:16", group: "Story", unit: "px", w: 1080, h: 1920 },
+  { id: "half-letter", label: "Half Letter", group: "Print", unit: "in", w: 5.5, h: 8.5 },
+  { id: "legal", label: "US Legal", group: "Print", unit: "in", w: 8.5, h: 14 },
+  { id: "tabloid", label: "Tabloid poster", group: "Print", unit: "in", w: 11, h: 17 },
+  // Social feed
+  { id: "ig-square", label: "Square post", group: "Social", unit: "px", w: 1080, h: 1080 },
+  { id: "ig-post", label: "Portrait post 4:5", group: "Social", unit: "px", w: 1080, h: 1350 },
+  { id: "ig-34", label: "Portrait post 3:4", group: "Social", unit: "px", w: 1080, h: 1440 },
+  { id: "pinterest", label: "Pinterest pin 2:3", group: "Social", unit: "px", w: 1000, h: 1500 },
+  // Stories
+  { id: "ig-story", label: "Instagram story", group: "Story", unit: "px", w: 1080, h: 1920 },
+  { id: "tiktok", label: "TikTok / Reels cover", group: "Story", unit: "px", w: 1080, h: 1920 },
+  { id: "phone", label: "Phone wallpaper", group: "Story", unit: "px", w: 1170, h: 2532 },
+  // Wide
+  { id: "slide", label: "Slide 16:9", group: "Wide", unit: "px", w: 1920, h: 1080 },
+  { id: "youtube", label: "YouTube thumbnail", group: "Wide", unit: "px", w: 1280, h: 720 },
+  { id: "og", label: "Link preview (OG)", group: "Wide", unit: "px", w: 1200, h: 630 },
+  { id: "x-post", label: "X / LinkedIn post", group: "Wide", unit: "px", w: 1600, h: 900 },
+  { id: "x-header", label: "X header", group: "Wide", unit: "px", w: 1500, h: 500 },
+  { id: "linkedin-banner", label: "LinkedIn banner", group: "Wide", unit: "px", w: 1584, h: 396 },
 ]
 
-export const getFormat = (id: FormatId) => FORMATS.find((f) => f.id === id) ?? FORMATS[0]
+export type CustomSize = { w: number; h: number; unit: Unit }
 
-export const formatHint = (f: Format) =>
-  f.unit === "px" ? `${f.w} × ${f.h} px` : `${f.w} × ${f.h} ${f.unit}`
+/** The format a design renders at: a preset, or its own custom size. */
+export function formatOf(d: { format: string; custom?: CustomSize | null }): Format {
+  if (d.format === "custom" && d.custom) return { id: "custom", label: "Custom size", group: "Custom", ...d.custom }
+  return FORMATS.find((f) => f.id === d.format) ?? FORMATS[0]
+}
+
+export const getFormat = (id: string) => FORMATS.find((f) => f.id === id) ?? FORMATS[0]
+
+const trim = (n: number) => String(Math.round(n * 100) / 100)
+
+export const formatHint = (f: Format) => `${trim(f.w)} × ${trim(f.h)} ${f.unit}`
 
 /** Layout height at BASE_WIDTH. */
 export const baseHeight = (f: Format) => Math.round((BASE_WIDTH * f.h) / f.w)
 
-/** Height over width: 1 is square, 1.78 a story. */
+/** Height over width: 1 is square, 1.78 a story, 0.25 a LinkedIn banner. */
 export const aspect = (f: Format) => f.h / f.w
 
 const MM_PER_IN = 25.4

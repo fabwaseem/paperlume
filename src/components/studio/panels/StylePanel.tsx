@@ -1,71 +1,57 @@
 "use client"
 
-import { ArrowLeftRight, RotateCcw, Shuffle } from "lucide-react"
-import { useEffect, useState } from "react"
-import { BASE_STYLE, PALETTES, type Glow, type Style, type Texture } from "@/lib/design"
-import { FONTS, getFont, previewFamily, previewFont, type FontCategory } from "@/lib/fonts"
+import { ArrowLeftRight, Image as ImageIcon, RotateCcw, Shuffle, Sparkles } from "lucide-react"
+import { useState } from "react"
+import { BASE_STYLE, PALETTES, type Background, type Glow, type Style, type Texture } from "@/lib/design"
+import { FONT_CATEGORIES, FONTS, getFont, previewFamily, previewFont } from "@/lib/fonts"
+import { paletteFromImage } from "@/lib/palette"
 import { useCurrent, useStudio } from "@/lib/store"
+import { toast } from "@/lib/toast"
 import { getTemplate } from "@/templates/registry"
-import { Button, ColorField, cx, Label, PanelHeader, Section, Segmented, Slider, Toggle } from "../ui"
+import { Button, ColorField, cx, Eyebrow, Label, PanelHeader, Section, Segmented, Select, Slider, Toggle } from "../ui"
 
-function FontPicker({ label, value, onChange }: { label: string; value: string; onChange: (id: string) => void }) {
-  const [open, setOpen] = useState(false)
-  const [cat, setCat] = useState<FontCategory | "All">("All")
-  useEffect(() => {
-    if (open) FONTS.forEach((f) => previewFont(f.id))
-  }, [open])
-  const current = getFont(value)
-  const list = FONTS.filter((f) => cat === "All" || f.category === cat)
+const PAIRINGS = [
+  { name: "Modern", heading: "urbanist", body: "urbanist" },
+  { name: "Editorial", heading: "fraunces", body: "inter" },
+  { name: "Tech", heading: "space-grotesk", body: "dm-sans" },
+  { name: "Bold", heading: "archivo", body: "inter" },
+  { name: "Elegant", heading: "playfair", body: "lora" },
+  { name: "Friendly", heading: "nunito", body: "nunito" },
+  { name: "Poster", heading: "anton", body: "inter" },
+  { name: "Swiss", heading: "inter", body: "inter" },
+  { name: "Luxury", heading: "cormorant", body: "raleway" },
+  { name: "Playful", heading: "bricolage", body: "figtree" },
+  { name: "Geometric", heading: "sora", body: "manrope" },
+  { name: "Handmade", heading: "caveat", body: "outfit" },
+]
+
+const fontOptions = FONT_CATEGORIES.flatMap((cat) =>
+  FONTS.filter((f) => f.category === cat).map((f) => ({
+    value: f.id,
+    label: f.family,
+    group: cat,
+    render: (
+      <span className="block truncate text-[17px] leading-tight" style={{ fontFamily: `'${previewFamily(f.id)}', inherit` }}>
+        {f.family}
+      </span>
+    ),
+  })),
+)
+
+function FontSelect({ label, value, onChange }: { label: string; value: string; onChange: (id: string) => void }) {
   return (
-    <div>
-      <Label hint={current.category}>{label}</Label>
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        className="sq flex h-11 w-full items-center justify-between rounded-[11px] border border-hair bg-card-2/60 px-3 text-left hover:border-hair-2"
-        onPointerEnter={() => previewFont(value)}
-      >
-        <span className="text-[17px]" style={{ fontFamily: `'${previewFamily(value)}', inherit` }}>
-          {current.family}
+    <Select
+      label={label}
+      value={value}
+      options={fontOptions}
+      onChange={onChange}
+      onOpen={() => FONTS.forEach((f) => previewFont(f.id))}
+      renderValue={(o) => (
+        <span className="text-[16px]" style={{ fontFamily: `'${previewFamily(value)}', inherit` }} onPointerEnter={() => previewFont(value)}>
+          {o?.label}
         </span>
-        <span className="text-[12px] text-fg-3">{open ? "Close" : "Change"}</span>
-      </button>
-      {open && (
-        <div className="sq mt-2 rounded-[14px] border border-hair bg-card p-2 shadow-[0_18px_40px_-24px_rgb(0_0_0/0.45)]">
-          <div className="mb-2 flex gap-1">
-            {(["All", "Sans", "Display", "Serif", "Mono"] as const).map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setCat(c)}
-                className={cx("h-7 flex-1 rounded-[8px] text-[12px] font-[650]", cat === c ? "bg-fg text-bg" : "text-fg-2 hover:bg-card-2")}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
-          <div className="scroll-thin grid max-h-64 gap-0.5 overflow-y-auto">
-            {list.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => {
-                  onChange(f.id)
-                  setOpen(false)
-                }}
-                className={cx("flex items-center justify-between rounded-[9px] px-2.5 py-2 text-left", f.id === value ? "bg-volt text-ink" : "hover:bg-card-2")}
-              >
-                <span className="text-[17px]" style={{ fontFamily: `'${previewFamily(f.id)}', inherit` }}>
-                  {f.family}
-                </span>
-                <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] opacity-60">{f.category}</span>
-              </button>
-            ))}
-          </div>
-        </div>
       )}
-    </div>
+    />
   )
 }
 
@@ -76,20 +62,44 @@ export function StylePanel() {
   const set = (key: string, patch: Partial<Style>) => update((d) => Object.assign(d.style, patch), key)
   const headWeights = getFont(s.headingFont).weights.filter((w) => w >= 300)
   const template = getTemplate(design.templateId)
+  const swatches = [s.accent, s.accent2, s.paper, s.ink]
+  const [extracting, setExtracting] = useState(false)
+  const photoSrc = design.content.photo.src
+
+  const fromPhoto = async () => {
+    if (!photoSrc) return toast("Add a photo first, in the Photo tab.")
+    setExtracting(true)
+    try {
+      set("palette", await paletteFromImage(photoSrc))
+      toast("Colours taken from your photo", { tone: "success" })
+    } catch {
+      toast("Couldn’t read colours from that photo", { tone: "error" })
+    } finally {
+      setExtracting(false)
+    }
+  }
 
   return (
     <div>
-      <PanelHeader title="Style" sub="Colour, type and finish. Works the same on every template." />
+      <PanelHeader
+        title="Style"
+        sub="Colour, type and finish. Works the same on every template."
+        aside={
+          <Button size="icon-sm" variant="ghost" title={`Reset to ${template.name} style`} onClick={() => update((d) => void (d.style = { ...BASE_STYLE, ...template.style }))}>
+            <RotateCcw size={15} />
+          </Button>
+        }
+      />
       <div className="px-5">
         <Section
           title="Colours"
           aside={
             <div className="flex">
-              <Button size="icon" variant="ghost" title="Swap accents" onClick={() => set("swap", { accent: s.accent2, accent2: s.accent })}>
+              <Button size="icon-sm" variant="ghost" title="Swap accents" onClick={() => set("swap", { accent: s.accent2, accent2: s.accent })}>
                 <ArrowLeftRight size={15} />
               </Button>
               <Button
-                size="icon"
+                size="icon-sm"
                 variant="ghost"
                 title="Random palette"
                 onClick={() => {
@@ -102,37 +112,64 @@ export function StylePanel() {
             </div>
           }
         >
-          <div className="grid grid-cols-6 gap-2">
-            {PALETTES.map((p) => {
+          <div className="stagger grid grid-cols-6 gap-2">
+            {PALETTES.map((p, i) => {
               const on = p.accent === s.accent && p.accent2 === s.accent2
               return (
                 <button
                   key={p.name}
                   type="button"
                   title={p.name}
+                  style={{ "--i": i, background: `linear-gradient(135deg, ${p.accent} 50%, ${p.accent2} 50%)` } as React.CSSProperties}
                   onClick={() => set("palette", { accent: p.accent, accent2: p.accent2, paper: p.paper, ink: p.ink })}
                   className={cx(
-                    "sq relative aspect-square overflow-hidden rounded-[12px] transition-transform hover:scale-105",
-                    on ? "shadow-[0_0_0_2px_var(--bg),0_0_0_4px_var(--fg)]" : "shadow-[inset_0_0_0_1px_var(--hair-2)]",
+                    "press relative aspect-square overflow-hidden rounded-[14px] transition-[scale,box-shadow] duration-200 hover:scale-105",
+                    on ? "shadow-[0_0_0_2px_var(--card),0_0_0_4px_var(--fg)]" : "shadow-[inset_0_0_0_1px_var(--hair-2)]",
                   )}
-                  style={{ background: `linear-gradient(135deg, ${p.accent} 50%, ${p.accent2} 50%)` }}
                 >
-                  <span className="absolute bottom-1 right-1 size-2.5 rounded-full" style={{ background: p.ink, boxShadow: `0 0 0 2px ${p.paper}` }} />
+                  <span className="round absolute bottom-1 right-1 size-2.5 rounded-full" style={{ background: p.ink, boxShadow: `0 0 0 2px ${p.paper}` }} />
                 </button>
               )
             })}
           </div>
+          <Button size="sm" variant="soft" onClick={fromPhoto} disabled={extracting}>
+            <ImageIcon size={14} /> {extracting ? "Reading photo…" : "Match colours to my photo"}
+          </Button>
           <div className="grid grid-cols-2 gap-2.5">
-            <ColorField label="Accent" value={s.accent} onChange={(v) => set("accent", { accent: v })} />
-            <ColorField label="Second accent" value={s.accent2} onChange={(v) => set("accent2", { accent2: v })} />
-            <ColorField label="Paper" value={s.paper} onChange={(v) => set("paper", { paper: v })} />
-            <ColorField label="Ink" value={s.ink} onChange={(v) => set("ink", { ink: v })} />
+            <ColorField label="Accent" value={s.accent} swatches={swatches} onChange={(v) => set("accent", { accent: v })} />
+            <ColorField label="Second accent" value={s.accent2} swatches={swatches} onChange={(v) => set("accent2", { accent2: v })} />
+            <ColorField label="Paper" value={s.paper} swatches={swatches} onChange={(v) => set("paper", { paper: v })} />
+            <ColorField label="Ink" value={s.ink} swatches={swatches} onChange={(v) => set("ink", { ink: v })} />
           </div>
         </Section>
 
         <Section title="Typography">
-          <FontPicker label="Headings" value={s.headingFont} onChange={(id) => set("hf", { headingFont: id, headingWeight: null })} />
-          <FontPicker label="Body" value={s.bodyFont} onChange={(id) => set("bf", { bodyFont: id })} />
+          <div>
+            <Eyebrow>Pairings</Eyebrow>
+            <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 pb-1" onPointerEnter={() => PAIRINGS.forEach((p) => previewFont(p.heading))}>
+              {PAIRINGS.map((p) => {
+                const on = s.headingFont === p.heading && s.bodyFont === p.body
+                return (
+                  <button
+                    key={p.name}
+                    type="button"
+                    onClick={() => set("pair", { headingFont: p.heading, bodyFont: p.body, headingWeight: null })}
+                    className={cx(
+                      "press flex w-[84px] flex-none flex-col items-start gap-1 rounded-[16px] p-2.5 text-left transition-colors",
+                      on ? "bg-fg text-bg" : "bg-card-2 hover:bg-hair-2",
+                    )}
+                  >
+                    <span className="text-[26px] leading-none" style={{ fontFamily: `'${previewFamily(p.heading)}', inherit` }}>
+                      Aa
+                    </span>
+                    <span className="text-[11.5px] font-[650]">{p.name}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <FontSelect label="Headings" value={s.headingFont} onChange={(id) => set("hf", { headingFont: id, headingWeight: null })} />
+          <FontSelect label="Body" value={s.bodyFont} onChange={(id) => set("bf", { bodyFont: id })} />
           <div>
             <Label>Heading weight</Label>
             <div className="flex flex-wrap gap-1">
@@ -142,7 +179,7 @@ export function StylePanel() {
                   type="button"
                   onClick={() => set("hw", { headingWeight: w })}
                   className={cx(
-                    "sq h-8 min-w-10 rounded-[9px] px-2 font-mono text-[12px] transition-colors",
+                    "press h-8 min-w-10 rounded-[11px] px-2 font-mono text-[12px] transition-colors",
                     s.headingWeight === w ? "bg-fg text-bg" : "bg-card-2 text-fg-2 hover:text-fg",
                   )}
                 >
@@ -151,27 +188,43 @@ export function StylePanel() {
               ))}
             </div>
           </div>
-          <Slider label="Heading size" min={0.7} max={1.35} step={0.01} value={s.headingScale} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set("hs", { headingScale: v })} />
-          <Toggle label="Custom letter spacing" checked={s.tracking != null} onChange={(on) => set("tr", { tracking: on ? -0.02 : null })} />
-          {s.tracking != null && (
-            <Slider label="Letter spacing" min={-0.08} max={0.12} step={0.005} value={s.tracking} format={(v) => `${v.toFixed(3)}em`} onChange={(v) => set("tr", { tracking: v })} />
-          )}
+          <Slider
+            label="Heading size"
+            min={0.6}
+            max={1.5}
+            step={0.01}
+            defaultValue={1}
+            value={s.headingScale}
+            format={(v) => `${Math.round(v * 100)}%`}
+            onChange={(v) => set("hs", { headingScale: v })}
+          />
+          <Slider
+            label="Letter spacing"
+            min={-0.08}
+            max={0.12}
+            step={0.005}
+            defaultValue={0}
+            value={s.tracking ?? 0}
+            format={(v) => (s.tracking == null ? "Template" : `${v.toFixed(3)}em`)}
+            onChange={(v) => set("tr", { tracking: v })}
+          />
           <Toggle label="Uppercase headings" checked={s.uppercase} onChange={(v) => set("up", { uppercase: v })} />
         </Section>
 
-        <Section title="Shape and finish">
-          <Slider
-            label="Corner roundness"
-            min={0}
-            max={1.8}
-            step={0.05}
-            value={s.roundness}
-            format={(v) => (v === 0 ? "Square" : v === 1 ? "Default" : `${Math.round(v * 100)}%`)}
-            onChange={(v) => set("r", { roundness: v })}
+        <Section title="Background">
+          <Segmented<Background>
+            value={s.background}
+            onChange={(v) => set("bg", { background: v })}
+            options={[
+              { value: "template", label: "Design" },
+              { value: "solid", label: "Plain" },
+              { value: "soft", label: "Soft" },
+              { value: "mesh", label: "Mesh" },
+              { value: "dark", label: "Dark" },
+            ]}
           />
-          <Toggle label="Shadows" hint="Turn off for a flat, print-friendly look" checked={s.shadows} onChange={(v) => set("sh", { shadows: v })} />
           <Segmented<Texture>
-            label="Background texture"
+            label="Texture"
             value={s.texture}
             onChange={(v) => set("tx", { texture: v })}
             options={[
@@ -195,11 +248,21 @@ export function StylePanel() {
           />
         </Section>
 
-        <div className="py-4">
-          <Button className="w-full" onClick={() => update((d) => void (d.style = { ...BASE_STYLE, ...template.style }))}>
-            <RotateCcw size={15} /> Reset to {template.name} style
-          </Button>
-        </div>
+        <Section title="Shape and finish">
+          <Slider
+            label="Corner roundness"
+            min={0}
+            max={2}
+            step={0.05}
+            defaultValue={1}
+            value={s.roundness}
+            format={(v) => (v === 0 ? "Square" : v === 1 ? "Default" : `${Math.round(v * 100)}%`)}
+            onChange={(v) => set("r", { roundness: v })}
+          />
+          <Toggle label="Squircle corners" hint="Smooth, continuous corners like macOS" icon={<Sparkles size={16} />} checked={s.squircle} onChange={(v) => set("sq", { squircle: v })} />
+          <Toggle label="Shadows" hint="Turn off for a flat, print-friendly look" checked={s.shadows} onChange={(v) => set("sh", { shadows: v })} />
+        </Section>
+        <div className="h-6" />
       </div>
     </div>
   )

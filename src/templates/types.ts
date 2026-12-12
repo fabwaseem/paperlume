@@ -1,17 +1,29 @@
 import type { ComponentType } from "react"
 import type { Style } from "@/lib/design"
-import type { FormatId } from "@/lib/formats"
 
 /**
  * What a template is for. Each kind owns a set of output formats; a template
  * declares its kind and can be exported at any of that kind's sizes.
  */
-export type Kind = "flyer" | "post" | "story"
+export type Kind = "flyer" | "post" | "story" | "wide"
 
-export const KINDS: Record<Kind, { label: string; formats: FormatId[]; defaultFormat: FormatId }> = {
-  flyer: { label: "Flyers", formats: ["flyer-4x5", "a4", "a5", "letter", "tabloid", "ig-post"], defaultFormat: "flyer-4x5" },
-  post: { label: "Social posts", formats: ["ig-square", "ig-post", "linkedin"], defaultFormat: "ig-square" },
-  story: { label: "Stories", formats: ["ig-story"], defaultFormat: "ig-story" },
+export const KINDS: Record<Kind, { label: string; short: string; blurb: string; formats: string[]; defaultFormat: string }> = {
+  flyer: {
+    label: "Flyers & posters",
+    short: "Flyers",
+    blurb: "Print and digital, portrait",
+    formats: ["flyer-4x5", "a4", "letter", "a5", "a3", "a6", "dl", "half-letter", "legal", "tabloid", "ig-34", "pinterest"],
+    defaultFormat: "flyer-4x5",
+  },
+  post: { label: "Social posts", short: "Posts", blurb: "Feed posts for any network", formats: ["ig-square", "ig-post", "ig-34"], defaultFormat: "ig-square" },
+  story: { label: "Stories", short: "Stories", blurb: "Full-screen vertical", formats: ["ig-story", "tiktok", "phone"], defaultFormat: "ig-story" },
+  wide: {
+    label: "Banners & covers",
+    short: "Banners",
+    blurb: "Thumbnails, headers, slides",
+    formats: ["youtube", "slide", "og", "x-post", "x-header", "linkedin-banner"],
+    defaultFormat: "youtube",
+  },
 }
 
 /** Content blocks a person can switch on and off. Templates list the ones they render. */
@@ -26,6 +38,9 @@ export const SECTION_LABELS = {
   cta: "Call to action",
   stack: "Tech stack",
   contact: "Contact details",
+  socials: "Social handles",
+  qr: "QR code",
+  event: "Event details",
 } as const
 
 export type SectionKey = keyof typeof SECTION_LABELS

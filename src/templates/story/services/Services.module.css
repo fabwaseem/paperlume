@@ -1,0 +1,96 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 110px 70px 90px;
+  background: var(--paper);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.top b {
+  display: block;
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.top span {
+  font-size: 22px;
+  color: var(--muted);
+}
+
+.h1 {
+  margin: 70px 0 0;
+  font-size: calc(130px * var(--hs));
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.05em;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 380px;
+  padding: 40px 34px;
+  border-radius: calc(40px * var(--r));
+  background: var(--sunk);
+}
+
+.card[data-tone="1"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.num {
+  position: absolute;
+  top: 34px;
+  right: 34px;
+  font-size: 24px;
+  font-weight: 700;
+  opacity: 0.5;
+}
+
+.card b {
+  margin-top: auto;
+  font-size: calc(42px * var(--hs));
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.card p {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.45;
+  opacity: 0.75;
+}
+
+.foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.foot b {
+  font-size: 40px;
+  font-weight: 800;
+}
+
+.foot span {
+  font-size: 24px;
+  color: var(--muted);
+}

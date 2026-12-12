@@ -5,7 +5,9 @@
  * next/font in the root layout.
  */
 
-export type FontCategory = "Sans" | "Display" | "Serif" | "Mono"
+export type FontCategory = "Sans" | "Display" | "Serif" | "Script" | "Mono"
+
+export const FONT_CATEGORIES: FontCategory[] = ["Sans", "Display", "Serif", "Script", "Mono"]
 
 export type FontDef = {
   id: string
@@ -29,6 +31,11 @@ export const FONTS: FontDef[] = [
   { id: "sora", family: "Sora", category: "Sans", axes: "wght@300..800", weights: range(300, 800) },
   { id: "montserrat", family: "Montserrat", category: "Sans", axes: "wght@300..900", weights: range(300, 900) },
   { id: "poppins", family: "Poppins", category: "Sans", axes: "wght@400;500;600;700;800;900", weights: [400, 500, 600, 700, 800, 900] },
+  { id: "figtree", family: "Figtree", category: "Sans", axes: "wght@300..900", weights: range(300, 900) },
+  { id: "lexend", family: "Lexend", category: "Sans", axes: "wght@300..900", weights: range(300, 900) },
+  { id: "rubik", family: "Rubik", category: "Sans", axes: "wght@300..900", weights: range(300, 900) },
+  { id: "nunito", family: "Nunito", category: "Sans", axes: "wght@300..900", weights: range(300, 900) },
+  { id: "raleway", family: "Raleway", category: "Sans", axes: "wght@300..900", weights: range(300, 900) },
   { id: "space-grotesk", family: "Space Grotesk", category: "Display", axes: "wght@300..700", weights: range(300, 700) },
   { id: "bricolage", family: "Bricolage Grotesque", category: "Display", axes: "wght@300..800", weights: range(300, 800) },
   { id: "syne", family: "Syne", category: "Display", axes: "wght@400..800", weights: range(400, 800) },
@@ -36,10 +43,17 @@ export const FONTS: FontDef[] = [
   { id: "archivo", family: "Archivo", category: "Display", axes: "wght@300..900", weights: range(300, 900) },
   { id: "anton", family: "Anton", category: "Display", axes: "wght@400", weights: [400] },
   { id: "bebas", family: "Bebas Neue", category: "Display", axes: "wght@400", weights: [400] },
+  { id: "oswald", family: "Oswald", category: "Display", axes: "wght@300..700", weights: range(300, 700) },
+  { id: "big-shoulders", family: "Big Shoulders Display", category: "Display", axes: "wght@300..900", weights: range(300, 900) },
   { id: "fraunces", family: "Fraunces", category: "Serif", axes: "wght@300..900", weights: range(300, 900) },
   { id: "playfair", family: "Playfair Display", category: "Serif", axes: "wght@400..900", weights: range(400, 900) },
   { id: "instrument-serif", family: "Instrument Serif", category: "Serif", axes: "wght@400", weights: [400] },
   { id: "dm-serif", family: "DM Serif Display", category: "Serif", axes: "wght@400", weights: [400] },
+  { id: "lora", family: "Lora", category: "Serif", axes: "wght@400..700", weights: range(400, 700) },
+  { id: "cormorant", family: "Cormorant Garamond", category: "Serif", axes: "wght@300..700", weights: range(300, 700) },
+  { id: "caveat", family: "Caveat", category: "Script", axes: "wght@400..700", weights: range(400, 700) },
+  { id: "dancing", family: "Dancing Script", category: "Script", axes: "wght@400..700", weights: range(400, 700) },
+  { id: "pacifico", family: "Pacifico", category: "Script", axes: "wght@400", weights: [400] },
   { id: "geist-mono", family: "Geist Mono", category: "Mono", axes: "wght@300..800", weights: range(300, 800) },
   { id: "jetbrains", family: "JetBrains Mono", category: "Mono", axes: "wght@300..800", weights: range(300, 800) },
 ]
@@ -49,7 +63,7 @@ export const getFont = (id: string) => FONTS.find((f) => f.id === id) ?? FONTS[0
 /** CSS font-family value for a font id, with a sensible fallback. */
 export function fontStack(id: string) {
   const f = getFont(id)
-  const fallback = f.category === "Serif" ? "Georgia, serif" : f.category === "Mono" ? "ui-monospace, monospace" : "system-ui, sans-serif"
+  const fallback = f.category === "Serif" ? "Georgia, serif" : f.category === "Script" ? "cursive" : f.category === "Mono" ? "ui-monospace, monospace" : "system-ui, sans-serif"
   return `"${f.family}", ${fallback}`
 }
 

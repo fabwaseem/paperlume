@@ -1,7 +1,7 @@
 "use client"
 
 import { ArrowUpRight, Globe, Mail, Phone } from "lucide-react"
-import { Fill, Logo, Photo, useDesign , Icon} from "@/templates/kit"
+import { Fill, Icon, Logo, Photo, QR, Socials, useDesign } from "@/templates/kit"
 import s from "./Deck.module.css"
 
 /** Presentation-deck look: a colour field holding white cards, a second accent, a numbered pill list. */
@@ -118,6 +118,7 @@ export function Deck() {
       <section className={`${s.card} ${s.closing}`}>
         {show("cta") && (
           <div className={s.ctaBlock}>
+            {show("qr") && <QR size={84} className={s.qr} />}
             <h2>{c.cta.title}</h2>
             <p>{c.cta.body}</p>
             {show("contact") && (
@@ -136,6 +137,7 @@ export function Deck() {
                     {c.contact.phone}
                   </span>
                 )}
+                <Socials size={16} gap={12} />
               </div>
             )}
           </div>

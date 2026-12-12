@@ -1,0 +1,200 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  height: 100%;
+  padding: 52px 60px;
+  background: var(--paper);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.badge {
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 360px;
+  gap: 32px;
+  align-items: stretch;
+}
+
+.heroText {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.kicker {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, var(--accent) 80%, var(--ink));
+}
+
+.h1 {
+  margin: 14px 0 0;
+  font-size: calc(84px * var(--hs));
+  font-weight: 800;
+  line-height: 0.96;
+  letter-spacing: -0.04em;
+}
+
+.lede {
+  margin: 22px 0 0;
+  font-size: 19px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.photo {
+  min-height: 440px;
+  border-radius: calc(40px * var(--r));
+  background: var(--sunk);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-radius: calc(28px * var(--r));
+  background: var(--ink);
+  color: var(--paper);
+  overflow: hidden;
+}
+
+.facts > div {
+  display: grid;
+  gap: 6px;
+  padding: 26px 28px;
+}
+
+.facts > div + div {
+  border-left: 1px solid color-mix(in srgb, var(--paper) 14%, transparent);
+}
+
+.facts svg {
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+
+.facts span {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.facts b {
+  font-size: calc(26px * var(--hs));
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.h2 {
+  margin: 0;
+  font-size: calc(30px * var(--hs));
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.agenda ol {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 28px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agenda li {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 14px;
+  padding-top: 16px;
+  border-top: 2px solid var(--line);
+}
+
+.agenda li > span {
+  font-family: var(--font-code), monospace;
+  font-size: 22px;
+  font-weight: 700;
+  color: color-mix(in oklab, var(--accent) 80%, var(--ink));
+}
+
+.agenda b {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.agenda p {
+  margin: 4px 0 0;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 26px 28px;
+  border-radius: calc(28px * var(--r));
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.footText {
+  flex: 1;
+}
+
+.cta {
+  margin: 0;
+  font-size: calc(44px * var(--hs));
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.footText p {
+  margin: 12px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.socials {
+  margin-top: 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.qr {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  max-width: 170px;
+}

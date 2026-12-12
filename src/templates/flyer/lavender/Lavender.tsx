@@ -1,7 +1,7 @@
 "use client"
 
 import { ArrowRight, Globe, Mail, Sparkles } from "lucide-react"
-import { Fill, Logo, Photo, useDesign , Icon} from "@/templates/kit"
+import { Fill, Icon, Logo, Photo, QR, Socials, useDesign } from "@/templates/kit"
 import s from "./Lavender.module.css"
 
 /** Airy SaaS landing look: soft gradient, two-tone headline, floating stat cards, icon row. */
@@ -65,6 +65,8 @@ export function Lavender() {
         </div>
       </section>
 
+      <Socials className={s.socials} size={18} />
+
       {show("stack") && (
         <section className={s.trust}>
           <p>Built with</p>
@@ -124,6 +126,7 @@ export function Lavender() {
             <h2>{c.cta.title}</h2>
             <p>{c.cta.body}</p>
           </div>
+          {show("qr") && <QR size={96} />}
           <div className={s.bannerSide}>
             <span className={s.primary}>
               {c.cta.button}

@@ -1,27 +1,36 @@
 "use client"
 
+import { Maximize } from "lucide-react"
 import { useEffect, useRef, useState, type Ref } from "react"
 import { DesignCanvas } from "@/components/DesignCanvas"
 import type { Design } from "@/lib/design"
-import { BASE_WIDTH, baseHeight, getFormat } from "@/lib/formats"
+import { BASE_WIDTH, baseHeight, formatOf } from "@/lib/formats"
+import { cx } from "./ui"
 
-/** The desk: centres the design and scales it to fit or to the chosen zoom. */
+/**
+ * The desk: centres the design and scales it to fit or to the chosen zoom.
+ * Ctrl/⌘ + wheel and two-finger pinch zoom; double-click returns to fit.
+ */
 export function Stage({
   design,
   zoom,
   onFit,
   canvasRef,
   onZoom,
+  onFitRequest,
+  padding = 48,
 }: {
   design: Design
   zoom: number | "fit"
   onFit: (scale: number) => void
   canvasRef: Ref<HTMLDivElement>
   onZoom: (z: number) => void
+  onFitRequest: () => void
+  padding?: number
 }) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
-  const h = baseHeight(getFormat(design.format))
+  const h = baseHeight(formatOf(design))
 
   useEffect(() => {
     const el = box.current
@@ -31,36 +40,83 @@ export function Stage({
     return () => ro.disconnect()
   }, [])
 
-  const fit = size.w ? Math.min((size.w - 96) / BASE_WIDTH, (size.h - 96) / h) : 0.4
-  const scale = zoom === "fit" ? Math.max(0.05, fit) : zoom
+  const fit = size.w ? Math.max(0.05, Math.min((size.w - padding * 2) / BASE_WIDTH, (size.h - padding * 2) / h)) : 0.3
+  const scale = zoom === "fit" ? fit : zoom
 
   useEffect(() => onFit(fit), [fit, onFit])
 
-  // Ctrl/⌘ + wheel zooms the design, like other design tools.
+  // Ctrl/⌘ + wheel (and trackpad pinch, which arrives as ctrl + wheel).
   useEffect(() => {
     const el = box.current
     if (!el) return
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return
       e.preventDefault()
-      onZoom(Math.min(3, Math.max(0.1, scale * (e.deltaY < 0 ? 1.1 : 0.9))))
+      onZoom(scale * Math.exp(-e.deltaY * 0.01))
     }
     el.addEventListener("wheel", onWheel, { passive: false })
     return () => el.removeEventListener("wheel", onWheel)
   }, [scale, onZoom])
 
+  // Two-finger pinch on touch screens.
+  const pointers = useRef(new Map<number, { x: number; y: number }>())
+  const pinch = useRef<{ d: number; scale: number } | null>(null)
+  const dist = () => {
+    const [a, b] = [...pointers.current.values()]
+    return Math.hypot(a.x - b.x, a.y - b.y)
+  }
+
   return (
-    <div ref={box} className="desk scroll-thin relative min-h-0 min-w-0 flex-1 overflow-auto">
-      <div className="grid min-h-full min-w-full place-items-center p-12" style={{ width: BASE_WIDTH * scale + 96, height: h * scale + 96 }}>
+    <div
+      ref={box}
+      onPointerDown={(e) => {
+        if (e.pointerType !== "touch") return
+        pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+        if (pointers.current.size === 2) pinch.current = { d: dist(), scale }
+      }}
+      onPointerMove={(e) => {
+        if (!pointers.current.has(e.pointerId)) return
+        pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+        if (pinch.current && pointers.current.size === 2) onZoom(pinch.current.scale * (dist() / pinch.current.d))
+      }}
+      onPointerUp={(e) => {
+        pointers.current.delete(e.pointerId)
+        if (pointers.current.size < 2) pinch.current = null
+      }}
+      onPointerCancel={(e) => {
+        pointers.current.delete(e.pointerId)
+        pinch.current = null
+      }}
+      onDoubleClick={(e) => e.target === e.currentTarget && onFitRequest()}
+      className="desk scroll-thin relative min-h-0 min-w-0 flex-1 overflow-auto [touch-action:pan_x_pan_y]"
+    >
+      <div
+        className="grid min-h-full min-w-full place-items-center"
+        style={{ width: BASE_WIDTH * scale + padding * 2, height: h * scale + padding * 2, padding }}
+        onDoubleClick={(e) => e.target === e.currentTarget && onFitRequest()}
+      >
         <div
-          className="relative shadow-[0_1px_2px_rgb(0_0_0/0.08),0_30px_70px_-30px_rgb(0_0_0/0.45)]"
-          style={{ width: BASE_WIDTH * scale, height: h * scale }}
+          className="relative rounded-[2px] shadow-[0_1px_2px_rgb(0_0_0/0.08),0_30px_70px_-30px_rgb(0_0_0/0.45)] transition-[width,height] duration-300 ease-out-soft"
+          style={{ width: BASE_WIDTH * scale, height: h * scale, viewTransitionName: "design" }}
         >
-          <div style={{ transform: `scale(${scale})`, transformOrigin: "0 0", width: BASE_WIDTH, height: h }}>
+          <div
+            className="transition-transform duration-300 ease-out-soft"
+            style={{ transform: `scale(${scale})`, transformOrigin: "0 0", width: BASE_WIDTH, height: h }}
+          >
             <DesignCanvas design={design} ref={canvasRef} />
           </div>
         </div>
       </div>
+      <button
+        type="button"
+        onClick={onFitRequest}
+        className={cx(
+          "press sticky bottom-3 left-full mr-3 flex h-9 items-center gap-1.5 rounded-full bg-fg px-3.5 text-[12.5px] font-[700] text-bg shadow-[0_10px_24px_-10px_rgb(0_0_0/0.5)] transition-[opacity,translate] duration-300 ease-out-soft md:hidden",
+          zoom === "fit" ? "pointer-events-none translate-y-3 opacity-0" : "opacity-100",
+        )}
+      >
+        <Maximize size={13} /> Fit
+      </button>
     </div>
   )
 }

@@ -1,7 +1,7 @@
 "use client"
 
 import { ArrowRight, CheckCircle2, Globe, Mail, Phone } from "lucide-react"
-import { Fill, Icon, Logo, Photo, useDesign } from "@/templates/kit"
+import { Fill, Icon, Logo, Photo, QR, Socials, useDesign } from "@/templates/kit"
 import s from "./Sky.module.css"
 
 /** Friendly and bright: a sky hero with floating cards, a feature grid and a "Meet" band. */
@@ -143,6 +143,13 @@ export function Sky() {
                   <span>
                     <Phone size={18} aria-hidden />
                     {c.contact.phone}
+                  </span>
+                )}
+                <Socials size={17} gap={14} />
+                {show("qr") && (
+                  <span className={s.qrRow}>
+                    <QR size={76} tone="paper" />
+                    {c.qr.label}
                   </span>
                 )}
               </div>

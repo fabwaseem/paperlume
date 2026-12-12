@@ -128,3 +128,71 @@
 :where(.design .pl-photo) {
   position: relative;
 }
+
+/* Page background overrides from the Style panel. */
+.design[data-bg="solid"] [data-surface] {
+  background: var(--paper) !important;
+}
+
+.design[data-bg="soft"] [data-surface] {
+  background:
+    radial-gradient(70% 50% at 0% 0%, color-mix(in oklab, var(--accent-2) 30%, transparent), transparent 70%),
+    radial-gradient(70% 50% at 100% 100%, color-mix(in oklab, var(--accent) 18%, transparent), transparent 70%),
+    var(--paper) !important;
+}
+
+.design[data-bg="mesh"] [data-surface] {
+  background:
+    radial-gradient(45% 35% at 15% 10%, color-mix(in oklab, var(--accent) 55%, transparent), transparent 70%),
+    radial-gradient(40% 40% at 90% 25%, color-mix(in oklab, var(--accent-2) 65%, transparent), transparent 70%),
+    radial-gradient(50% 40% at 30% 95%, color-mix(in oklab, var(--accent-2) 45%, transparent), transparent 70%),
+    radial-gradient(45% 35% at 95% 90%, color-mix(in oklab, var(--accent) 40%, transparent), transparent 70%),
+    var(--paper) !important;
+}
+
+.design[data-bg="dark"] [data-surface] {
+  background:
+    radial-gradient(60% 45% at 100% 0%, color-mix(in oklab, var(--accent) 30%, transparent), transparent 70%),
+    var(--ink) !important;
+  color: var(--paper);
+}
+
+/* Photo shape overrides. */
+.design[data-photo-shape="circle"] .pl-photo {
+  border-radius: 50% !important;
+  aspect-ratio: 1;
+}
+
+.design[data-photo-shape="rounded"] .pl-photo {
+  border-radius: calc(36px * var(--r)) !important;
+}
+
+.design[data-photo-shape="square"] .pl-photo {
+  border-radius: 0 !important;
+}
+
+.design[data-photo-shape="arch"] .pl-photo {
+  border-radius: 999px 999px calc(28px * var(--r)) calc(28px * var(--r)) !important;
+}
+
+.design[data-photo-shape="blob"] .pl-photo {
+  border-radius: 58% 42% 46% 54% / 46% 52% 48% 54% !important;
+}
+
+.design[data-photo-ring] .pl-photo {
+  outline: 6px solid var(--accent);
+  outline-offset: 6px;
+}
+
+/* macOS-style continuous corners where supported. */
+@supports (corner-shape: squircle) {
+  .design[data-squircle] * {
+    corner-shape: squircle;
+  }
+
+  /* Circles stay circles. */
+  .design[data-squircle] [data-round],
+  .design[data-squircle][data-photo-shape="circle"] .pl-photo {
+    corner-shape: round;
+  }
+}

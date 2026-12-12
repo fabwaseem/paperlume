@@ -19,6 +19,8 @@
   --desk: #e9e8e2;
   --dot: rgb(17 18 20 / 0.09);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.06), 0 24px 60px -20px rgb(0 0 0 / 0.35);
 }
 
 .dark {
@@ -32,6 +34,7 @@
   --hair-2: rgb(236 235 228 / 0.14);
   --desk: #08090a;
   --dot: rgb(236 235 228 / 0.06);
+  --shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.06), 0 24px 60px -16px rgb(0 0 0 / 0.7);
 }
 
 @theme inline {
@@ -48,6 +51,7 @@
   --font-sans: var(--font-brand);
   --font-mono: var(--font-code);
   --ease-out-soft: var(--ease);
+  --ease-spring: var(--spring);
 }
 
 html,
@@ -62,11 +66,145 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Squircle corners where the browser supports them. */
+/*
+ * macOS-style continuous corners on every rounded box in the studio, where
+ * the browser supports corner-shape. Circles (.round, size-equal pills) keep
+ * true round corners. Squircles read smaller than round corners at the same
+ * radius, so the studio's radii are set a little larger than usual.
+ */
 @supports (corner-shape: squircle) {
-  .sq {
+  :where(body *:not(.design, .design *)) {
     corner-shape: squircle;
   }
+
+  :where(.round, .rounded-full) {
+    corner-shape: round;
+  }
+}
+
+/* Every pressable thing gives a little under the finger. */
+.press:active {
+  scale: 0.96;
+}
+
+/* Textareas grow with their content where supported. */
+.auto-grow {
+  field-sizing: content;
+  max-height: 260px;
+}
+
+/* Popovers: anchored panels on desktop, bottom sheets on phones. */
+.pop {
+  margin: 0;
+  inset: auto;
+  border: 0;
+  padding: 0;
+  border-radius: 20px;
+  box-shadow: var(--shadow-pop);
+  outline: 1px solid var(--hair);
+  opacity: 1;
+  transform: none;
+  transform-origin: top center;
+  transition:
+    opacity 0.18s var(--ease),
+    transform 0.26s var(--ease),
+    overlay 0.26s allow-discrete,
+    display 0.26s allow-discrete;
+}
+
+.pop:not(:popover-open) {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.97);
+}
+
+@starting-style {
+  .pop:popover-open {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+
+.pop[data-sheet] {
+  position: fixed;
+  inset: auto 0 0 0;
+  width: 100% !important;
+  max-height: 82dvh;
+  border-radius: 28px 28px 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.pop[data-sheet]:not(:popover-open) {
+  transform: translateY(100%);
+  opacity: 1;
+}
+
+@starting-style {
+  .pop[data-sheet]:popover-open {
+    transform: translateY(100%);
+    opacity: 1;
+  }
+}
+
+.pop::backdrop {
+  background: transparent;
+  transition:
+    background 0.26s var(--ease),
+    overlay 0.26s allow-discrete,
+    display 0.26s allow-discrete;
+}
+
+.pop[data-sheet]:popover-open::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+
+@starting-style {
+  .pop[data-sheet]:popover-open::backdrop {
+    background: transparent;
+  }
+}
+
+/* Panel content eases in when you switch tabs. */
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.panel-in {
+  animation: panel-in 0.35s var(--ease) both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+.rise {
+  animation: rise 0.4s var(--ease) both;
+}
+
+/* Staggered entrance for grids of cards. */
+.stagger > * {
+  animation: rise 0.45s var(--ease) both;
+  animation-delay: calc(min(var(--i, 0), 12) * 28ms);
+}
+
+/* The design swaps with a soft cross-fade when its template changes. */
+::view-transition-old(design),
+::view-transition-new(design) {
+  animation-duration: 0.32s;
+  animation-timing-function: var(--ease);
+}
+
+.safe-b {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.safe-t {
+  padding-top: env(safe-area-inset-top);
 }
 
 ::selection {
@@ -85,15 +223,63 @@ body {
   background-size: 18px 18px;
 }
 
-input[type="range"] {
-  accent-color: var(--fg);
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  ::view-transition-group(*) {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+}
+
+/* Dialogs rise in; on phones they slide up as a sheet. */
+.sheet-dialog {
+  transition:
+    opacity 0.25s var(--ease),
+    transform 0.35s var(--ease),
+    overlay 0.35s allow-discrete,
+    display 0.35s allow-discrete;
+}
+
+@starting-style {
+  .sheet-dialog[open] {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+}
+
+@media (max-width: 639px) {
+  @starting-style {
+    .sheet-dialog[open] {
+      opacity: 1;
+      transform: translateY(100%);
+    }
+  }
+}
+
+.sheet-dialog::backdrop {
+  transition:
+    opacity 0.3s var(--ease),
+    overlay 0.3s allow-discrete,
+    display 0.3s allow-discrete;
+}
+
+@starting-style {
+  .sheet-dialog[open]::backdrop {
+    opacity: 0;
   }
 }

@@ -378,3 +378,8 @@
   width: 330px;
   height: 330px;
 }
+
+.qrRow {
+  gap: 14px !important;
+  font-size: 14px !important;
+}

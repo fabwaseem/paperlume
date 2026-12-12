@@ -426,3 +426,18 @@
 :global([data-density="compact"]) .name {
   font-size: calc(60px * var(--hs));
 }
+
+.ctaBlock {
+  position: relative;
+}
+
+.qr {
+  position: absolute;
+  right: 18px;
+  top: 18px;
+}
+
+.ctaBlock:has(.qr) h2,
+.ctaBlock:has(.qr) p {
+  padding-right: 96px;
+}

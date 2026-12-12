@@ -1,4 +1,4 @@
-import type { FormatId } from "./formats"
+import type { CustomSize } from "./formats"
 
 export type IconName =
   | "bot"
@@ -59,10 +59,16 @@ export type Content = {
   stack: string[]
   promise: string
   contact: { website: string; email: string; phone: string }
+  socials: { instagram: string; linkedin: string; x: string; github: string; youtube: string }
+  /** What the QR code opens. Empty uses the website. */
+  qr: { url: string; label: string }
+  event: { title: string; date: string; time: string; place: string }
 }
 
 export type Texture = "none" | "dots" | "grid" | "lines" | "grain"
 export type Glow = "none" | "top-right" | "top-left" | "bottom"
+export type Background = "template" | "solid" | "soft" | "mesh" | "dark"
+export type PhotoShape = "template" | "circle" | "rounded" | "square" | "arch" | "blob"
 
 export type Style = {
   accent: string
@@ -84,13 +90,22 @@ export type Style = {
   shadows: boolean
   texture: Texture
   glow: Glow
+  /** Page background; "template" keeps the template's own. */
+  background: Background
+  photoShape: PhotoShape
+  /** A ring around the photo in the accent colour. */
+  photoRing: boolean
+  /** macOS-style continuous corners on every rounded box. */
+  squircle: boolean
 }
 
 export type Design = {
   id: string
   name: string
   templateId: string
-  format: FormatId
+  /** A preset format id, or "custom" to use `custom`. */
+  format: string
+  custom?: CustomSize | null
   style: Style
   content: Content
   /** Sections switched off, by key. */
@@ -173,6 +188,9 @@ export const SAMPLE_CONTENT: Content = {
   stack: ["Next.js", "NestJS", "PostgreSQL", "MCP", "Node.js", "Python"],
   promise: "Your code, your repo, your infrastructure",
   contact: { website: "fabwaseem.com", email: "waseemaofficial@gmail.com", phone: "" },
+  socials: { instagram: "", linkedin: "", x: "", github: "", youtube: "" },
+  qr: { url: "", label: "Scan to start a project" },
+  event: { title: "Free 30-minute strategy call", date: "Every Friday", time: "4–7 pm", place: "Online · Google Meet" },
 }
 
 export const BASE_STYLE: Style = {
@@ -190,6 +208,10 @@ export const BASE_STYLE: Style = {
   shadows: true,
   texture: "none",
   glow: "none",
+  background: "template",
+  photoShape: "template",
+  photoRing: false,
+  squircle: false,
 }
 
 /** Curated palettes offered in the Style panel. */
@@ -206,4 +228,10 @@ export const PALETTES: { name: string; accent: string; accent2: string; paper: s
   { name: "Rose", accent: "#e11d74", accent2: "#fbcfe8", paper: "#fff6fa", ink: "#1f0d16" },
   { name: "Ember", accent: "#ea580c", accent2: "#fed7aa", paper: "#fffaf5", ink: "#1c120b" },
   { name: "Mono", accent: "#111214", accent2: "#d4d4d8", paper: "#fafafa", ink: "#111214" },
+  { name: "Midnight", accent: "#a78bfa", accent2: "#22d3ee", paper: "#ffffff", ink: "#0b0b14" },
+  { name: "Forest", accent: "#166534", accent2: "#facc15", paper: "#fbfaf5", ink: "#0f1a12" },
+  { name: "Sand", accent: "#b45309", accent2: "#fde68a", paper: "#fdf8ef", ink: "#24170b" },
+  { name: "Berry", accent: "#9333ea", accent2: "#f9a8d4", paper: "#fdf7ff", ink: "#1b0b24" },
+  { name: "Cobalt", accent: "#2563eb", accent2: "#93c5fd", paper: "#f6f9ff", ink: "#0a1226" },
+  { name: "Mint", accent: "#0d9488", accent2: "#ccfbf1", paper: "#f5fdfb", ink: "#062421" },
 ]

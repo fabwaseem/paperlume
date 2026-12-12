@@ -1,7 +1,7 @@
 "use client"
 
 import { Globe, Mail, Phone, ShieldCheck } from "lucide-react"
-import { Fill, Logo, Photo, useDesign , Icon} from "@/templates/kit"
+import { Fill, Icon, Logo, Photo, QR, Socials, useDesign } from "@/templates/kit"
 import s from "./Editorial.module.css"
 
 /** The original flyer: off-white page, one accent, an arched portrait. */
@@ -112,6 +112,12 @@ export function Editorial() {
                 ))}
               </div>
             )}
+            {show("qr") && (
+              <div className={s.qrRow}>
+                <QR size={88} />
+                <span>{c.qr.label}</span>
+              </div>
+            )}
             {c.promise && (
               <div className={s.promise}>
                 <ShieldCheck size={18} strokeWidth={2} aria-hidden />
@@ -140,6 +146,7 @@ export function Editorial() {
           </span>
         </footer>
       )}
+      <Socials className={s.socials} size={18} />
     </div>
   )
 }

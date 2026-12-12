@@ -12,9 +12,16 @@ export const metadata: Metadata = {
   description:
     "Pick a template, edit every word, colour and font, and export print-ready PDF, PNG, JPG, WebP or SVG at any size. Runs in your browser.",
   applicationName: "Paperlume",
+  appleWebApp: { capable: true, title: "Paperlume", statusBarStyle: "black-translucent" },
+  formatDetection: { telephone: false },
+  icons: { apple: "/icons/apple-touch-icon.png" },
 }
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f4f3ee" },
     { media: "(prefers-color-scheme: dark)", color: "#0e0f11" },

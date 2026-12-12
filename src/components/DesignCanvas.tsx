@@ -3,14 +3,14 @@
 import { memo, useEffect, type CSSProperties, type Ref } from "react"
 import type { Design } from "@/lib/design"
 import { ensureFont, fontStack } from "@/lib/fonts"
-import { aspect, BASE_WIDTH, baseHeight, getFormat } from "@/lib/formats"
+import { aspect, BASE_WIDTH, baseHeight, formatOf } from "@/lib/formats"
 import { DesignProvider, onColor, type Density } from "@/templates/kit"
 import { getTemplate } from "@/templates/registry"
 
 /** CSS variables and data attributes that carry a design's style into any template. */
 export function designAttrs(design: Design) {
   const s = design.style
-  const format = getFormat(design.format)
+  const format = formatOf(design)
   const height = baseHeight(format)
   const vars = {
     "--accent": s.accent,
@@ -29,7 +29,8 @@ export function designAttrs(design: Design) {
     width: BASE_WIDTH,
     height,
   } as CSSProperties
-  const density: Density = aspect(format) < 1.15 ? "compact" : "full"
+  const a = aspect(format)
+  const density: Density = a < 0.75 ? "wide" : a < 1.15 ? "compact" : "full"
   return {
     height,
     density,
@@ -44,6 +45,10 @@ export function designAttrs(design: Design) {
       "data-flat": s.shadows ? undefined : "",
       "data-texture": s.texture === "none" ? undefined : s.texture,
       "data-glow": s.glow === "none" ? undefined : s.glow,
+      "data-bg": s.background === "template" ? undefined : s.background,
+      "data-photo-shape": s.photoShape === "template" ? undefined : s.photoShape,
+      "data-photo-ring": s.photoRing ? "" : undefined,
+      "data-squircle": s.squircle ? "" : undefined,
     },
   }
 }

@@ -1,80 +1,109 @@
 "use client"
 
-import { Check } from "lucide-react"
+import { Check, Search } from "lucide-react"
 import { useMemo, useState } from "react"
 import { BASE_STYLE } from "@/lib/design"
 import { useCurrent, useStudio } from "@/lib/store"
-import { KIND_ORDER, templatesOf } from "@/templates/registry"
-import { KINDS } from "@/templates/types"
+import { withTransition } from "@/lib/transition"
+import { KIND_ORDER, TEMPLATES } from "@/templates/registry"
+import { KINDS, type Kind } from "@/templates/types"
 import { Thumb } from "../Thumb"
-import { cx, PanelHeader, Toggle } from "../ui"
+import { Chip, cx, fieldCls, PanelHeader, Toggle } from "../ui"
 
 export function TemplatesPanel() {
   const design = useCurrent()
   const applyTemplate = useStudio((s) => s.applyTemplate)
   const [keepStyle, setKeepStyle] = useState(false)
+  const [kind, setKind] = useState<Kind | "all">("all")
+  const [query, setQuery] = useState("")
 
   // Previews show your own words in each template's look.
   const previews = useMemo(
     () =>
-      KIND_ORDER.map((kind) => ({
-        kind,
-        items: templatesOf(kind).map((t) => ({
-          t,
-          design: {
-            ...design,
-            templateId: t.id,
-            format: KINDS[kind].defaultFormat,
-            style: keepStyle ? design.style : { ...BASE_STYLE, ...t.style },
-          },
-        })),
+      TEMPLATES.map((t) => ({
+        t,
+        design: {
+          ...design,
+          templateId: t.id,
+          format: KINDS[t.kind].defaultFormat,
+          custom: null,
+          style: keepStyle ? design.style : { ...BASE_STYLE, ...t.style },
+        },
       })),
     // Re-render previews when the words change, not on every style tweak elsewhere.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [design.content, design.hidden, keepStyle, keepStyle ? design.style : null],
   )
 
+  const q = query.trim().toLowerCase()
+  const shown = previews.filter(
+    ({ t }) => (kind === "all" || t.kind === kind) && (!q || `${t.name} ${t.description} ${KINDS[t.kind].label}`.toLowerCase().includes(q)),
+  )
+  const groups = KIND_ORDER.map((k) => ({ k, items: shown.filter((p) => p.t.kind === k) })).filter((g) => g.items.length)
+
   return (
     <div>
-      <PanelHeader title="Templates" sub="Your words stay put when you switch. Each preview uses your current text." />
-      <div className="px-5 pb-2">
+      <PanelHeader title="Templates" sub={`${TEMPLATES.length} layouts. Your words stay put when you switch.`} />
+      <div className="grid gap-3 px-5 pb-1">
+        <div className="relative">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-3" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search templates" className={cx(fieldCls, "h-10 pl-9")} />
+        </div>
+        <div className="no-scrollbar -mx-5 flex gap-1.5 overflow-x-auto px-5">
+          <Chip on={kind === "all"} onClick={() => setKind("all")}>
+            All
+          </Chip>
+          {KIND_ORDER.map((k) => (
+            <Chip key={k} on={kind === k} onClick={() => setKind(k)}>
+              {KINDS[k].short}
+            </Chip>
+          ))}
+        </div>
         <Toggle label="Keep my colours and fonts" checked={keepStyle} onChange={setKeepStyle} />
       </div>
-      {previews.map(({ kind, items }) => (
-        <section key={kind} className="px-5 pb-4 pt-3">
-          <h3 className="mb-3 font-mono text-[11px] uppercase tracking-[0.14em] text-fg-3">{KINDS[kind].label}</h3>
-          <div className="grid grid-cols-2 gap-3">
-            {items.map(({ t, design: preview }) => {
+
+      {groups.map(({ k, items }) => (
+        <section key={k} className="px-5 pb-4 pt-3">
+          <div className="mb-3 flex items-baseline justify-between">
+            <h3 className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-fg-3">{KINDS[k].label}</h3>
+            <span className="text-[11px] text-fg-3">{KINDS[k].blurb}</span>
+          </div>
+          <div className="stagger grid grid-cols-2 gap-3">
+            {items.map(({ t, design: preview }, i) => {
               const active = t.id === design.templateId
               return (
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => applyTemplate(t.id, !keepStyle)}
-                  className="group text-left"
+                  style={{ "--i": i, contentVisibility: "auto", containIntrinsicSize: "auto 260px" } as React.CSSProperties}
+                  onClick={() => withTransition(() => applyTemplate(t.id, !keepStyle))}
+                  className="press group text-left"
                   aria-pressed={active}
                 >
                   <span
                     className={cx(
-                      "sq relative block overflow-hidden rounded-[14px] bg-card-2 transition-[box-shadow,transform] duration-300 ease-out-soft group-hover:-translate-y-0.5",
-                      active ? "shadow-[0_0_0_2px_var(--fg)]" : "shadow-[0_0_0_1px_var(--hair)] group-hover:shadow-[0_0_0_1px_var(--hair-2),0_12px_24px_-14px_rgb(0_0_0/0.4)]",
+                      "relative grid min-h-[110px] place-items-center overflow-hidden rounded-[18px] bg-card-2 p-2 transition-[box-shadow,translate] duration-300 ease-out-soft group-hover:-translate-y-0.5",
+                      active ? "shadow-[0_0_0_2px_var(--fg)]" : "shadow-[0_0_0_1px_var(--hair)] group-hover:shadow-[0_0_0_1px_var(--hair-2),0_14px_28px_-16px_rgb(0_0_0/0.45)]",
                     )}
                   >
-                    <Thumb design={preview} width={148} />
+                    <span className="overflow-hidden rounded-[8px] shadow-[0_2px_10px_-3px_rgb(0_0_0/0.3)]">
+                      <Thumb design={preview} width={128} />
+                    </span>
                     {active && (
-                      <span className="absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-volt text-ink">
+                      <span className="round rise absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-volt text-ink">
                         <Check size={14} strokeWidth={3} />
                       </span>
                     )}
                   </span>
                   <span className="mt-2 block text-[13px] font-[700]">{t.name}</span>
-                  <span className="block text-[11.5px] leading-[1.35] text-fg-3">{t.description}</span>
+                  <span className="line-clamp-2 block text-[11.5px] leading-[1.35] text-fg-3">{t.description}</span>
                 </button>
               )
             })}
           </div>
         </section>
       ))}
+      {groups.length === 0 && <p className="px-5 py-10 text-center text-[13px] text-fg-3">No templates match “{query}”.</p>}
     </div>
   )
 }

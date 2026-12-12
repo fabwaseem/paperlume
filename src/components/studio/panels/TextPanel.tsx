@@ -1,14 +1,23 @@
 "use client"
 
-import { Eye, EyeOff, Plus, Trash2, Upload } from "lucide-react"
-import { useRef } from "react"
+import { CalendarDays, Clock, Eye, EyeOff, Globe, Mail, MapPin, Phone, Plus, QrCode, Trash2, Upload } from "lucide-react"
+import { useRef, useState } from "react"
 import type { Content, IconName } from "@/lib/design"
 import { ICON_NAMES, ICONS } from "@/lib/icons"
 import { fileToLogo } from "@/lib/images"
 import { useCurrent, useStudio } from "@/lib/store"
 import { getTemplate } from "@/templates/registry"
 import { SECTION_LABELS } from "@/templates/types"
-import { Button, cx, Label, PanelHeader, Section, Segmented, TextField } from "../ui"
+import { SocialIcon, type SocialKey } from "@/templates/kit"
+import { Button, Chip, cx, justClosed, PanelHeader, Popover, Section, Segmented, TextField } from "../ui"
+
+const SOCIALS: { key: SocialKey; label: string; placeholder: string }[] = [
+  { key: "instagram", label: "Instagram", placeholder: "@yourname" },
+  { key: "linkedin", label: "LinkedIn", placeholder: "in/yourname" },
+  { key: "x", label: "X", placeholder: "@yourname" },
+  { key: "github", label: "GitHub", placeholder: "yourname" },
+  { key: "youtube", label: "YouTube", placeholder: "@channel" },
+]
 
 /** Edits content with one undo step per field burst. */
 function useEdit() {
@@ -17,35 +26,52 @@ function useEdit() {
 }
 
 function IconPicker({ value, onChange }: { value: IconName; onChange: (v: IconName) => void }) {
+  const btn = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
+  const Current = ICONS[value]
   return (
-    <div>
-      <Label>Icon</Label>
-      <div className="grid grid-cols-10 gap-1">
-        {ICON_NAMES.map((n) => {
-          const C = ICONS[n]
-          return (
-            <button
-              key={n}
-              type="button"
-              title={n}
-              onClick={() => onChange(n)}
-              className={cx("sq grid aspect-square place-items-center rounded-[8px] transition-colors", n === value ? "bg-fg text-bg" : "text-fg-2 hover:bg-card-2")}
-            >
-              <C size={15} strokeWidth={2} />
-            </button>
-          )
-        })}
-      </div>
-    </div>
+    <>
+      <button
+        ref={btn}
+        type="button"
+        title="Change icon"
+        aria-label="Change icon"
+        onClick={() => !justClosed(btn.current) && setOpen(!open)}
+        className="press grid size-11 flex-none place-items-center rounded-[14px] bg-card-2 text-fg transition-colors hover:bg-hair-2"
+      >
+        <Current size={19} strokeWidth={2} />
+      </button>
+      <Popover open={open} onClose={() => setOpen(false)} anchor={btn} width={292} title="Icon">
+        <div className="grid grid-cols-6 gap-1 p-2">
+          {ICON_NAMES.map((n) => {
+            const C = ICONS[n]
+            return (
+              <button
+                key={n}
+                type="button"
+                title={n}
+                onClick={() => {
+                  onChange(n)
+                  setOpen(false)
+                }}
+                className={cx("press grid aspect-square place-items-center rounded-[12px] transition-colors", n === value ? "bg-fg text-bg" : "text-fg-2 hover:bg-card-2 hover:text-fg")}
+              >
+                <C size={18} strokeWidth={2} />
+              </button>
+            )
+          })}
+        </div>
+      </Popover>
+    </>
   )
 }
 
 function Row({ children, onRemove }: { children: React.ReactNode; onRemove?: () => void }) {
   return (
-    <div className="sq relative grid gap-2.5 rounded-[14px] border border-hair p-3">
+    <div className="rise relative grid gap-2.5 rounded-[18px] bg-card-2/50 p-3 shadow-[inset_0_0_0_1px_var(--hair)]">
       {children}
       {onRemove && (
-        <button type="button" onClick={onRemove} title="Remove" className="absolute right-2 top-2 grid size-7 place-items-center rounded-[8px] text-fg-3 hover:bg-card-2 hover:text-fg">
+        <button type="button" onClick={onRemove} title="Remove" className="press absolute right-2 top-2 grid size-7 place-items-center rounded-[10px] text-fg-3 hover:bg-red-500/10 hover:text-red-500">
           <Trash2 size={14} />
         </button>
       )}
@@ -76,19 +102,10 @@ export function TextPanel() {
             {sections.map((k) => {
               const on = !design.hidden.includes(k)
               return (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => toggle(k)}
-                  aria-pressed={on}
-                  className={cx(
-                    "sq inline-flex h-8 items-center gap-1.5 rounded-[10px] px-2.5 text-[12.5px] font-[650] transition-colors",
-                    on ? "bg-fg text-bg" : "bg-card-2 text-fg-3 line-through decoration-1",
-                  )}
-                >
+                <Chip key={k} on={on} onClick={() => toggle(k)}>
                   {on ? <Eye size={13} /> : <EyeOff size={13} />}
-                  {SECTION_LABELS[k]}
-                </button>
+                  <span className={cx(!on && "line-through decoration-1")}>{SECTION_LABELS[k]}</span>
+                </Chip>
               )
             })}
           </div>
@@ -131,8 +148,8 @@ export function TextPanel() {
         </Section>
 
         <Section title="Headline">
-          <TextField label="First part" multiline value={c.headline.lead} onChange={(v) => edit("h.lead", (x) => void (x.headline.lead = v))} />
-          <TextField label="Highlighted part" value={c.headline.accent} onChange={(v) => edit("h.accent", (x) => void (x.headline.accent = v))} />
+          <TextField label="First part" multiline maxLength={90} value={c.headline.lead} onChange={(v) => edit("h.lead", (x) => void (x.headline.lead = v))} />
+          <TextField label="Highlighted part" maxLength={60} value={c.headline.accent} onChange={(v) => edit("h.accent", (x) => void (x.headline.accent = v))} />
           <TextField label="Intro paragraph" multiline value={c.lede} onChange={(v) => edit("lede", (x) => void (x.lede = v))} />
           <TextField label="Status badge" value={c.badge} onChange={(v) => edit("badge", (x) => void (x.badge = v))} />
           <div className="grid grid-cols-2 gap-2.5">
@@ -181,10 +198,12 @@ export function TextPanel() {
           <TextField label="Section title" value={c.areasTitle} onChange={(v) => edit("areasTitle", (x) => void (x.areasTitle = v))} />
           {c.areas.map((a, i) => (
             <Row key={i} onRemove={c.areas.length > 1 ? () => edit("areas-", (x) => void x.areas.splice(i, 1)) : undefined}>
-              <div className="pr-7">
-                <TextField label={`Area ${i + 1}`} value={a.title} onChange={(v) => edit(`a${i}t`, (x) => void (x.areas[i].title = v))} />
+              <div className="flex items-end gap-2 pr-7">
+                <IconPicker value={a.icon} onChange={(v) => edit(`a${i}i`, (x) => void (x.areas[i].icon = v))} />
+                <div className="min-w-0 flex-1">
+                  <TextField label={`Area ${i + 1}`} value={a.title} onChange={(v) => edit(`a${i}t`, (x) => void (x.areas[i].title = v))} />
+                </div>
               </div>
-              <IconPicker value={a.icon} onChange={(v) => edit(`a${i}i`, (x) => void (x.areas[i].icon = v))} />
               {a.items.map((it, j) => (
                 <div key={j} className="grid gap-2 border-t border-hair pt-2.5">
                   <div className="flex items-end gap-2">
@@ -250,10 +269,54 @@ export function TextPanel() {
         </Section>
 
         <Section title="Contact" defaultOpen={false}>
-          <TextField label="Website" value={c.contact.website} onChange={(v) => edit("web", (x) => void (x.contact.website = v))} />
-          <TextField label="Email" value={c.contact.email} onChange={(v) => edit("mail", (x) => void (x.contact.email = v))} />
-          <TextField label="Phone (optional)" value={c.contact.phone} onChange={(v) => edit("tel", (x) => void (x.contact.phone = v))} />
+          <TextField label="Website" type="url" inputMode="url" icon={<Globe size={15} />} value={c.contact.website} onChange={(v) => edit("web", (x) => void (x.contact.website = v))} />
+          <TextField label="Email" type="email" inputMode="email" icon={<Mail size={15} />} value={c.contact.email} onChange={(v) => edit("mail", (x) => void (x.contact.email = v))} />
+          <TextField label="Phone (optional)" type="tel" inputMode="tel" icon={<Phone size={15} />} value={c.contact.phone} onChange={(v) => edit("tel", (x) => void (x.contact.phone = v))} />
         </Section>
+
+        <Section title="Social handles" defaultOpen={false}>
+          <p className="text-[12px] leading-[1.45] text-fg-3">Filled-in handles show on templates that support them. Leave blank to hide.</p>
+          {SOCIALS.map((sc) => (
+            <TextField
+              key={sc.key}
+              label={sc.label}
+              placeholder={sc.placeholder}
+              icon={<SocialIcon name={sc.key} size={15} />}
+              value={c.socials[sc.key]}
+              onChange={(v) => edit(`so.${sc.key}`, (x) => void (x.socials[sc.key] = v))}
+            />
+          ))}
+        </Section>
+
+        <Section title="QR code" defaultOpen={false} icon={<QrCode size={15} />}>
+          <TextField
+            label="Link"
+            type="url"
+            inputMode="url"
+            placeholder={c.contact.website || "https://"}
+            value={c.qr.url}
+            onChange={(v) => edit("qr.url", (x) => void (x.qr.url = v))}
+          />
+          <p className="-mt-2 text-[12px] text-fg-3">Leave blank to use your website.</p>
+          <TextField label="Caption" value={c.qr.label} onChange={(v) => edit("qr.label", (x) => void (x.qr.label = v))} />
+          {sections.includes("qr") ? (
+            <Button size="sm" variant={design.hidden.includes("qr") ? "primary" : "soft"} onClick={() => toggle("qr")}>
+              <QrCode size={14} /> {design.hidden.includes("qr") ? "Show QR on this design" : "Hide QR"}
+            </Button>
+          ) : (
+            <p className="text-[12px] text-fg-3">This template has no QR spot. Try Event, Minimal or Midnight.</p>
+          )}
+        </Section>
+
+        <Section title="Event details" defaultOpen={false} icon={<CalendarDays size={15} />}>
+          <TextField label="Event title" value={c.event.title} onChange={(v) => edit("ev.t", (x) => void (x.event.title = v))} />
+          <div className="grid grid-cols-2 gap-2.5">
+            <TextField label="Date" icon={<CalendarDays size={15} />} value={c.event.date} onChange={(v) => edit("ev.d", (x) => void (x.event.date = v))} />
+            <TextField label="Time" icon={<Clock size={15} />} value={c.event.time} onChange={(v) => edit("ev.h", (x) => void (x.event.time = v))} />
+          </div>
+          <TextField label="Place" icon={<MapPin size={15} />} value={c.event.place} onChange={(v) => edit("ev.p", (x) => void (x.event.place = v))} />
+        </Section>
+        <div className="h-6" />
       </div>
     </div>
   )

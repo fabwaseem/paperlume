@@ -10,6 +10,25 @@ const HISTORY_LIMIT = 100
 /** Edits to one field inside this window are one undo step, so typing a word is one step. */
 const COALESCE_MS = 800
 
+/** Fills fields an older save or a hand-edited file is missing. */
+export function normalize(d: Design): Design {
+  const base = createDesign(d.templateId)
+  return {
+    ...base,
+    ...d,
+    style: { ...base.style, ...d.style },
+    content: {
+      ...base.content,
+      ...d.content,
+      photo: { ...base.content.photo, ...d.content?.photo },
+      socials: { ...base.content.socials, ...d.content?.socials },
+      qr: { ...base.content.qr, ...d.content?.qr },
+      event: { ...base.content.event, ...d.content?.event },
+    },
+    hidden: Array.isArray(d.hidden) ? d.hidden : [],
+  }
+}
+
 /** A new design from a template, with the sample copy and that template's look. */
 export function createDesign(templateId = "editorial", name?: string): Design {
   const t = getTemplate(templateId)
@@ -20,7 +39,8 @@ export function createDesign(templateId = "editorial", name?: string): Design {
     format: KINDS[t.kind].defaultFormat,
     style: { ...BASE_STYLE, ...t.style },
     content: structuredClone(SAMPLE_CONTENT),
-    hidden: [],
+    // QR starts off; one tap in Content turns it on.
+    hidden: ["qr"],
     updatedAt: Date.now(),
   }
 }
@@ -46,6 +66,9 @@ type Studio = {
   remove: (id: string) => void
   open: (id: string) => void
   importDesign: (d: Design) => void
+  /** Puts back a design removed a moment ago, at its old place. */
+  restore: (d: Design, index: number) => void
+  rename: (id: string, name: string) => void
 }
 
 const initial = createDesign("editorial", "My first flyer")
@@ -84,7 +107,10 @@ export const useStudio = create<Studio>()(
           const kindChanged = getTemplate(d.templateId).kind !== t.kind
           d.templateId = t.id
           if (restyle) d.style = { ...BASE_STYLE, ...t.style }
-          if (kindChanged || !KINDS[t.kind].formats.includes(d.format)) d.format = KINDS[t.kind].defaultFormat
+          if (kindChanged || (d.format !== "custom" && !KINDS[t.kind].formats.includes(d.format))) {
+            d.format = KINDS[t.kind].defaultFormat
+            d.custom = null
+          }
         }),
 
       undo: () => {
@@ -137,24 +163,28 @@ export const useStudio = create<Studio>()(
 
       open: (id) => set((s) => (s.currentId === id ? s : { currentId: id, history: emptyHistory() })),
 
+      restore: (d, index) =>
+        set((s) => {
+          if (s.designs.some((x) => x.id === d.id)) return s
+          const designs = [...s.designs]
+          designs.splice(Math.min(index, designs.length), 0, d)
+          return { designs }
+        }),
+
+      rename: (id, name) => set((s) => ({ designs: s.designs.map((d) => (d.id === id ? { ...d, name } : d)) })),
+
       importDesign: (d) => {
-        // Fill any field an older or hand-edited file is missing.
-        const base = createDesign(d.templateId)
-        const copy: Design = {
-          ...base,
-          ...d,
-          id: uid(),
-          style: { ...base.style, ...d.style },
-          content: { ...base.content, ...d.content },
-          hidden: Array.isArray(d.hidden) ? d.hidden : [],
-          updatedAt: Date.now(),
-        }
+        const copy: Design = { ...normalize(d), id: uid(), updatedAt: Date.now() }
         set((s) => ({ designs: [copy, ...s.designs], currentId: copy.id, history: emptyHistory() }))
       },
     }),
     {
       name: "paperlume",
-      version: 1,
+      version: 2,
+      migrate: (persisted) => {
+        const p = persisted as { designs?: Design[]; currentId?: string }
+        return { ...p, designs: (p.designs ?? []).map(normalize) } as Studio
+      },
       storage: createJSONStorage(() => ({
         getItem: (k) => localStorage.getItem(k),
         removeItem: (k) => localStorage.removeItem(k),

@@ -1,7 +1,7 @@
 "use client"
 
 import { ArrowUpRight, Globe, Mail, Phone } from "lucide-react"
-import { Fill, Logo, Photo, useDesign , Icon} from "@/templates/kit"
+import { Fill, Icon, Logo, Photo, QR, Socials, useDesign } from "@/templates/kit"
 import s from "./Bento.module.css"
 
 /** Bold tiles on light grey: a black pill bar, huge uppercase type, the photo on an accent tile. */
@@ -125,9 +125,10 @@ export function Bento() {
                 )}
               </div>
             )}
+            <Socials className={s.socials} size={18} />
           </div>
         )}
-        {(show("stack") || c.promise) && (
+        {(show("stack") || c.promise || show("qr")) && (
           <div className={`${s.tile} ${s.stackTile}`} data-dark="">
             {show("stack") && (
               <div className={s.stack}>
@@ -137,6 +138,12 @@ export function Bento() {
               </div>
             )}
             {c.promise && <p className={s.promise}>{c.promise}</p>}
+            {show("qr") && (
+              <div className={s.qrRow}>
+                <QR size={84} tone="paper" />
+                <span>{c.qr.label}</span>
+              </div>
+            )}
           </div>
         )}
       </section>
