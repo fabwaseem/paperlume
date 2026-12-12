@@ -58,7 +58,7 @@ export function TemplatesPanel() {
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-3" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search templates" className={cx(fieldCls, "h-10 pl-9")} />
         </div>
-        <div className="no-scrollbar -mx-5 flex gap-1.5 overflow-x-auto px-5">
+        <div className="flex flex-wrap gap-1.5">
           <Chip on={kind === "all"} onClick={() => setKind("all")}>
             All
           </Chip>

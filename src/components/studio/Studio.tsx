@@ -450,7 +450,7 @@ function Workspace() {
           })}
         </nav>
 
-        <aside className="scroll-thin hidden w-[300px] flex-none overflow-y-auto overscroll-contain border-r border-hair bg-card md:block lg:w-[344px]">
+        <aside className="scroll-thin hidden w-[300px] flex-none overflow-y-auto overflow-x-hidden overscroll-contain border-r border-hair bg-card md:block lg:w-[344px]">
           <div key={tab} className="panel-in">
             <Panel />
           </div>
@@ -489,7 +489,7 @@ function Workspace() {
             >
               <span className="h-1.5 w-11 rounded-full bg-hair-2" />
             </div>
-            <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
               <div key={tab} className="panel-in">
                 <Panel />
               </div>

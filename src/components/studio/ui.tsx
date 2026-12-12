@@ -170,9 +170,13 @@ export function Slider({
   const decimals = (String(step).split(".")[1] ?? "").length
   const snap = (v: number) => Number(clamp(Math.round((v - min) / step) * step + min, min, max).toFixed(decimals))
 
+  // The knob is 18px wide. Its centre travels the track minus a knob
+  // radius each side, so at the ends it sits on the track end, never
+  // past it, and the pointer maps across the same span.
   const fromPointer = (clientX: number) => {
     const r = track.current!.getBoundingClientRect()
-    onChange(snap(min + ((clientX - r.left) / r.width) * (max - min)))
+    const ratio = clamp((clientX - r.left - 9) / (r.width - 18), 0, 1)
+    onChange(snap(min + ratio * (max - min)))
   }
 
   const onKey = (e: ReactKeyboardEvent) => {
@@ -235,14 +239,14 @@ export function Slider({
         onPointerCancel={() => setDragging(false)}
         className="group/slider relative flex h-7 cursor-pointer touch-none items-center rounded-full outline-none focus-visible:[&>span:last-child]:shadow-[0_0_0_4px_var(--hair-2)]"
       >
-        <span className="absolute inset-x-0 h-[6px] overflow-hidden rounded-full bg-hair-2">
+        <span className="absolute inset-x-[9px] h-[6px] overflow-hidden rounded-full bg-hair-2">
           <span className="block h-full rounded-full bg-fg" style={{ width: `${pct}%` }} />
         </span>
         {defaultValue != null && defaultValue > min && defaultValue < max && (
           <span
             aria-hidden
             className="absolute h-[10px] w-[2px] -translate-x-1/2 rounded-full bg-fg-3/50"
-            style={{ left: `${((defaultValue - min) / (max - min)) * 100}%` }}
+            style={{ left: `calc(9px + ${((defaultValue - min) / (max - min)) * 100} * (100% - 18px) / 100)` }}
           />
         )}
         <span
@@ -250,7 +254,7 @@ export function Slider({
             "absolute size-[18px] -translate-x-1/2 rounded-full border-[2.5px] border-fg bg-card shadow-[0_2px_6px_rgb(0_0_0/0.2)] transition-[scale,box-shadow] duration-200 ease-out-soft group-hover/slider:scale-110",
             dragging && "scale-125",
           )}
-          style={{ left: `${pct}%` }}
+          style={{ left: `calc(9px + ${pct} * (100% - 18px) / 100)` }}
         />
       </div>
     </div>

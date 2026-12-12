@@ -160,7 +160,7 @@ export function StylePanel() {
         <Section title="Typography">
           <div>
             <Eyebrow>Pairings</Eyebrow>
-            <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 pb-1" onPointerEnter={() => PAIRINGS.forEach((p) => previewFont(p.heading))}>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(76px,1fr))] gap-2" onPointerEnter={() => PAIRINGS.forEach((p) => previewFont(p.heading))}>
               {PAIRINGS.map((p) => {
                 const on = s.headingFont === p.heading && s.bodyFont === p.body
                 return (
@@ -169,14 +169,14 @@ export function StylePanel() {
                     type="button"
                     onClick={() => set("pair", { headingFont: p.heading, bodyFont: p.body, headingWeight: null })}
                     className={cx(
-                      "press flex w-[84px] flex-none flex-col items-start gap-1 rounded-[16px] p-2.5 text-left transition-colors",
+                      "press flex min-w-0 flex-col items-start gap-1 rounded-[16px] p-2.5 text-left transition-colors",
                       on ? "bg-fg text-bg" : "bg-card-2 hover:bg-hair-2",
                     )}
                   >
                     <span className="text-[26px] leading-none" style={{ fontFamily: `'${previewFamily(p.heading)}', inherit` }}>
                       Aa
                     </span>
-                    <span className="text-[11.5px] font-[650]">{p.name}</span>
+                    <span className="truncate text-[11.5px] font-[650]">{p.name}</span>
                   </button>
                 )
               })}

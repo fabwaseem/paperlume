@@ -88,6 +88,32 @@ files; it is now a 100x100 PNG checked into `tests/fixtures/` and the
 test points at it. The perf tests' template count went from 16 to 17
 with the blank template.
 
+## 2026-12-12 — Fix 1: Sidebar overflow
+
+The Style panel cut content off at the right edge on phones and on
+desktop: the fourth Pairings card was half hidden, and a slider knob at
+its end sat past the track. The panel itself had no horizontal bound.
+
+- The Pairings row was a horizontal scroll strip with fixed 84px
+  cards; it is now a wrapping grid (`repeat(auto-fill, minmax(76px,
+  1fr))`) that fits the panel at any width, four across on a phone,
+  three across in the desktop panel.
+- The Slider knob is 18px wide and its centre travelled the full
+  track width, so at either end half the knob stuck out. The track,
+  the default-value tick and the knob now travel the track minus a
+  knob radius each side, and the pointer maps across the same span.
+- The template kind chips in the Templates panel were a scrolling row
+  too; they wrap now.
+- Both panel containers (the desktop aside and the phone sheet) clip
+  horizontally, so nothing inside can ever scroll sideways. The
+  font dropdowns are unaffected: they render in the top layer.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, new
+`tests/sidebar.spec.ts` (2 tests: desktop and phone widths, no element
+in the panel overflows, the pairings row does not scroll, the knob
+stays inside the track at its maximum), plus screenshots of the Style
+panel at 390px and 1440px inspected by eye.
+
 ## Stage 1 entries
 
 Stage 1 ("Solid ground", v0.4) work, one entry per feature as it lands. Each
