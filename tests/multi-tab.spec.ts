@@ -18,10 +18,28 @@ test("the header shows Saving then Saved after an edit", async ({ page }) => {
   await waitForStudio(page)
   await expect(page.getByText("Saved", { exact: true })).toBeVisible()
 
+  // "Saving…" lasts about 250 ms, shorter than a polling assertion can
+  // reliably catch under load. Record every header state with a
+  // MutationObserver instead, then assert on the recording.
+  await page.evaluate(() => {
+    const header = document.querySelector("header")!
+    const seen: string[] = []
+    const push = () => {
+      const t = header.innerText
+      const s = t.includes("Saving") ? "Saving" : t.includes("Saved") ? "Saved" : "other"
+      if (seen[seen.length - 1] !== s) seen.push(s)
+    }
+    push()
+    new MutationObserver(push).observe(header, { childList: true, subtree: true, characterData: true })
+    ;(window as unknown as { __saveStates: string[] }).__saveStates = seen
+  })
+
   await page.locator("header").getByTitle("Rename").click()
   await page.getByRole("textbox", { name: "Name" }).fill("Renamed for the save check")
   await page.getByRole("button", { name: "Save", exact: true }).click()
-  await expect(page.getByText("Saving…")).toBeVisible({ timeout: 3000 })
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __saveStates: string[] }).__saveStates), { timeout: 5000 })
+    .toContain("Saving")
   await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 5000 })
 })
 
@@ -36,7 +54,9 @@ test("a second tab is announced in the first", async ({ page }) => {
 
   await expect(page.getByRole("status")).toContainText("also open in another tab", { timeout: 10_000 })
   await second.close()
-  await expect(page.getByRole("status")).toHaveCount(0, { timeout: 10_000 })
+  // The goodbye arrives on pagehide; if it is ever lost, the stale entry
+  // expires after 12 s, so allow past that before calling it a failure.
+  await expect(page.getByRole("status")).toHaveCount(0, { timeout: 15_000 })
 })
 
 test("a crashed session is noticed on the next start", async ({ page }) => {

@@ -37,7 +37,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 | **Keyboard-only editing, focus order, screen-reader labels, reduced motion everywhere** (done 2026-12-12) | Required for a WCAG 2.2 AA pass | M |
 | **Error boundary with a "copy debug info" report; optional, privacy-safe crash reporting** (done 2026-12-12) | Bugs can be fixed | S |
 | **Performance budget: virtualised template list, thumbnails rendered in a worker, cached fonts** (done 2026-12-12) | Stays fast with 100+ templates | M |
-| Visual regression tests: every template at every size, rendered and compared | Stage 2 rewrites the core, so this has to exist first | M |
+| **Visual regression tests: every template at every size, rendered and compared** (done 2026-12-12) | Stage 2 rewrites the core, so this has to exist first | M |
 
 **Done when** a design with 20 photos survives a browser restart, every template passes the visual tests, and an axe audit shows no serious issues.
 

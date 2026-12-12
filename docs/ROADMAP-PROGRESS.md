@@ -1,7 +1,7 @@
 # Paperlume roadmap progress
 
 Stage 1 ("Solid ground", v0.4) work, one entry per feature as it lands. Each
-entry names the change, the files, how it was verified, and the pushed commit.
+entry names the change, the files, and how it was verified.
 
 ## 2026-12-12 — Feature 1: Move storage from localStorage to IndexedDB/OPFS
 
@@ -36,6 +36,45 @@ taught two things worth keeping: the store only writes on a change, so a
 fresh load has nothing on disk until the first edit; and the service worker
 must stay out of tests.
 
+## 2026-12-12 — Feature 11: Visual regression tests
+
+Every template is now photographed at every size its kind allows, through
+the real editor: switch the template in the Templates panel, switch the
+size in the Size panel, photograph the canvas. 126 combinations in total
+(flyer 8 templates x 12 sizes, post 4 x 3, story 2 x 3, wide 2 x 6), one
+test per kind plus a catalogue test that counts the combinations, so a new
+template or format is covered automatically.
+
+- New `tests/visual.spec.ts`: drives the UI with no test scaffolding in
+  production code. Google Fonts are blocked in this spec (route-abort), so
+  baselines are deterministic wherever they run; the sandbox has no route
+  to them, and a baseline made with real fonts would differ on a machine
+  that has them. The trade-off is documented in the spec header: these
+  shots assert layout and composition, not typography. The first-run edit
+  hint is dismissed first, the fit is left 400 ms to settle after each
+  switch, and each shot names its template and format.
+- New `tests/visual.spec.ts-snapshots/`: 126 committed baseline PNGs.
+  A sample was inspected by eye (editorial A4, post-spotlight square,
+  story-intro phone) and shows real, complete designs. Baselines carry
+  the platform suffix Playwright adds (`-linux`); regenerate them with
+  `playwright test tests/visual.spec.ts --update-snapshots` after an
+  intentional visual change, and look at the new shots before committing.
+- `tests/multi-tab.spec.ts`: the "Saving then Saved" test was failing
+  after this feature landed, and the cause was the test, not the app: the
+  "Saving…" state lasts about 250 ms, shorter than a polling assertion
+  catches reliably under load. A debug probe confirmed the app shows
+  Saved, Saving, Saved in order. The test now records header states with
+  a MutationObserver and asserts on the recording. The tab-announcement
+  test's final wait went from 10 s to 15 s, past the 12 s staleness
+  fallback, so a lost pagehide goodbye cannot fail it. Both were verified
+  by running the file three times in a row.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, baselines generated
+and then compared green (5 visual tests, 2.8 min), and the full suite of
+50 Playwright tests passes in 5.4 min. Stage 1 is complete: a design with
+20 photos survives a browser restart (Feature 1), every template passes
+the visual tests (this feature), and the axe audit shows no violations
+(Feature 8).
 
 ## 2026-12-12 — Feature 10: Performance budget
 
