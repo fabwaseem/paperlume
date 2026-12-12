@@ -3,6 +3,57 @@
 Stage 2 ("A real canvas", v0.5) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-13 — Feature 11: Touch gestures
+
+Phones get the same editing gestures as the mouse. Pinch zooms
+the desk, as before. Two fingers now also rotate the selection:
+the turn of the line between them rotates each selected top-level
+free element from where it started, measured from the gesture
+start so crossing the -180/180 line never snaps it back, and the
+whole turn is one undo step. And a finger held still on a free
+element for half a second opens its context menu at the finger,
+the same menu a right-click opens, with Duplicate, Flip, z-order,
+Hide, Lock and Delete.
+
+Two things had to change underneath for the gestures to work at
+all. A press on an element stops propagation in React, so the
+desk's own handlers never see it: the touch tracking now listens
+on the window in the capture phase, which always sees the press.
+And a drag session used to take every pointer's moves, so a second
+finger would have dragged the element across the page: each drag
+session now only follows its own pointer, and a second finger ends
+the first finger's drag without committing, since the gesture
+becomes a pinch. A long-press that opens the menu ends an armed
+drag the same way, so the element never slides under an open menu.
+
+The long-press fires the menu through a synthetic contextmenu
+event, so it takes the exact path a right-click takes, including
+selecting the element first. Moving the finger more than 10px, or
+lifting it, or putting a second finger down cancels the press.
+With no selection, two fingers pinch-zoom and rotate nothing.
+
+- `src/components/studio/Stage.tsx`: the touch tracking moved to
+  window capture listeners (effect events, so they stay fresh
+  without re-registering); the pinch session carries the start
+  angle and each selected element's start rotation; the long-press
+  timer fires a contextmenu at the finger.
+- `src/components/studio/ElementHandles.tsx`: drag sessions
+  carry their pointer id and only follow it; a second touch
+  finger ends the first finger's drag; a drag ends without
+  committing when a context menu opens mid-press. The touch drag
+  state is plain module state, the way the marquee session is:
+  the refs lint rule traces through the helpers called from JSX.
+- New `tests/touch-gestures.spec.ts` (4 tests): holding a finger
+  opens the menu with its items, moving the finger cancels the
+  press, two fingers rotate the selection by the turn between
+  them, and two fingers still pinch-zoom while rotating nothing
+  without a selection. Touch is driven with synthetic pointer
+  events, since Playwright's touchscreen only taps.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, all 4
+touch-gestures tests pass, full Playwright suite 145 passed in
+15.0 min. The 126 visual baselines are unchanged.
+
 ## 2026-12-13 — Feature 10: Responsive constraints
 
 A free element now knows how it follows a page resize. The

@@ -1,7 +1,7 @@
 "use client"
 
 import { Maximize } from "lucide-react"
-import { useEffect, useRef, useState, type Ref } from "react"
+import { useEffect, useEffectEvent, useRef, useState, type Ref } from "react"
 import { DesignCanvas } from "@/components/DesignCanvas"
 import type { Design } from "@/lib/design"
 import { findElement, newElement, rotatedBounds, updateElement } from "@/lib/elements"
@@ -156,13 +156,110 @@ export function Stage({
     return () => el.removeEventListener("wheel", onWheel)
   }, [scale, onZoom])
 
-  // Two-finger pinch on touch screens.
+  // Two-finger pinch on touch screens: zooms the desk, and rotates
+  // the selected free elements by the turn of the two fingers.
+  // These listen on the window in the capture phase, not on the desk:
+  // a press on an element stops propagation in React, so the desk's
+  // own handlers never see it, while capture listeners always do.
   const pointers = useRef(new Map<number, { x: number; y: number }>())
-  const pinch = useRef<{ d: number; scale: number } | null>(null)
+  const pinch = useRef<{ d: number; scale: number; angle: number; rotations: { id: string; rotation: number }[] } | null>(null)
   const dist = () => {
     const [a, b] = [...pointers.current.values()]
     return Math.hypot(a.x - b.x, a.y - b.y)
   }
+  const angle = () => {
+    const [a, b] = [...pointers.current.values()]
+    return (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI
+  }
+  // The rotation each selected top-level free element starts the
+  // pinch at, so the turn is always measured from the gesture start.
+  const captureRotations = () => {
+    const design = useStudio.getState().design
+    return useEditor
+      .getState()
+      .multi.filter((k) => k.startsWith("el:"))
+      .map((k) => k.slice(3))
+      .filter((id) => design.elements.some((e) => e.id === id))
+      .map((id) => ({ id, rotation: findElement(design.elements, id)?.rotation ?? 0 }))
+  }
+
+  // A touch press held still on a free element opens its menu, like
+  // a right-click: the menu already knows how to open from a
+  // contextmenu event, so the press fires one at the finger.
+  const longPress = useRef<{ x: number; y: number; timer: number } | null>(null)
+  const cancelLongPress = () => {
+    if (longPress.current) {
+      window.clearTimeout(longPress.current.timer)
+      longPress.current = null
+    }
+  }
+
+  const onTouchDown = useEffectEvent((e: PointerEvent) => {
+    if (e.pointerType !== "touch") return
+    if (!(e.target as HTMLElement).closest?.(".desk")) return
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (pointers.current.size === 2) {
+      // A second finger starts a pinch: the held press is over,
+      // and the turn of the two fingers rotates the selection.
+      cancelLongPress()
+      pinch.current = { d: dist(), scale, angle: angle(), rotations: captureRotations() }
+      return
+    }
+    const node = (e.target as HTMLElement).closest?.("[data-el-id]") as HTMLElement | null
+    if (node) {
+      const x = e.clientX
+      const y = e.clientY
+      longPress.current = {
+        x,
+        y,
+        timer: window.setTimeout(() => {
+          longPress.current = null
+          node.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x, clientY: y }))
+        }, 500),
+      }
+    }
+  })
+
+  const onTouchMove = useEffectEvent((e: PointerEvent) => {
+    if (!pointers.current.has(e.pointerId)) return
+    if (longPress.current && Math.hypot(e.clientX - longPress.current.x, e.clientY - longPress.current.y) > 10) cancelLongPress()
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (pinch.current && pointers.current.size === 2) {
+      onZoom(pinch.current.scale * (dist() / pinch.current.d))
+      // The turn, unwrapped so crossing the -180/180 line does not
+      // snap the element back. One undo step for the whole turn.
+      const delta = ((angle() - pinch.current.angle + 540) % 360) - 180
+      const rots = pinch.current.rotations
+      if (rots.length && Math.abs(delta) > 0.5) {
+        useStudio.getState().update((d) => {
+          for (const r of rots) {
+            d.elements = updateElement(d.elements, r.id, (el) => ({ ...el, rotation: Math.round((r.rotation + delta) * 10) / 10 || undefined }))
+          }
+        }, "touch-rotate")
+      }
+    }
+  })
+
+  const onTouchUp = useEffectEvent((e: PointerEvent) => {
+    if (!pointers.current.has(e.pointerId)) return
+    cancelLongPress()
+    pointers.current.delete(e.pointerId)
+    if (pointers.current.size < 2) pinch.current = null
+  })
+
+  useEffect(() => {
+    window.addEventListener("pointerdown", onTouchDown, true)
+    window.addEventListener("pointermove", onTouchMove, true)
+    window.addEventListener("pointerup", onTouchUp, true)
+    window.addEventListener("pointercancel", onTouchUp, true)
+    return () => {
+      window.removeEventListener("pointerdown", onTouchDown, true)
+      window.removeEventListener("pointermove", onTouchMove, true)
+      window.removeEventListener("pointerup", onTouchUp, true)
+      window.removeEventListener("pointercancel", onTouchUp, true)
+    }
+    // The touch handlers are effect events: stable, and always fresh.
+  }, [])
 
   /** Selects what the marquee covers, live as it grows: free elements by their own box, template slots by measurement. */
   const selectIntersecting = (r: { x0: number; y0: number; x1: number; y1: number }) => {
@@ -217,9 +314,6 @@ export function Stage({
           ;(document.activeElement as HTMLElement | null)?.blur?.()
           useEditor.getState().select(null)
         }
-        if (e.pointerType !== "touch") return
-        pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
-        if (pointers.current.size === 2) pinch.current = { d: dist(), scale }
       }}
       onPointerMove={(e) => {
         if (marqueeSession) {
@@ -227,9 +321,6 @@ export function Stage({
           setMarquee(r)
           selectIntersecting(r)
         }
-        if (!pointers.current.has(e.pointerId)) return
-        pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
-        if (pinch.current && pointers.current.size === 2) onZoom(pinch.current.scale * (dist() / pinch.current.d))
       }}
       onPointerUp={(e) => {
         if (marqueeSession) {
@@ -241,16 +332,12 @@ export function Stage({
             useEditor.getState().select(null)
           }
         }
-        pointers.current.delete(e.pointerId)
-        if (pointers.current.size < 2) pinch.current = null
       }}
-      onPointerCancel={(e) => {
+      onPointerCancel={() => {
         if (marqueeSession) {
           marqueeSession = null
           setMarquee(null)
         }
-        pointers.current.delete(e.pointerId)
-        pinch.current = null
       }}
       onDoubleClick={(e) => e.target === e.currentTarget && onFitRequest()}
       id="design-canvas"

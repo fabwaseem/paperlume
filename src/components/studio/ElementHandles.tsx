@@ -33,12 +33,22 @@ const DRAG_THRESHOLD_PX = 3
 const SNAP_SCREEN_PX = 6
 const MIN_SIZE = 8
 
+// The touch drag in progress, if any, and the touch pointers down:
+// a second finger ends the first finger's drag, since the gesture
+// becomes a pinch, not two drags. Plain module state, not refs: the
+// refs lint rule traces through the helpers called from JSX, so a
+// ref here would flag every handler that touches it.
+let touchDrag: DragSession | null = null
+const touchPointers = new Set<number>()
+
 type ResizeHandle = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw"
 
 type DragSession = {
   mode: "move" | "resize" | "rotate"
   id: string
   node: HTMLElement
+  /** The pointer that owns this drag: other fingers never move it. */
+  pointerId: number
   startClient: { x: number; y: number }
   /** Absolute layout box at drag start. */
   startAbs: Box
@@ -174,6 +184,7 @@ export function ElementHandles() {
     if (s.ended) return
     s.ended = true
     s.detach?.()
+    if (touchDrag === s) touchDrag = null
     setDragging(false)
     setGuidesIfChanged(s, [])
     if (!s.moved) return
@@ -317,6 +328,9 @@ export function ElementHandles() {
 
   const onPointerMove = (e: PointerEvent, s: DragSession) => {
     if (s.ended) return
+    // A context menu opened mid-press (a touch long-press): the press
+    // is over, put the element back where it was.
+    if (document.querySelector("[data-context-menu]")) return endDrag(s, false)
     // A deselect mid-drag (Escape) cancels it: put the element back.
     if (useEditor.getState().selected !== `el:${s.id}`) return endDrag(s, false)
     if (!s.moved) {
@@ -336,8 +350,14 @@ export function ElementHandles() {
   // the first moves would otherwise be lost. They close over the
   // session object, which is mutated in place for the whole drag.
   const startDragSession = (s: DragSession) => {
-    const move = (e: PointerEvent) => onPointerMove(e, s)
-    const up = () => endDrag(s, true)
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== s.pointerId) return
+      onPointerMove(e, s)
+    }
+    const up = (e: PointerEvent) => {
+      if (e.pointerId !== s.pointerId) return
+      endDrag(s, true)
+    }
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerup", up)
     window.addEventListener("pointercancel", up)
@@ -369,6 +389,7 @@ export function ElementHandles() {
       mode,
       id,
       node,
+      pointerId: e.pointerId,
       startClient: { x: e.clientX, y: e.clientY },
       startAbs: abs,
       startRel: { x: el.x, y: el.y, w: el.w, h: el.h },
@@ -412,6 +433,16 @@ export function ElementHandles() {
   // selects, the second (or a double-click) edits, like any design tool.
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
+      if (e.pointerType === "touch") {
+        const first = touchPointers.size === 0
+        touchPointers.add(e.pointerId)
+        if (!first) {
+          // A second finger starts a pinch: the first finger's drag
+          // ends without committing, and the second starts no drag.
+          if (touchDrag && !touchDrag.ended) endDrag(touchDrag, false)
+          return
+        }
+      }
       if (e.button !== 0) return
       const t = e.target as HTMLElement
       const node = t.closest?.("[data-el-id]") as HTMLElement | null
@@ -433,10 +464,22 @@ export function ElementHandles() {
         useEditor.getState().select(`el:${id}`, "element")
       }
       const session = beginDrag("move", id, node, e)
-      if (session) startDragSession(session)
+      if (session) {
+        startDragSession(session)
+        if (e.pointerType === "touch") touchDrag = session
+      }
+    }
+    const onUp = (e: PointerEvent) => {
+      if (e.pointerType === "touch") touchPointers.delete(e.pointerId)
     }
     window.addEventListener("pointerdown", onDown, true)
-    return () => window.removeEventListener("pointerdown", onDown, true)
+    window.addEventListener("pointerup", onUp)
+    window.addEventListener("pointercancel", onUp)
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true)
+      window.removeEventListener("pointerup", onUp)
+      window.removeEventListener("pointercancel", onUp)
+    }
     // The handler reads fresh store state on every press; re-registering
     // it on each render would be churn for no benefit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -502,6 +545,9 @@ export function ElementHandles() {
     ;(document.activeElement as HTMLElement | null)?.blur?.()
     window.getSelection()?.removeAllRanges()
     startDragSession(session)
+    // Handle drags do not join the touch-drag tracking: that is for
+    // the move drag a second finger cancels, and a handle drag plus a
+    // pinch at once needs three fingers.
   }
 
   // The overlay sits above the selection toolbar (z-40), or the
