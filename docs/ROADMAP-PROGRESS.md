@@ -1,5 +1,95 @@
 # Paperlume roadmap progress
 
+Stage 2 ("A real canvas", v0.5) work, one entry per feature as it lands.
+Each entry names the change, the files, and how it was verified.
+
+## 2026-12-12 — Feature 1: Document model
+
+A design is now a template plus a tree of free elements on top of it.
+
+**The model.** `src/lib/elements.ts` holds the tree: text, image, shape,
+line, icon, emoji, QR, divider, group and frame, each with a position,
+size, rotation and style in layout pixels at the 1200 px page width, plus
+lock, hide, opacity, blend and resize constraints. Text either carries
+its own words or binds to a content path (`headline.lead`), so the
+Content panel, bulk creation and export keep working on the same fields.
+Groups and frames hold children in coordinates relative to the parent;
+frames clip. Pure helpers cover factories per kind, binding resolution,
+find, flatten, update and remove.
+
+**Why the template still renders itself.** A static tree of absolute
+boxes cannot reproduce the templates: their flex layouts, wrapping text,
+density switching and auto-fit depend on flow. Converting them by
+rewriting would have broken the 126 visual baselines the model exists to
+protect. So the template stays the base layer and the tree is the
+free-form layer above it, rendered by `src/components/ElementNode.tsx`
+inside `DesignCanvas` (which means export, thumbnails, preflight and alt
+text all see the elements for free: text elements carry `data-k`, bound
+or `el:<id>`). Template slots join the tree by measurement in the Layers
+panel work, where they are first needed. The roadmap's own fallback
+("ship free-form extra elements layered on top of today's templates
+first, then migrate the templates") is the path taken, deliberately.
+
+**Blank page.** A new `blank` template (empty paper, no sections) is the
+starting point for building from scratch, so the catalogue is now 17
+templates and 138 combinations; the visual catalogue test was updated to
+match, and the 12 new baselines were inspected by eye (empty paper at
+the right shapes). No existing baseline changed.
+
+- `src/lib/design.ts`: `Design.elements`; `src/lib/store.ts`:
+  normalize fills `elements: []` for old saves, persist version 3 to 4.
+- `src/components/ElementNode.tsx`: the renderer (text with inline
+  editing mirroring `T`, photo-bound and uploaded images, shapes
+  including arch/blob/triangle/star/diamond, lines and arrows, icons,
+  emoji, QR, dividers, groups and frames). The layer covers the page
+  but only each element takes pointer events, so clicks on the template
+  beneath still reach it; the layer anchors to `.pl-fit`, which is now
+  positioned.
+- `src/templates/kit.tsx`: `EditHooks` gains `onElementText` and the
+  `element` selection kind; `PlaceholderArt` is exported for image
+  elements showing the generated placeholder.
+- `src/components/studio/CanvasEditor.tsx`: `onElementText` writes
+  literal text into the tree; `find` also resolves `el:<id>`; the
+  floating toolbar stays hidden for element selections until the layer
+  mode lands (Feature 2).
+- `src/components/studio/Stage.tsx`: presses on free elements no
+  longer clear the selection or block the caret.
+- `src/lib/exporter.ts`: `cleanClone` strips editing marks from free
+  elements too.
+- New `tests/canvas.spec.ts` (9 tests): the pure helpers directly,
+  and seeded saves through the real editor: elements render, survive a
+  reload, edit inline and persist, a blank page carries only its
+  elements, and a PNG export contains them. Seeding notes worth
+  keeping: the seed must be version 3 so migration normalizes the
+  sparse style and content (a version 4 seed skips migration and the
+  templates crash on empty content), and assertions must scope to
+  `.desk` because the design also renders in thumbnail offscreen
+  copies.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, all 9 canvas
+tests pass, visual baselines regenerated (12 new, none changed), full
+suite green.
+
+**Follow-on fixes found by the full suite, same commit.** The persist
+version bump exposed two things. First, a damaged save no longer
+reached the crash screen: with the stored version below the current
+one, migration runs, and a migration failure is swallowed by zustand's
+rehydrate, which resolves and leaves a fresh blank library. The store
+now routes it through `onRehydrateStorage` into `src/lib/load-state.ts`,
+its own tiny store, so the crash screen with copyable debug info shows
+again; the crash test's expected error text was updated to the
+migration failure. The separate store matters: the first version put
+the error in the persisted studio store, and persist saves on every
+set, so reporting the failure saved the fresh library over the damaged
+one and trying again opened a blank library instead of the same crash
+screen (the same trap `save-state.ts` already documents). Second, the preflight test depended on a
+`/tmp/small-photo.png` fixture that vanished with the machine's temp
+files; it is now a 100x100 PNG checked into `tests/fixtures/` and the
+test points at it. The perf tests' template count went from 16 to 17
+with the blank template.
+
+## Stage 1 entries
+
 Stage 1 ("Solid ground", v0.4) work, one entry per feature as it lands. Each
 entry names the change, the files, and how it was verified.
 

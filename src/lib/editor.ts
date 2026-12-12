@@ -5,10 +5,11 @@ import { fontStack } from "./fonts"
 
 /** What is selected on the canvas. Not saved: it belongs to this session. */
 type EditorState = {
+  /** A content path ("headline.lead"), "photo", or a free element id ("el:<id>"). */
   selected: string | null
   /** The selected element's kind decides which tools the toolbar shows. */
-  kind: "text" | "photo" | "logo" | null
-  select: (k: string | null, kind?: "text" | "photo" | "logo") => void
+  kind: "text" | "photo" | "logo" | "element" | null
+  select: (k: string | null, kind?: "text" | "photo" | "logo" | "element") => void
   /** Copied element style, for "paste style". */
   clipboard: ElementStyle | null
   setClipboard: (s: ElementStyle | null) => void

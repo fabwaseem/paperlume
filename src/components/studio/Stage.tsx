@@ -76,12 +76,12 @@ export function Stage({
         // Chrome puts the caret in the nearest editable text when you press
         // empty space beside it. Only a press on the text itself may edit it.
         const target = e.target as HTMLElement
-        if (!target.closest("[data-k], button, input, textarea, select, a")) e.preventDefault()
+        if (!target.closest("[data-k], [data-el-id], button, input, textarea, select, a")) e.preventDefault()
       }}
       onPointerDown={(e) => {
         // A press outside any editable element clears the selection.
         const target = e.target as HTMLElement
-        if (!target.closest("[data-k]") && useEditor.getState().selected) {
+        if (!target.closest("[data-k], [data-el-id]") && useEditor.getState().selected) {
           ;(document.activeElement as HTMLElement | null)?.blur?.()
           useEditor.getState().select(null)
         }

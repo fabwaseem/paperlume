@@ -72,7 +72,7 @@ function isTextBox(el: HTMLElement) {
 function cleanClone(node: Node) {
   if (!(node instanceof HTMLElement)) return
   const st = node.style
-  if (node.hasAttribute("data-k")) {
+  if (node.hasAttribute("data-k") || node.hasAttribute("data-el-id")) {
     for (const p of ["outline", "outline-offset", "cursor", "caret-color"]) st.removeProperty(p)
     node.removeAttribute("contenteditable")
     node.removeAttribute("data-sel")

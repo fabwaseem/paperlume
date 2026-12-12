@@ -1,4 +1,5 @@
 import bento from "./flyer/bento"
+import blank from "./flyer/blank"
 import deck from "./flyer/deck"
 import editorial from "./flyer/editorial"
 import event from "./flyer/event"
@@ -30,6 +31,7 @@ export const TEMPLATES: TemplateDef[] = [
   midnight,
   event,
   minimal,
+  blank,
   postSpotlight,
   postQuote,
   postNumbers,

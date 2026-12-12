@@ -47,7 +47,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 
 *Goal: go beyond filling in templates. This is the biggest single change, and most of the catalogue depends on it.*
 
-**Document model.** A template becomes a tree of elements (text, image, shape, icon, group, frame), each with a position, size, rotation and style. Today's templates convert into these trees. Content fields become bindings, so the content panel, bulk creation and AI copy keep working.
+**Document model.** (done 2026-12-12) A template becomes a tree of elements (text, image, shape, icon, group, frame), each with a position, size, rotation and style. Today's templates convert into these trees. Content fields become bindings, so the content panel, bulk creation and AI copy keep working.
 
 | Feature | Effort |
 |---|---|

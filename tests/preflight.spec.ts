@@ -81,7 +81,9 @@ test("a small photo is flagged as enlarged", async ({ page }) => {
   await waitForStudio(page)
 
   await page.getByTitle("Photo (3)").click()
-  await page.setInputFiles('input[type="file"]', "/tmp/small-photo.png")
+  // The fixture lives in the repo: a 100x100 photo is small enough that
+  // the canvas renders it larger, which is what the check needs.
+  await page.setInputFiles('input[type="file"]', "tests/fixtures/small-photo.png")
   await expect(page.locator(".desk [data-k='photo'] img")).toBeVisible({ timeout: 10_000 })
 
   await openExport(page)

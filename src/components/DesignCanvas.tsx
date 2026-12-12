@@ -2,11 +2,13 @@
 
 import { memo, useEffect, useLayoutEffect, useRef, type CSSProperties, type Ref } from "react"
 import type { Design } from "@/lib/design"
+import { flattenElements } from "@/lib/elements"
 import { ensureFont, fontStack } from "@/lib/fonts"
 import { aspect, BASE_WIDTH, baseHeight, formatOf } from "@/lib/formats"
 import { DesignProvider, onColor, type Density, type EditHooks } from "@/templates/kit"
 import { getTemplate } from "@/templates/registry"
 import { KIND_ASPECT } from "@/templates/types"
+import { ElementLayer } from "./ElementNode"
 
 /**
  * Where the layout sits on the page. Inside the template's shape range it
@@ -96,8 +98,10 @@ export const DesignCanvas = memo(function DesignCanvas({
   }, [headingFont, bodyFont, loadFonts])
 
   // Fonts picked for single elements on the canvas.
-  const elementFonts = Object.values(design.overrides ?? {})
-    .map((o) => o.font)
+  const elementFonts = [
+    ...Object.values(design.overrides ?? {}).map((o) => o.font),
+    ...flattenElements(design.elements).map((el) => el.style?.font),
+  ]
     .filter(Boolean)
     .join()
   useEffect(() => {
@@ -158,10 +162,11 @@ export const DesignCanvas = memo(function DesignCanvas({
     <div ref={ref} {...props}>
       <div ref={root} className="pl-box" style={{ display: "grid", placeItems: "center", width: "100%", height: "100%", backgroundSize: "cover" }}>
         <div style={{ width: BASE_WIDTH, height: boxHeight, zoom: boxScale === 1 ? undefined : boxScale, flex: "none" }}>
-          <div ref={fit} className="pl-fit" style={{ width: "100%", height: "100%" }}>
+          <div ref={fit} className="pl-fit" style={{ width: "100%", height: "100%", position: "relative" }}>
             <DesignProvider value={{ design, density, height: boxHeight, edit }}>
               <Component />
             </DesignProvider>
+            <ElementLayer design={design} edit={edit} />
           </div>
         </div>
       </div>

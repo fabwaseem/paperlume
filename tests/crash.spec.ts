@@ -67,7 +67,8 @@ test("a damaged save shows the crash screen with copyable debug info", async ({ 
   await page.getByRole("button", { name: "Copy debug info" }).click()
   await expect(page.getByText("Debug info copied")).toBeVisible({ timeout: 5000 })
   const clip = await page.evaluate(() => navigator.clipboard.readText())
-  expect(clip).toContain("designs.find is not a function")
+  // The save is damaged, so migration fails before anything renders.
+  expect(clip).toContain("map is not a function")
   expect(clip).toContain(`App version: ${APP_VERSION}`)
   expect(clip).not.toContain("Software that does real work")
   // The data is still damaged, so trying again lands on the same screen.

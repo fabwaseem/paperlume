@@ -5,6 +5,7 @@ import { createJSONStorage, persist } from "zustand/middleware"
 import { getTemplate } from "@/templates/registry"
 import { KINDS } from "@/templates/types"
 import { BASE_STYLE, SAMPLE_CONTENT, uid, type Design } from "./design"
+import { setLoadError } from "./load-state"
 import { setSaveStatus } from "./save-state"
 import { createPaperlumeStorage } from "./storage"
 
@@ -29,6 +30,7 @@ export function normalize(d: Design): Design {
     },
     hidden: Array.isArray(d.hidden) ? d.hidden : [],
     overrides: d.overrides && typeof d.overrides === "object" ? d.overrides : {},
+    elements: Array.isArray(d.elements) ? d.elements : [],
   }
 }
 
@@ -44,6 +46,7 @@ export function createDesign(templateId = "editorial", name?: string): Design {
     content: structuredClone(SAMPLE_CONTENT),
     // QR starts off; one tap in Content turns it on.
     hidden: ["qr"],
+    elements: [],
     updatedAt: Date.now(),
   }
 }
@@ -197,10 +200,19 @@ export const useStudio = create<Studio>()(
     }),
     {
       name: "paperlume",
-      version: 3,
+      version: 4,
       migrate: (persisted) => {
         const p = persisted as { designs?: Design[]; currentId?: string }
         return { ...p, designs: (p.designs ?? []).map(normalize) } as Studio
+      },
+      // A migration failure is swallowed by zustand's rehydrate (it
+      // resolves, and the store keeps its fresh initial state), so route
+      // it here: without this a damaged save loads as a blank library.
+      // The error goes to its own store (see load-state.ts): setting
+      // studio state here would save the fresh library over the
+      // damaged one.
+      onRehydrateStorage: () => (_state, error) => {
+        if (error) setLoadError(error)
       },
       storage: createJSONStorage(() =>
         createPaperlumeStorage({

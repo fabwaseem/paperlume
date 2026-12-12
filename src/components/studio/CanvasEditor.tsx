@@ -24,6 +24,7 @@ import {
 import { MousePointerClick } from "lucide-react"
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import type { ElementStyle } from "@/lib/design"
+import { updateElement } from "@/lib/elements"
 import { getPath, pathLabel, setPath, useEditor } from "@/lib/editor"
 import { ensureFont, getFont } from "@/lib/fonts"
 import { useCurrent, useStudio } from "@/lib/store"
@@ -58,12 +59,19 @@ export function useEditHooks(): EditHooks {
     () => ({
       onText: (k, v) => useStudio.getState().update((d) => setPath(d.content, k, v), `text:${k}`),
       onSelect: (k, kind) => useEditor.getState().select(k, kind),
+      onElementText: (id, v) =>
+        useStudio.getState().update((d) => {
+          d.elements = updateElement(d.elements, id, (el) => ({ ...el, text: v }))
+        }, `el-text:${id}`),
     }),
     [],
   )
 }
 
-const find = (k: string) => document.querySelector<HTMLElement>(`.desk [data-k="${CSS.escape(k)}"]`)
+const find = (k: string) =>
+  k.startsWith("el:")
+    ? document.querySelector<HTMLElement>(`.desk [data-el-id="${CSS.escape(k.slice(3))}"]`)
+    : document.querySelector<HTMLElement>(`.desk [data-k="${CSS.escape(k)}"]`)
 
 /** Marks the selected element on the canvas, and keeps it marked as the design re-renders. */
 function useSelectionMark(selected: string | null) {
@@ -188,6 +196,9 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
   }, [select])
 
   if (!selected) return null
+  // Free elements get their own toolbar with the layer mode (Feature 2);
+  // until then selection is only marked on the canvas.
+  if (kind === "element") return null
 
   // Above the element when there is room, otherwise below it; docked on phones.
   const desk = document.querySelector(".desk")?.getBoundingClientRect()

@@ -25,7 +25,9 @@ export type Density = "full" | "compact" | "wide"
 /** Present only on the editor's stage: lets text be typed into and elements be picked. */
 export type EditHooks = {
   onText: (path: string, value: string) => void
-  onSelect: (path: string | null, kind?: "text" | "photo" | "logo") => void
+  onSelect: (path: string | null, kind?: "text" | "photo" | "logo" | "element") => void
+  /** Writes the literal text of a free element (bound text goes through onText). */
+  onElementText?: (id: string, value: string) => void
 }
 
 type Ctx = { design: Design; density: Density; height: number; edit?: EditHooks }
@@ -85,7 +87,7 @@ function rng(seed: number) {
  * The default picture: an abstract portrait drawn from the design's colours.
  * It needs no download, never belongs to anyone, and changes with the seed.
  */
-function PlaceholderArt({ seed }: { seed: number }) {
+export function PlaceholderArt({ seed }: { seed: number }) {
   const id = useId().replace(/:/g, "")
   const r = rng(seed)
   const tilt = (r() - 0.5) * 50

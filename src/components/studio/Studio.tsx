@@ -27,6 +27,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 import { useEditor } from "@/lib/editor"
 import { warmFonts } from "@/lib/fonts"
 import { onIdle } from "@/lib/idle"
+import { setLoadError, useLoadError } from "@/lib/load-state"
 import { useInstall, useOnline, useServiceWorker } from "@/lib/pwa"
 import { setSaveStatus, useSaveStatus } from "@/lib/save-state"
 import { beginSession } from "@/lib/session"
@@ -75,7 +76,10 @@ function useIsPhone() {
 
 export function Studio() {
   const [hydrated, setHydrated] = useState(false)
-  const [loadError, setLoadError] = useState<unknown>(null)
+  // The load failure lives in its own store: a migration error is
+  // reported through onRehydrateStorage, not through the rehydrate
+  // promise, and it must not touch the persisted store (see load-state).
+  const loadError = useLoadError((s) => s.error)
   useEffect(() => {
     // Saved designs load after mount, so the server and first client render match.
     void Promise.resolve(useStudio.persist.rehydrate())

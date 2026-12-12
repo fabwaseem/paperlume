@@ -1,4 +1,5 @@
 import type { CustomSize } from "./formats"
+import type { CanvasElement } from "./elements"
 
 export type IconName =
   | "bot"
@@ -137,6 +138,8 @@ export type Design = {
   hidden: string[]
   /** Element styles keyed by content path, e.g. "headline.lead" or "areas.0.title". */
   overrides?: Record<string, ElementStyle>
+  /** The free-form element tree, drawn above the template (Stage 2). */
+  elements: CanvasElement[]
   updatedAt: number
 }
 
