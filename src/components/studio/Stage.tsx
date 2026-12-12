@@ -9,6 +9,7 @@ import { BASE_WIDTH, baseHeight, formatOf } from "@/lib/formats"
 import { measureTemplateLayers } from "@/lib/layers"
 import { useEditor } from "@/lib/editor"
 import { useEditHooks } from "./CanvasEditor"
+import { CanvasOverlays } from "./CanvasOverlays"
 import { cx } from "./ui"
 
 // The marquee drag lives outside React state while it runs (like the
@@ -108,7 +109,7 @@ export function Stage({
         // Chrome puts the caret in the nearest editable text when you press
         // empty space beside it. Only a press on the text itself may edit it.
         const target = e.target as HTMLElement
-        if (!target.closest("[data-k], [data-el-id], button, input, textarea, select, a")) e.preventDefault()
+        if (!target.closest("[data-k], [data-el-id], [data-ruler], [data-guide], [data-view], button, input, textarea, select, a")) e.preventDefault()
       }}
       onPointerDown={(e) => {
         // A drag on empty page starts a marquee; a click without movement
@@ -126,7 +127,7 @@ export function Stage({
           e.currentTarget.setPointerCapture(e.pointerId)
           return
         }
-        if (!target.closest("[data-k], [data-el-id]") && useEditor.getState().selected) {
+        if (!target.closest("[data-k], [data-el-id], [data-ruler], [data-guide], [data-view]") && useEditor.getState().selected) {
           ;(document.activeElement as HTMLElement | null)?.blur?.()
           useEditor.getState().select(null)
         }
@@ -189,6 +190,7 @@ export function Stage({
           </div>
         </div>
       </div>
+      <CanvasOverlays design={design} />
       <button
         type="button"
         onClick={onFitRequest}

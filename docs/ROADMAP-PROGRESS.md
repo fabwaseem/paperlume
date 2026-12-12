@@ -3,6 +3,62 @@
 Stage 2 ("A real canvas", v0.5) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-13 — Feature 7: Rulers, guides, pixel grid, safe-zone overlay
+
+The desk gained a view column in its left margin: rulers, a pixel
+grid, and a safe-zone picker. They are editor chrome, never part of
+the design: they sit fixed over the page, positioned from the
+rendered fit box, the same box the marquee and the handles measure,
+so they stay aligned when the page is letterboxed or the desk
+scrolls.
+
+**Rulers and guides.** The top and left rulers show layout pixels,
+major ticks every 100px with the number, minor every 50px. Dragging
+from a ruler drops a guide onto the page; a guide drags along its
+axis, double-click removes it, dragging one off the page removes it,
+and a clear button empties them all. Guides live for the session
+only and belong to the design on screen: a different design starts
+clean. Pressing a ruler, a guide or the view column never clears the
+selection.
+
+**Pixel grid.** A toggle draws the grid over the page: stronger
+lines every 100 layout pixels, lighter ones every 50.
+
+**Safe zones.** The picker only offers the zones that fit the
+design's size: Instagram Story, TikTok and YouTube Shorts for 9:16,
+YouTube thumbnail for 16:9, and the Instagram grid 1:1 crop for
+4:5. The overlay dims what the platform's interface covers, outlines
+the safe area and names it; the thumbnail overlay also draws the
+duration badge where YouTube puts it. A square design has no zone
+to offer, so the picker is disabled there.
+
+**Two things the tests caught while writing them.** The formats
+helper reports height over width, while the zones are keyed by width
+over height, so the picker first offered nothing at all. And the
+view controls first sat as a row in the desk's top-left corner,
+where they covered the corner of a square design and broke a visual
+baseline: they are a narrow column in the left margin now, with the
+safe zone as a popover, so the column stays one button wide and
+clear of the page.
+
+- New `src/lib/safe-zones.ts`: the zone data and the aspect match.
+- New `src/components/studio/CanvasOverlays.tsx`: the column, the
+  rulers, the guides and their drag, the grid, and the safe-zone
+  overlay.
+- `src/components/studio/Stage.tsx`: the overlays render in the
+  desk, and presses on them do not clear the selection.
+- New `tests/canvas-overlays.spec.ts` (8 tests): rulers with
+  numbered ticks, a guide dragged from a ruler and cleared, a guide
+  dragged off the page, the grid toggle, the 4:5 grid zone, the 9:16
+  story zones, no zone for a square design, and the overlays keeping
+  the selection.
+
+Verification: `pnpm build` clean, `pnpm lint` clean, all 8
+canvas-overlays tests pass, full Playwright suite 121 passed with
+one flake: crash.spec.ts:74 failed in the full run and passed on its
+own right after (4 passed), and this feature touches none of that
+code. The 126 visual baselines are unchanged.
+
 ## 2026-12-13 — Feature 6: Nudge, duplicate, flip, z-order, context menu
 
 The selection can now be edited without reaching for the mouse.
