@@ -36,4 +36,4 @@ taught two things worth keeping: the store only writes on a change, so a
 fresh load has nothing on disk until the first edit; and the service worker
 must stay out of tests.
 
-Commit: fff33a1
+Commit: fceefbb
