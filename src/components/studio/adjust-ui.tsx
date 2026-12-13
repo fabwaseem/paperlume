@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef, useState } from "react"
-import { ADJUST_PRESETS, normalizeAdjust, parseCube, scheduleBake, type AdjustParams, type CurvePoints } from "@/lib/adjust"
+import { ADJUST_PRESETS, normalizeAdjust, parseCube, scheduleBake, type AdjustParams, type CurvePoints, type CutoutFx } from "@/lib/adjust"
 import { Button, ColorField, Label, Section, Segmented, Slider } from "./ui"
 
 /** A tone curve: click to add a point, drag to move it, double-click a point to remove it. */
@@ -79,29 +79,45 @@ const HUE_LABELS: { id: "red" | "orange" | "yellow" | "green" | "cyan" | "blue" 
  */
 export function AdjustControls({
   value,
+  cutoutFx,
   src,
   bakeKey,
   onChange,
+  onCutoutFxChange,
   onBaked,
 }: {
   value: AdjustParams | undefined
+  cutoutFx: CutoutFx | undefined
   src: string
   bakeKey: string
   onChange: (v: AdjustParams | undefined) => void
+  onCutoutFxChange: (v: CutoutFx | undefined) => void
   onBaked: (url: string | undefined) => void
 }) {
   const [channel, setChannel] = useState<"rgb" | "r" | "g" | "b">("rgb")
   const [lutError, setLutError] = useState<string | null>(null)
   const [baking, setBaking] = useState(false)
   const lutInput = useRef<HTMLInputElement>(null)
-  const set = (patch: Partial<AdjustParams>) => {
-    const next = normalizeAdjust({ ...(value ?? {}), ...patch })
-    onChange(next)
+  const bake = (next: AdjustParams | undefined, fx: CutoutFx | undefined) => {
     setBaking(true)
-    scheduleBake(bakeKey, src, next ?? {}, (url) => {
+    scheduleBake(bakeKey, src, next ?? {}, fx, (url) => {
       onBaked(url)
       setBaking(false)
     })
+  }
+  const set = (patch: Partial<AdjustParams>) => {
+    const next = normalizeAdjust({ ...(value ?? {}), ...patch })
+    onChange(next)
+    bake(next, cutoutFx)
+  }
+  const setFx = (patch: Partial<CutoutFx>) => {
+    const next: CutoutFx = { ...(cutoutFx ?? {}), ...patch }
+    const s = next.shadow
+    if (s && !(s.opacity > 0 && (s.blur > 0 || s.dx !== 0 || s.dy !== 0))) delete next.shadow
+    if (next.outline && next.outline.width <= 0) delete next.outline
+    const fx = Object.keys(next).length ? next : undefined
+    onCutoutFxChange(fx)
+    bake(value, fx)
   }
   const curve = value?.curve?.[channel] ?? ([[0, 0], [255, 255]] as CurvePoints)
   return (
@@ -114,12 +130,9 @@ export function AdjustControls({
               key={preset.name}
               type="button"
               onClick={() => {
-                onChange({ ...preset.params })
-                setBaking(true)
-                scheduleBake(bakeKey, src, preset.params, (url) => {
-                  onBaked(url)
-                  setBaking(false)
-                })
+                const next = { ...preset.params }
+                onChange(next)
+                bake(next, cutoutFx)
               }}
               className="press h-9 rounded-[12px] bg-card-2 px-3 text-[12.5px] font-[650] text-fg-2 transition-colors hover:text-fg"
             >
@@ -193,6 +206,26 @@ export function AdjustControls({
         <Slider label="Vignette reach" min={0} max={1} step={0.01} defaultValue={0.5} value={value?.vignette?.size ?? 0.5} format={(v) => `${Math.round(v * 100)}%`} onChange={(size) => set({ vignette: { ...value?.vignette, size } })} />
         <Slider label="Sharpen" min={0} max={1} step={0.01} defaultValue={0} value={value?.sharpen ?? 0} format={(v) => `${Math.round(v * 100)}%`} onChange={(sharpen) => set({ sharpen })} />
         <Slider label="Blur" min={0} max={10} step={0.5} defaultValue={0} value={value?.blur ?? 0} format={(v) => `${v}px`} onChange={(blur) => set({ blur })} />
+      </Section>
+
+      <Section title="Cutout" defaultOpen={false}>
+        <p className="text-[12px] leading-snug text-fg-3">A shadow and an outline that follow the subject&apos;s shape. Best on a photo with the background removed.</p>
+        <ColorField
+          label="Shadow colour"
+          value={cutoutFx?.shadow?.color ?? "#000000"}
+          onChange={(color) => setFx({ shadow: { color, blur: cutoutFx?.shadow?.blur ?? 8, dx: cutoutFx?.shadow?.dx ?? 0, dy: cutoutFx?.shadow?.dy ?? 8, opacity: cutoutFx?.shadow?.opacity ?? 0.4 } })}
+        />
+        <Slider label="Shadow blur" min={0} max={20} step={1} defaultValue={0} value={cutoutFx?.shadow?.blur ?? 0} format={(v) => `${v}px`} onChange={(blur) => setFx({ shadow: { color: cutoutFx?.shadow?.color ?? "#000000", blur, dx: cutoutFx?.shadow?.dx ?? 0, dy: cutoutFx?.shadow?.dy ?? 8, opacity: cutoutFx?.shadow?.opacity ?? 0.4 } })} />
+        <Slider label="Shadow offset X" min={-30} max={30} step={1} defaultValue={0} value={cutoutFx?.shadow?.dx ?? 0} format={(v) => `${v}px`} onChange={(dx) => setFx({ shadow: { color: cutoutFx?.shadow?.color ?? "#000000", blur: cutoutFx?.shadow?.blur ?? 8, dx, dy: cutoutFx?.shadow?.dy ?? 8, opacity: cutoutFx?.shadow?.opacity ?? 0.4 } })} />
+        <Slider label="Shadow offset Y" min={-30} max={30} step={1} defaultValue={0} value={cutoutFx?.shadow?.dy ?? 0} format={(v) => `${v}px`} onChange={(dy) => setFx({ shadow: { color: cutoutFx?.shadow?.color ?? "#000000", blur: cutoutFx?.shadow?.blur ?? 8, dx: cutoutFx?.shadow?.dx ?? 0, dy, opacity: cutoutFx?.shadow?.opacity ?? 0.4 } })} />
+        <Slider label="Shadow opacity" min={0} max={1} step={0.05} defaultValue={0} value={cutoutFx?.shadow?.opacity ?? 0} format={(v) => `${Math.round(v * 100)}%`} onChange={(opacity) => setFx({ shadow: { color: cutoutFx?.shadow?.color ?? "#000000", blur: cutoutFx?.shadow?.blur ?? 8, dx: cutoutFx?.shadow?.dx ?? 0, dy: cutoutFx?.shadow?.dy ?? 8, opacity } })} />
+        <ColorField label="Outline colour" value={cutoutFx?.outline?.color ?? "#ffffff"} onChange={(color) => setFx({ outline: { color, width: cutoutFx?.outline?.width ?? 4 } })} />
+        <Slider label="Outline width" min={0} max={12} step={1} defaultValue={0} value={cutoutFx?.outline?.width ?? 0} format={(v) => `${v}px`} onChange={(width) => setFx({ outline: { color: cutoutFx?.outline?.color ?? "#ffffff", width } })} />
+        {cutoutFx && (
+          <button type="button" className="press w-fit text-[13px] text-fg-2 underline" onClick={() => setFx({ shadow: undefined, outline: undefined })}>
+            Clear shadow and outline
+          </button>
+        )}
       </Section>
 
       <Section title="LUT" defaultOpen={false}>

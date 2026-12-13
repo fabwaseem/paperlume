@@ -1,4 +1,4 @@
-import type { AdjustParams } from "./adjust"
+import type { AdjustParams, CutoutFx } from "./adjust"
 import { uid, displayPhotoSrc, type Design, type IconName, type Photo, type TextStyleId } from "./design"
 import { getPath } from "./editor"
 import type { OpenTypeFeatures } from "./fonts"
@@ -201,6 +201,8 @@ export type CanvasElement = {
   crop?: { x: number; y: number; zoom: number }
   /** This image's own adjustments, baked into adjustedSrc. Unset means the image as it is. */
   adjust?: AdjustParams
+  /** A shadow and an outline that follow the subject's shape, baked into adjustedSrc. */
+  cutoutFx?: CutoutFx
   /** The image with its adjustments baked in, a PNG data URL. */
   adjustedSrc?: string
   /** The frame this image is masked to. Unset is the image as it is. */

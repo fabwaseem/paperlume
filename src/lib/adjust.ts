@@ -379,8 +379,124 @@ function applySharpen(data: Uint8ClampedArray, w: number, h: number, amount: num
   }
 }
 
+/** A shadow and an outline that follow the subject's own shape, drawn from its alpha channel. Best on a cutout, where the background is transparent. */
+export type CutoutFx = {
+  shadow?: { color: string; blur: number; dx: number; dy: number; opacity: number }
+  outline?: { color: string; width: number }
+}
+
+/** True when the shadow or the outline would show. */
+export function hasCutoutFx(fx?: CutoutFx): boolean {
+  if (!fx) return false
+  const s = fx.shadow
+  const o = fx.outline
+  return !!((s && s.opacity > 0 && (s.blur > 0 || s.dx !== 0 || s.dy !== 0)) || (o && o.width > 0))
+}
+
+/** A separable box blur of one channel, with a sliding window so a wide blur costs no more than a narrow one. */
+function blurAlpha(alpha: Uint8ClampedArray, w: number, h: number, radius: number): Uint8ClampedArray {
+  if (radius <= 0) return new Uint8ClampedArray(alpha)
+  const tmp = new Float32Array(w * h)
+  const out = new Uint8ClampedArray(w * h)
+  const span = radius * 2 + 1
+  const clampX = (x: number) => Math.min(w - 1, Math.max(0, x))
+  const clampY = (y: number) => Math.min(h - 1, Math.max(0, y))
+  for (let y = 0; y < h; y++) {
+    let sum = 0
+    for (let k = -radius; k <= radius; k++) sum += alpha[y * w + clampX(k)]
+    for (let x = 0; x < w; x++) {
+      tmp[y * w + x] = sum / span
+      sum -= alpha[y * w + clampX(x - radius)]
+      sum += alpha[y * w + clampX(x + radius + 1)]
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let sum = 0
+    for (let k = -radius; k <= radius; k++) sum += tmp[clampY(k) * w + x]
+    for (let y = 0; y < h; y++) {
+      out[y * w + x] = Math.round(sum / span)
+      sum -= tmp[clampY(y - radius) * w + x]
+      sum += tmp[clampY(y + radius + 1) * w + x]
+    }
+  }
+  return out
+}
+
+/** The alpha dilated by a radius: any pixel within that distance of the subject. */
+function dilateAlpha(alpha: Uint8ClampedArray, w: number, h: number, radius: number): Uint8ClampedArray {
+  const blurred = blurAlpha(alpha, w, h, radius)
+  const out = new Uint8ClampedArray(w * h)
+  for (let i = 0; i < w * h; i++) out[i] = blurred[i] > 0 ? 255 : 0
+  return out
+}
+
+/** Paints a coloured mask over an image, compositing properly where it overlaps what is already there. */
+function paintMask(out: ImageData, W: number, H: number, mask: Uint8ClampedArray, mw: number, mh: number, ox: number, oy: number, r: number, g: number, b: number, maxA: number) {
+  for (let y = 0; y < mh; y++) {
+    for (let x = 0; x < mw; x++) {
+      const a = (mask[y * mw + x] / 255) * (maxA / 255)
+      if (a <= 0) continue
+      const dx = x + ox
+      const dy = y + oy
+      if (dx < 0 || dy < 0 || dx >= W || dy >= H) continue
+      const di = (dy * W + dx) * 4
+      const da = out.data[di + 3] / 255
+      const oa = a + da * (1 - a)
+      if (oa <= 0) continue
+      out.data[di] = Math.round((r * a + out.data[di] * da * (1 - a)) / oa)
+      out.data[di + 1] = Math.round((g * a + out.data[di + 1] * da * (1 - a)) / oa)
+      out.data[di + 2] = Math.round((b * a + out.data[di + 2] * da * (1 - a)) / oa)
+      out.data[di + 3] = Math.round(oa * 255)
+    }
+  }
+}
+
+/**
+ * Draws a shadow and an outline that follow the subject's shape, from
+ * its alpha channel, and returns a new image, larger when the shadow or
+ * the outline needs room. The subject is composited on top, so its
+ * soft edges still show the shadow through them.
+ */
+export function applyCutoutFx(image: ImageData, fx: CutoutFx): ImageData {
+  const w = image.width
+  const h = image.height
+  const shadow = fx.shadow
+  const outline = fx.outline
+  const pad = Math.ceil((outline?.width ?? 0) + (shadow ? shadow.blur + Math.max(Math.abs(shadow.dx), Math.abs(shadow.dy)) : 0))
+  const W = w + pad * 2
+  const H = h + pad * 2
+  const out = new ImageData(W, H)
+  const alpha = new Uint8ClampedArray(w * h)
+  for (let i = 0; i < w * h; i++) alpha[i] = image.data[i * 4 + 3]
+  if (outline && outline.width > 0) {
+    const dilated = dilateAlpha(alpha, w, h, Math.round(outline.width))
+    const [r, g, b] = hexRgb(outline.color)
+    paintMask(out, W, H, dilated, w, h, pad, pad, r, g, b, 255)
+  }
+  if (shadow && shadow.opacity > 0 && (shadow.blur > 0 || shadow.dx !== 0 || shadow.dy !== 0)) {
+    const blurred = blurAlpha(alpha, w, h, Math.max(0, Math.round(shadow.blur)))
+    const [r, g, b] = hexRgb(shadow.color)
+    paintMask(out, W, H, blurred, w, h, pad + shadow.dx, pad + shadow.dy, r, g, b, Math.round(shadow.opacity * 255))
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const si = (y * w + x) * 4
+      const di = ((y + pad) * W + (x + pad)) * 4
+      const sa = image.data[si + 3] / 255
+      const da = out.data[di + 3] / 255
+      const oa = sa + da * (1 - sa)
+      if (oa <= 0) continue
+      out.data[di] = Math.round((image.data[si] * sa + out.data[di] * da * (1 - sa)) / oa)
+      out.data[di + 1] = Math.round((image.data[si + 1] * sa + out.data[di + 1] * da * (1 - sa)) / oa)
+      out.data[di + 2] = Math.round((image.data[si + 2] * sa + out.data[di + 2] * da * (1 - sa)) / oa)
+      out.data[di + 3] = Math.round(oa * 255)
+    }
+  }
+  return out
+}
+
 /** Loads an image, applies the adjustments, and returns a PNG data URL. */
-export async function bakeAdjustments(src: string, params: AdjustParams): Promise<string> {
+export async function bakeAdjustments(src: string, params: AdjustParams, cutoutFx?: CutoutFx): Promise<string> {
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const im = new Image()
     im.onload = () => resolve(im)
@@ -396,8 +512,13 @@ export async function bakeAdjustments(src: string, params: AdjustParams): Promis
   const ctx = canvas.getContext("2d")
   if (!ctx) throw new Error("Couldn’t start the adjustment")
   ctx.drawImage(img, 0, 0)
-  const image = ctx.getImageData(0, 0, w, h)
+  let image = ctx.getImageData(0, 0, w, h)
   applyAdjustments(image.data, w, h, params)
+  if (cutoutFx && hasCutoutFx(cutoutFx)) image = applyCutoutFx(image, cutoutFx)
+  if (image.width !== w || image.height !== h) {
+    canvas.width = image.width
+    canvas.height = image.height
+  }
   ctx.putImageData(image, 0, 0)
   return canvas.toDataURL("image/png")
 }
@@ -411,12 +532,12 @@ const bakeGen = new Map<string, number>()
  * never writes. With no adjustments the baked image is cleared at once.
  * The timer lives in the module, so it survives the panel closing.
  */
-export function scheduleBake(key: string, src: string, params: AdjustParams, onBaked: (url: string | undefined) => void): void {
+export function scheduleBake(key: string, src: string, params: AdjustParams, cutoutFx: CutoutFx | undefined, onBaked: (url: string | undefined) => void): void {
   const gen = (bakeGen.get(key) ?? 0) + 1
   bakeGen.set(key, gen)
   const existing = bakeTimers.get(key)
   if (existing) clearTimeout(existing)
-  if (!hasAdjust(params)) {
+  if (!hasAdjust(params) && !hasCutoutFx(cutoutFx)) {
     onBaked(undefined)
     return
   }
@@ -424,7 +545,7 @@ export function scheduleBake(key: string, src: string, params: AdjustParams, onB
     key,
     setTimeout(() => {
       bakeTimers.delete(key)
-      void bakeAdjustments(src, params)
+      void bakeAdjustments(src, params, cutoutFx)
         .then((url) => {
           if (bakeGen.get(key) === gen) onBaked(url)
         })

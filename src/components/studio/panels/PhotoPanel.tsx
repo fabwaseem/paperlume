@@ -1,11 +1,13 @@
 "use client"
 
-import { Circle, ClipboardPaste, FlipHorizontal, ImageUp, Loader2, RotateCcw, Scissors, Shuffle, Sparkles, Trash2 } from "lucide-react"
+import { ArrowUpFromLine, Circle, ClipboardPaste, Eraser, FlipHorizontal, ImageUp, Loader2, RotateCcw, Scissors, Shuffle, Sparkles, Trash2 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { removeBackground } from "@/lib/bg-remove"
 import { displayPhotoSrc, freshPhoto, type Photo, type PhotoShape, type Style } from "@/lib/design"
 import { scheduleBake } from "@/lib/adjust"
+import { eraseRegion } from "@/lib/erase"
 import { imageToDataUrl, randomPhoto } from "@/lib/images"
+import { upscaleImage } from "@/lib/upscale"
 import { useCurrent, useStudio } from "@/lib/store"
 import { toast } from "@/lib/toast"
 import { Button, cx, Label, PanelHeader, Section, Segmented, Slider, Toggle } from "../ui"
@@ -29,6 +31,12 @@ export function PhotoPanel() {
   const [error, setError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
   const [cutStage, setCutStage] = useState<string | null>(null)
+  const [upscaleStage, setUpscaleStage] = useState<string | null>(null)
+  const [erasing, setErasing] = useState(false)
+  const [brush, setBrush] = useState(40)
+  const [hasMask, setHasMask] = useState(false)
+  const eraseCanvas = useRef<HTMLCanvasElement>(null)
+  const painting = useRef(false)
 
   const set = (key: string, patch: Partial<Photo>) => update((d) => Object.assign(d.content.photo, patch), key)
   const setStyle = (key: string, patch: Partial<Style>) => update((d) => Object.assign(d.style, patch), key)
@@ -47,7 +55,7 @@ export function PhotoPanel() {
   // Re-bakes the adjustments for a new photo, or clears the baked image when there is no photo.
   const bakePhoto = (src: string) => {
     if (!src) return set("photo.adjusted", { adjustedSrc: undefined })
-    scheduleBake(`photo-${design.id}`, src, p.adjust ?? {}, (url) => set("photo.adjusted", { adjustedSrc: url }))
+    scheduleBake(`photo-${design.id}`, src, p.adjust ?? {}, p.cutoutFx, (url) => set("photo.adjusted", { adjustedSrc: url }))
   }
 
   const load = async (fn: () => Promise<string>) => {
@@ -60,6 +68,82 @@ export function PhotoPanel() {
       toast("Photo updated", { tone: "success" })
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn’t load that image")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Upscales the photo 4x with a local model, on this device.
+  const upscale = async () => {
+    if (!p.src || busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      const src = await upscaleImage(p.src, (pr) =>
+        setUpscaleStage(pr.stage === "model" ? "Downloading the upscaler…" : pr.total ? `Upscaling… ${pr.done}/${pr.total}` : "Upscaling…"),
+      )
+      set("photo.src", { src, x: 50, y: 35, zoom: 1 })
+      bakePhoto(src)
+      toast("Photo upscaled 4x", { tone: "success" })
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn’t upscale the photo")
+    } finally {
+      setBusy(false)
+      setUpscaleStage(null)
+    }
+  }
+
+  // Paints the erase mask on the overlay canvas.
+  const paintErase = (e: React.PointerEvent) => {
+    const c = eraseCanvas.current
+    if (!c) return
+    const ctx = c.getContext("2d")
+    if (!ctx) return
+    const r = c.getBoundingClientRect()
+    const x = ((e.clientX - r.left) / r.width) * c.width
+    const y = ((e.clientY - r.top) / r.height) * c.height
+    const rad = (brush / r.width) * c.width
+    ctx.fillStyle = "rgba(239, 68, 68, 0.55)"
+    ctx.beginPath()
+    ctx.arc(x, y, rad, 0, Math.PI * 2)
+    ctx.fill()
+    setHasMask(true)
+  }
+
+  const clearErase = () => {
+    const c = eraseCanvas.current
+    if (!c) return
+    c.getContext("2d")?.clearRect(0, 0, c.width, c.height)
+    setHasMask(false)
+  }
+
+  // Fills the painted region in from what is around it, and makes that the photo.
+  const applyErase = async () => {
+    const c = eraseCanvas.current
+    if (!c || !p.src || busy) return
+    const ctx = c.getContext("2d")
+    if (!ctx) return
+    const data = ctx.getImageData(0, 0, c.width, c.height).data
+    const mask = new Uint8Array(c.width * c.height)
+    let any = false
+    for (let i = 0; i < c.width * c.height; i++) {
+      if (data[i * 4 + 3] > 0) {
+        mask[i] = 1
+        any = true
+      }
+    }
+    if (!any) return
+    setBusy(true)
+    setError(null)
+    try {
+      const src = await eraseRegion(p.src, mask, c.width, c.height)
+      set("photo.src", { src, x: 50, y: 35, zoom: 1 })
+      bakePhoto(src)
+      toast("Erased", { tone: "success" })
+      clearErase()
+      setErasing(false)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn’t erase that")
     } finally {
       setBusy(false)
     }
@@ -135,6 +219,24 @@ export function PhotoPanel() {
               <span className="text-[12.5px]">Generated art from your colours</span>
             </div>
           )}
+          {erasing && p.src && (
+            <canvas
+              ref={eraseCanvas}
+              width={480}
+              height={360}
+              className="absolute inset-0 size-full cursor-crosshair touch-none"
+              onPointerDown={(e) => {
+                e.stopPropagation()
+                e.currentTarget.setPointerCapture(e.pointerId)
+                painting.current = true
+                paintErase(e)
+              }}
+              onPointerMove={(e) => painting.current && paintErase(e)}
+              onPointerUp={() => {
+                painting.current = false
+              }}
+            />
+          )}
           {busy && (
             <div className="absolute inset-0 grid place-items-center bg-bg/60 backdrop-blur-sm">
               <Loader2 className="animate-spin" size={22} />
@@ -169,10 +271,43 @@ export function PhotoPanel() {
             <Trash2 size={15} /> Remove
           </Button>
         </div>
-        <Button className="mt-2 w-full" onClick={() => void removeBg()} disabled={!p.src || busy}>
-          <Scissors size={15} /> {cutStage ?? "Remove background"}
-        </Button>
-        <p className="mt-2 text-[12px] leading-snug text-fg-3">Runs on your device, nothing is uploaded. The 4.4 MB cutout model downloads the first time, then it works offline.</p>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <Button onClick={() => void removeBg()} disabled={!p.src || busy}>
+            <Scissors size={15} /> {cutStage ?? "Remove background"}
+          </Button>
+          <Button onClick={() => void upscale()} disabled={!p.src || busy}>
+            <ArrowUpFromLine size={15} /> {upscaleStage ?? "Upscale 4x"}
+          </Button>
+        </div>
+        {erasing ? (
+          <div className="mt-2 grid gap-2">
+            <Slider label="Brush size" min={8} max={120} step={2} defaultValue={40} value={brush} format={(v) => `${v}px`} onChange={setBrush} />
+            <div className="grid grid-cols-3 gap-2">
+              <Button variant="primary" size="sm" onClick={() => void applyErase()} disabled={!hasMask || busy}>
+                Apply erase
+              </Button>
+              <Button size="sm" onClick={clearErase} disabled={!hasMask}>
+                Clear
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  clearErase()
+                  setErasing(false)
+                }}
+              >
+                Done
+              </Button>
+            </div>
+            <p className="text-[12px] leading-snug text-fg-3">Paint over the thing to remove, then Apply. It is filled in from what is around it.</p>
+          </div>
+        ) : (
+          <Button className="mt-2 w-full" onClick={() => setErasing(true)} disabled={!p.src || busy}>
+            <Eraser size={15} /> Erase an object
+          </Button>
+        )}
+        <p className="mt-2 text-[12px] leading-snug text-fg-3">Background removal and upscaling run on your device, nothing is uploaded. The cutout model is 4.4 MB and the upscaler 2.3 MB, both download the first time, then they work offline.</p>
         {error && <p className="mt-2 text-[12.5px] text-red-500">{error}</p>}
         <input
           ref={input}
@@ -255,9 +390,11 @@ export function PhotoPanel() {
             {p.src ? (
               <AdjustControls
                 value={p.adjust}
+                cutoutFx={p.cutoutFx}
                 src={p.src}
                 bakeKey={`photo-${design.id}`}
                 onChange={(adjust) => set("photo.adjust", { adjust })}
+                onCutoutFxChange={(cutoutFx) => set("photo.cutoutFx", { cutoutFx })}
                 onBaked={(url) => set("photo.adjusted", { adjustedSrc: url })}
               />
             ) : (

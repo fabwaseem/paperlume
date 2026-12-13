@@ -1,4 +1,4 @@
-import { dbGetBytes, dbPutBytes } from "./db"
+import { loadOrtSession, type OrtSession } from "./ort"
 
 /**
  * Background removal runs entirely in the browser: U2NetP, a 4.4 MB
@@ -19,8 +19,6 @@ export const BG_MODEL = {
 } as const
 
 const MODEL_KEY = "bg-remove-model"
-const ORT_VERSION = "1.22.0"
-const WASM_PATHS = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`
 
 /** The ImageNet mean and std U2Net was trained with. */
 const MEAN = [0.485, 0.456, 0.406]
@@ -30,9 +28,6 @@ export type BgRemoveStage = "model" | "cutout"
 export type BgRemoveProgress = { stage: BgRemoveStage; provider?: string }
 
 type Ort = typeof import("onnxruntime-web")
-type Session = import("onnxruntime-web").InferenceSession
-
-let sessionPromise: Promise<{ session: Session; provider: string }> | null = null
 
 /** RGBA pixels to the model's NCHW float input, normalized. The pixels must already be 320x320. */
 export function toModelInput(pixels: Uint8ClampedArray): Float32Array {
@@ -70,45 +65,6 @@ export function maskToAlpha(mask: Float32Array, maskW: number, maskH: number, ou
   return out
 }
 
-async function loadModelBytes(): Promise<ArrayBuffer> {
-  const cached = await dbGetBytes(MODEL_KEY).catch(() => null)
-  if (cached) return cached
-  const res = await fetch(BG_MODEL.url)
-  if (!res.ok) throw new Error(`Couldn’t download the cutout model (${res.status})`)
-  const bytes = await res.arrayBuffer()
-  if (bytes.byteLength < 1_000_000) throw new Error("The cutout model download looks incomplete, try again")
-  await dbPutBytes(MODEL_KEY, bytes).catch(() => undefined)
-  return bytes
-}
-
-async function loadSession(): Promise<{ session: Session; provider: string }> {
-  if (!sessionPromise) {
-    sessionPromise = (async () => {
-      const ort: Ort = await import("onnxruntime-web")
-      ort.env.wasm.wasmPaths = WASM_PATHS
-      const bytes = await loadModelBytes()
-      const providers: string[] = []
-      if (typeof navigator !== "undefined" && "gpu" in navigator) providers.push("webgpu")
-      providers.push("wasm")
-      let lastError: unknown = null
-      for (const provider of providers) {
-        try {
-          const session = await ort.InferenceSession.create(bytes, { executionProviders: [provider] })
-          return { session, provider }
-        } catch (e) {
-          lastError = e
-        }
-      }
-      throw lastError instanceof Error ? lastError : new Error("Couldn’t start the cutout model")
-    })()
-    // A failed load must not poison later tries.
-    sessionPromise.catch(() => {
-      sessionPromise = null
-    })
-  }
-  return sessionPromise
-}
-
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image()
@@ -118,7 +74,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
-async function cutout(session: Session, ort: Ort, img: HTMLImageElement): Promise<string> {
+async function cutout(session: OrtSession, ort: Ort, img: HTMLImageElement): Promise<string> {
   const w = img.naturalWidth
   const h = img.naturalHeight
   if (!w || !h) throw new Error("Couldn’t read that image")
@@ -155,9 +111,8 @@ async function cutout(session: Session, ort: Ort, img: HTMLImageElement): Promis
  */
 export async function removeBackground(src: string, onProgress?: (p: BgRemoveProgress) => void): Promise<string> {
   onProgress?.({ stage: "model" })
-  const { session, provider } = await loadSession()
+  const { session, provider, ort } = await loadOrtSession(MODEL_KEY, BG_MODEL.url, 1_000_000, "cutout model")
   onProgress?.({ stage: "cutout", provider })
-  const ort: Ort = await import("onnxruntime-web")
   const img = await loadImage(src)
   return cutout(session, ort, img)
 }

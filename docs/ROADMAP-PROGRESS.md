@@ -3,7 +3,32 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
-## 2026-12-13 — Stage 3, Feature 6: Adjustments
+## 2026-12-13 — Stage 3, Feature 7: Cutout shadows and outlines, object eraser, upscaling
+
+Three image tools, all on the device. A shadow and an outline that follow the subject's shape, an object eraser, and a 4x upscale from a small local model.
+
+The shadow and outline are drawn from the photo's alpha channel, so they hug the subject instead of the photo's rectangle, and they are baked with the adjustments into the same image. The shadow is the alpha blurred, offset and coloured; the outline is the alpha dilated by its width and coloured; the subject is composited on top, so its soft edges still show the shadow through them. Both live in the Adjust panel's Cutout section, for the design photo and for free image elements. They are most useful after background removal, where the background is transparent.
+
+The eraser is a brush in the Photo panel: paint over the thing to remove, then Apply, and it is filled in from the picture around it by diffusion inpainting, seeded from the boundary and averaged inward. It works best on small regions and fairly even backgrounds. It replaces the photo, so undo covers it, and the adjustments re-bake onto the new photo.
+
+The upscaler is Real-ESRGAN General x4v3, 2,452,487 bytes, fetched from Hugging Face on first use and cached in IndexedDB, so later uses work offline. It takes RGB in [0, 1] and returns 4x. The image is run in 256px tiles with a 32px overlap, keeping only each tile's middle so the seams do not show, and the input is capped at 1024px on the long side so the output stays within 4096px. The alpha channel is upscaled with the browser's own scaling and put back, so a cutout stays a cutout.
+
+The model loading is now shared: `src/lib/ort.ts` holds the lazy onnxruntime-web import, the WASM paths, the IndexedDB cache and the WebGPU to WASM fallback, and background removal uses it too.
+
+Verified against the real upscaler, not just the code: in Node, the model loads, takes input `input` [1, 3, H, W] and returns `output` [1, 3, 4H, 4W], a 32x32 input giving a 128x128 output in range. In the browser, a one-off run upscaled a 100x100 photo to a 400x400 PNG end to end. That run is not in the suite, because it needs the model and the runtime WASM from the network.
+
+- New `src/lib/ort.ts`: the shared model loader.
+- New `src/lib/upscale.ts`: the upscaler, the tiling and the alpha handling.
+- New `src/lib/erase.ts`: diffusion inpainting and the erase entry point.
+- `src/lib/adjust.ts`: `CutoutFx`, `applyCutoutFx` (shadow, outline, compositing), and the bake and schedule now take the cutout effects too.
+- `src/lib/design.ts` and `src/lib/elements.ts`: `cutoutFx` on the photo and on a free image element.
+- `src/components/studio/adjust-ui.tsx`: the Cutout section in the Adjust controls.
+- `src/components/studio/panels/PhotoPanel.tsx`: the Upscale 4x button, the erase mode with its brush and overlay canvas, and the re-bake when the photo changes.
+- `src/lib/bg-remove.ts`: now uses the shared loader; the cutout error message is unchanged.
+- New `tests/cutout.spec.ts` (9 tests): the outline following the subject, the shadow offset and behind it, the cutout-effect detection, inpainting filling from the neighbours and blending across a boundary, the tile layout, the panel offering upscaling and erasing with a Cutout section, a missing upscaler failing in the open, and painting and applying the erase changing the photo.
+- New `tests/fixtures/two-tone.png`: a two-colour photo for the eraser test.
+
+Verification: `tsc` clean, lint clean, `pnpm build` clean, all 9 new tests pass, and the full suite passes (198 tests, including the 126 visual baselines unchanged).
 
 A photo can now be graded like in a photo editor: curves, levels, HSL, white balance, vignette, sharpen and blur, LUTs and duotone, plus eight named presets. The controls live in an Adjust section in the Photo panel and in an Adjust popover on a free image element's toolbar, and the same panel serves both.
 

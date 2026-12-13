@@ -1267,9 +1267,11 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
           <div className="p-3.5">
             <AdjustControls
               value={el.adjust}
+              cutoutFx={el.cutoutFx}
               src={resolvePhoto(el, design).src}
               bakeKey={`el-${id}`}
               onChange={(adjust) => setElField({ adjust }, `el-adjust:${id}`)}
+              onCutoutFxChange={(cutoutFx) => setElField({ cutoutFx }, `el-adjust:${id}`)}
               onBaked={(url) => setElField({ adjustedSrc: url }, `el-adjust:${id}`)}
             />
           </div>

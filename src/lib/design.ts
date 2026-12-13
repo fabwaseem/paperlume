@@ -1,5 +1,5 @@
 import type { CustomSize } from "./formats"
-import type { AdjustParams } from "./adjust"
+import type { AdjustParams, CutoutFx } from "./adjust"
 import type { CanvasElement } from "./elements"
 import type { OpenTypeFeatures } from "./fonts"
 import type { TextEffect } from "./text-effects"
@@ -45,6 +45,8 @@ export type Photo = {
   saturate: number
   /** Curves, levels, HSL and the rest, baked into adjustedSrc. Unset means the photo as it is. */
   adjust?: AdjustParams
+  /** A shadow and an outline that follow the subject's shape, baked into adjustedSrc. Best on a cutout. */
+  cutoutFx?: CutoutFx
   /** The photo with its adjustments baked in, a PNG data URL. */
   adjustedSrc?: string
 }
