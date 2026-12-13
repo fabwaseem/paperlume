@@ -7,6 +7,10 @@ import { TEMPLATES } from "@/templates/registry"
  * rendered once, cached, and only made near the viewport, on idle.
  */
 
+// The scroll walk plus the drain poll below need more than the 30s
+// default: the walk alone is 12s on a 64-card list.
+test.setTimeout(120_000)
+
 // First-load JavaScript, measured at 235 KB on 2026-12-12. The budget
 // leaves room for growth without letting the bundle creep.
 const JS_BUDGET_BYTES = 400_000
@@ -53,13 +57,15 @@ test("first-load JavaScript stays inside the budget", async ({ page }) => {
 async function scrollThroughTemplates(page: Page) {
   // A jump to the bottom skips the middle cards, so they never come into
   // view; walk down in small steps so every card passes the viewport.
-  // Ten steps moves about two rows at a time on a 38-card list, inside the
-  // 200px margin that starts a thumbnail rendering.
-  for (let i = 1; i <= 10; i++) {
+  // Twenty-four steps moves about two rows at a time on a 164-card list,
+  // inside the 200px margin that starts a thumbnail rendering. The wait
+  // only needs to let the observer fire; the renders drain on idle
+  // afterwards, while the test polls for them.
+  for (let i = 1; i <= 24; i++) {
     await page.locator("aside").evaluate((el, f) => {
       el.scrollTop = el.scrollHeight * f
-    }, i / 10)
-    await page.waitForTimeout(1200)
+    }, i / 24)
+    await page.waitForTimeout(500)
   }
 }
 

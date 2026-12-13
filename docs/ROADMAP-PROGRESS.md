@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-13 — Stage 4, Feature 8: seasonal packs, the year round
+
+Twelve more seasonal templates, so the "This month" shelf always has something: Valentine's Day (February), Ramadan (February and March), Eid Mubarak (March), Holi (March), St Patrick's Day (March), Mother's Day (May), Father's Day (June), Summer Sale (June and July), Diwali (October and November), Thanksgiving (November), Cyber Monday (November) and Christmas (December). Together with the four from the first seasonal shelf, the catalogue now has 16 seasonal templates and 64 in all. Holiday dates are the 2026 ones (Holi 4 March, Mother's Day 10 May, Father's Day 21 June, Diwali 8 November, Thanksgiving 26 November, Cyber Monday 30 November); Eid carries no fixed date since it depends on the moon sighting. April stays empty, as the stage4 spec asserts.
+
+- 12 new template folders under `src/templates/flyer` and `src/templates/post`, each a hand-laid-out tree with its own palette and copy, registered in `src/templates/registry.ts`.
+- Each new template declares two formats (its kind's default plus one more), so the visual catalogue grows by 24 combinations, to 418.
+- `tests/perf.spec.ts`: the template-list scroll walk now takes 24 steps instead of 10, so every card still passes the viewport on a 164-card list.
+- `tests/visual.spec.ts`: the catalogue count is now 64 templates and 418 combinations, with 24 new baselines, each inspected by eye. The per-kind timeout is now 15 minutes, since the flyer test alone shoots 268 combinations.
+
+Verification: `tsc` clean, lint clean, `pnpm build` clean, full suite green (270 tests, including the 418 visual baselines).
+
 ## 2026-12-13 — Visual baselines regenerated for the 52-template catalogue
 
 The Linux baselines for the 14 new templates and the new sizes are now generated in this environment: 127 new shots, 394 combinations in all, and none of the old baselines changed. Every new template and size was checked by eye before committing: business card, certificate, invitation, sticker sheet, menu, logo mark, the four seasonal templates, presentation, LinkedIn banner, email header and the Pinterest pin, plus older templates at the new menu and logo sizes. All show their own words with nothing clipped and nothing blank; the photo placeholders are the usual silhouettes. One pattern worth knowing: flyer templates at the tall menu size leave a gap of empty space between the content and the bottom-pinned footer, the same for old and new templates, so the shots record the current layout as it is.

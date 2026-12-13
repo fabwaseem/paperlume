@@ -44,7 +44,24 @@ test("categories list only packs with templates", () => {
   ])
   expect(templatesOfCategory("general").length).toBe(21)
   expect(templatesOfCategory("restaurant").map((t) => t.id)).toEqual(["bistro", "daily-special", "menu"])
-  expect(templatesOfCategory("seasonal").map((t) => t.id)).toEqual(["black-friday", "halloween", "back-to-school", "new-year"])
+  expect(templatesOfCategory("seasonal").map((t) => t.id)).toEqual([
+    "black-friday",
+    "halloween",
+    "back-to-school",
+    "new-year",
+    "valentines",
+    "ramadan",
+    "eid",
+    "holi",
+    "st-patricks",
+    "mothers-day",
+    "fathers-day",
+    "summer-sale",
+    "diwali",
+    "thanksgiving",
+    "cyber-monday",
+    "christmas",
+  ])
 })
 
 test("a template is new for 30 days after it was added", () => {

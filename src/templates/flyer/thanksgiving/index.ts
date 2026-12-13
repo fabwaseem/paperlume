@@ -1,0 +1,56 @@
+import { defineTemplate } from "../../types"
+import { boundText, photo, pin, shape, text } from "../../tree"
+
+/** Thanksgiving: a warm flyer led by a statement, with the evening as four steps. */
+export default defineTemplate({
+  id: "thanksgiving",
+  name: "Thanksgiving",
+  kind: "flyer",
+  description: "A warm Thanksgiving flyer for a family dinner, course by course",
+  style: { accent: "#b45309", accent2: "#166534", paper: "#fffbeb", ink: "#451a03", headingFont: "fraunces", bodyFont: "inter" },
+  sections: ["statement", "photo", "steps", "cta", "contact"],
+  category: "seasonal",
+  months: [11],
+  tags: ["thanksgiving", "november", "turkey", "family dinner", "autumn", "seasonal"],
+  addedAt: "2026-12-13",
+  formats: ["flyer-4x5", "ig-34"],
+  sampleContent: {
+    brand: { name: "The Harvest Table", role: "Family restaurant, Islamabad", logo: "" },
+    headline: { lead: "Grateful hearts,", accent: "full plates." },
+    statement: { lead: "Grateful hearts,", accent: "full plates." },
+    lede: "Turkey, pumpkin pie and the people you love most, all at one table.",
+    badge: "26 November",
+    stepsTitle: "The evening",
+    steps: [
+      { title: "4 pm, doors open", body: "Cider and canapes while the turkey rests." },
+      { title: "6 pm, dinner", body: "Turkey, stuffing, cranberry and roast vegetables." },
+      { title: "8 pm, pie", body: "Pumpkin pie, coffee and a toast to the year." },
+      { title: "All night, games", body: "Board games and stories by the fire till late." },
+    ],
+    cta: { title: "Reserve your table", body: "Thanksgiving dinner on 26 November.", button: "Reserve a table" },
+    contact: { website: "harvesttable.pk", email: "", phone: "+92 300 1239876" },
+  },
+  tree: [
+    boundText("thanksgiving-brand", { x: 72, y: 64, w: 700, h: 44 }, "brand.name", { size: 30, weight: 700 }),
+    text("thanksgiving-date", { x: 800, y: 72, w: 328, h: 40 }, "THANKSGIVING", { size: 26, weight: 800, tracking: 0.14, align: "right", color: "var(--accent)" }),
+    boundText("thanksgiving-lead", { x: 72, y: 150, w: 1056, h: 112 }, "statement.lead", { size: 80, weight: 800 }),
+    boundText("thanksgiving-accent", { x: 72, y: 262, w: 1056, h: 112 }, "statement.accent", { size: 80, weight: 800, italic: true, color: "var(--accent)" }),
+    boundText("thanksgiving-lede", { x: 72, y: 400, w: 1056, h: 80 }, "lede", { size: 28, leading: 1.45 }),
+    photo("thanksgiving-photo", { x: 72, y: 500, w: 1056, h: 400 }, "rounded"),
+    boundText("thanksgiving-steps", { x: 72, y: 940, w: 1056, h: 44 }, "stepsTitle", { size: 32, weight: 700 }),
+    boundText("thanksgiving-step-0", { x: 72, y: 996, w: 500, h: 40 }, "steps.0.title", { size: 28, weight: 700 }),
+    boundText("thanksgiving-step-0b", { x: 72, y: 1036, w: 500, h: 72 }, "steps.0.body", { size: 22 }),
+    boundText("thanksgiving-step-1", { x: 640, y: 996, w: 488, h: 40 }, "steps.1.title", { size: 28, weight: 700 }),
+    boundText("thanksgiving-step-1b", { x: 640, y: 1036, w: 488, h: 72 }, "steps.1.body", { size: 22 }),
+    boundText("thanksgiving-step-2", { x: 72, y: 1120, w: 500, h: 40 }, "steps.2.title", { size: 28, weight: 700 }),
+    boundText("thanksgiving-step-2b", { x: 72, y: 1160, w: 500, h: 72 }, "steps.2.body", { size: 22 }),
+    boundText("thanksgiving-step-3", { x: 640, y: 1120, w: 488, h: 40 }, "steps.3.title", { size: 28, weight: 700 }),
+    boundText("thanksgiving-step-3b", { x: 640, y: 1160, w: 488, h: 72 }, "steps.3.body", { size: 22 }),
+    pin(shape("thanksgiving-cta-bg", { x: 72, y: 1330, w: 340, h: 84 }, "rect", { fill: "var(--accent)", radius: 42 }), { left: true, bottom: true }),
+    pin(boundText("thanksgiving-cta", { x: 72, y: 1352, w: 340, h: 44 }, "cta.button", { size: 30, weight: 700, color: "var(--on-accent)", align: "center" }), {
+      left: true,
+      bottom: true,
+    }),
+    pin(boundText("thanksgiving-phone", { x: 440, y: 1352, w: 500, h: 44 }, "contact.phone", { size: 26 }), { left: true, bottom: true }),
+  ],
+})

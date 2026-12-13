@@ -41,11 +41,23 @@ import certificate from "./card/certificate"
 import invitation from "./card/invitation"
 import stickerSheet from "./card/sticker-sheet"
 import blackFriday from "./flyer/black-friday"
+import christmas from "./flyer/christmas"
+import diwali from "./flyer/diwali"
+import eid from "./flyer/eid"
+import holi from "./flyer/holi"
 import menu from "./flyer/menu"
 import pinterestPin from "./flyer/pinterest"
+import ramadan from "./flyer/ramadan"
+import summerSale from "./flyer/summer-sale"
+import thanksgiving from "./flyer/thanksgiving"
+import valentines from "./flyer/valentines"
 import backToSchool from "./post/back-to-school"
+import cyberMonday from "./post/cyber-monday"
+import fathersDay from "./post/fathers-day"
 import halloween from "./post/halloween"
 import logoMark from "./post/logo"
+import mothersDay from "./post/mothers-day"
+import stPatricks from "./post/st-patricks"
 import newYear from "./story/new-year"
 import emailHeader from "./wide/email-header"
 import linkedin from "./wide/linkedin"
@@ -113,6 +125,19 @@ export const TEMPLATES: TemplateDef[] = [
   halloween,
   backToSchool,
   newYear,
+  // Seasonal packs: the year round, so "This month" always has something.
+  valentines,
+  ramadan,
+  eid,
+  holi,
+  stPatricks,
+  mothersDay,
+  fathersDay,
+  summerSale,
+  diwali,
+  thanksgiving,
+  cyberMonday,
+  christmas,
 ]
 
 const byId = new Map(TEMPLATES.map((t) => [t.id, t]))
