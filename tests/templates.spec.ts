@@ -23,7 +23,7 @@ test("search matches names, descriptions, tags and categories", () => {
   expect(searchTemplates("checklist").map((t) => t.id)).toContain("post-checklist")
   expect(searchTemplates("typography").map((t) => t.id)).toContain("post-quote")
   expect(searchTemplates("general").length).toBe(templatesOfCategory("general").length)
-  expect(searchTemplates("restaurant").map((t) => t.id)).toEqual(["bistro", "daily-special"])
+  expect(searchTemplates("restaurant").map((t) => t.id)).toEqual(["bistro", "daily-special", "menu"])
   expect(searchTemplates("zzz-no-such-tag")).toHaveLength(0)
 })
 
@@ -40,9 +40,11 @@ test("categories list only packs with templates", () => {
     "creator",
     "wedding",
     "nonprofit",
+    "seasonal",
   ])
-  expect(templatesOfCategory("general").length).toBe(18)
-  expect(templatesOfCategory("restaurant").map((t) => t.id)).toEqual(["bistro", "daily-special"])
+  expect(templatesOfCategory("general").length).toBe(21)
+  expect(templatesOfCategory("restaurant").map((t) => t.id)).toEqual(["bistro", "daily-special", "menu"])
+  expect(templatesOfCategory("seasonal").map((t) => t.id)).toEqual(["black-friday", "halloween", "back-to-school", "new-year"])
 })
 
 test("a template is new for 30 days after it was added", () => {

@@ -1,12 +1,12 @@
 import { expect, test, type Page } from "@playwright/test"
 import { FORMATS } from "@/lib/formats"
-import { KINDS, type Kind } from "@/templates/types"
+import { KINDS, templateFormats, type Kind } from "@/templates/types"
 import { TEMPLATES, templatesOf } from "@/templates/registry"
 
 /**
  * Visual regression: every template at every size its kind allows, through
  * the real editor (switch template, switch size, photograph the canvas).
- * 267 combinations in total.
+ * 394 combinations in total (each template at the sizes it is built for).
  *
  * Google Fonts are blocked here on purpose: the sandbox has no route to
  * them, and a baseline made with fallback type must match a run made with
@@ -45,7 +45,8 @@ async function pickTemplate(page: Page, name: string) {
 
 async function pickFormat(page: Page, label: string) {
   await page.getByTitle("Size (6)").click()
-  const card = page.locator("aside").getByRole("button", { name: new RegExp(`^${escapeRegExp(label)}`) }).first()
+  // "Business card" must not pick "Business card (portrait)", which starts the same way.
+  const card = page.locator("aside").getByRole("button", { name: new RegExp(`^${escapeRegExp(label)}(?! \\()`) }).first()
   await card.click()
   await expect(card).toHaveAttribute("aria-pressed", "true", { timeout: 5000 })
 }
@@ -63,19 +64,19 @@ for (const kind of Object.keys(KINDS) as Kind[]) {
     await waitForStudio(page)
     for (const t of templatesOf(kind)) {
       await pickTemplate(page, t.name)
-      for (const formatId of KINDS[kind].formats) {
+      for (const formatId of templateFormats(t)) {
         const format = FORMATS.find((f) => f.id === formatId)!
         await pickFormat(page, format.label)
         await shoot(page, t.id, format.id)
       }
     }
     // The loop above proves the count; keep it visible in the output.
-    expect(templatesOf(kind).length * KINDS[kind].formats.length).toBeGreaterThan(0)
+    expect(templatesOf(kind).length).toBeGreaterThan(0)
   })
 }
 
 test("the catalogue is fully covered", () => {
-  const combos = TEMPLATES.reduce((n, t) => n + KINDS[t.kind].formats.length, 0)
-  expect(TEMPLATES.length).toBe(38)
-  expect(combos).toBe(267)
+  const combos = TEMPLATES.reduce((n, t) => n + templateFormats(t).length, 0)
+  expect(TEMPLATES.length).toBe(52)
+  expect(combos).toBe(394)
 })

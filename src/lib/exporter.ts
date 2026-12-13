@@ -4,16 +4,19 @@ import type { Design } from "./design"
 import { ensureFont } from "./fonts"
 import { BASE_WIDTH, baseHeight, formatOf, sizeMm } from "./formats"
 import { buildAltText, effectiveAltText, embedAltText, svgWithAlt } from "./alttext"
+import { pageCount, pageDesign } from "./pages"
+import { cells, cutMarks, impose, type SheetPaper } from "./sheets"
 
-export type ExportType = "png" | "jpg" | "webp" | "svg" | "pdf" | "print"
+export type ExportType = "png" | "jpg" | "webp" | "svg" | "pdf" | "print" | "sheet"
 
 export const EXPORT_TYPES: { id: ExportType; label: string; hint: string }[] = [
   { id: "png", label: "PNG", hint: "Sharp, lossless. Best for social and screens" },
   { id: "jpg", label: "JPG", hint: "Smaller files, adjustable quality" },
   { id: "webp", label: "WebP", hint: "Smallest files for the web" },
-  { id: "pdf", label: "PDF", hint: "One page at the exact print size" },
+  { id: "pdf", label: "PDF", hint: "One page per design page, at the exact print size" },
   { id: "print", label: "Vector PDF", hint: "Selectable text via the print dialog" },
   { id: "svg", label: "SVG", hint: "Live text, fonts embedded. For browsers and the web" },
+  { id: "sheet", label: "Sheet PDF", hint: "Copies on A4 or Letter, with cut marks" },
 ]
 
 export type ExportOptions = {
@@ -31,6 +34,8 @@ export type ExportOptions = {
   marks?: boolean
   /** Description embedded in the exported file. Empty means generated from the design. */
   altText?: string
+  /** Sheet PDF only: the paper, and the gap and margin in millimetres. */
+  sheet?: { paper: SheetPaper; gap: number; margin: number }
 }
 
 const MIME: Record<"png" | "jpg" | "webp", string> = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" }
@@ -149,7 +154,7 @@ export function download(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-const ext: Record<ExportType, string> = { png: "png", jpg: "jpg", webp: "webp", svg: "svg", pdf: "pdf", print: "pdf" }
+const ext: Record<ExportType, string> = { png: "png", jpg: "jpg", webp: "webp", svg: "svg", pdf: "pdf", print: "pdf", sheet: "pdf" }
 
 export const fileNameFor = (name: string) =>
   name
@@ -183,6 +188,12 @@ export async function exportDesign(node: HTMLElement, design: Design, o: ExportO
     return out.size
   }
 
+  if (o.type === "sheet") {
+    const out = await buildSheet(node, design, o, onProgress)
+    download(out, filename)
+    return out.size
+  }
+
   const blob = await render(node, design, o, o.type, onProgress)
   download(blob, filename)
   return blob.size
@@ -191,37 +202,111 @@ export async function exportDesign(node: HTMLElement, design: Design, o: ExportO
 const BLEED_MM = 3
 const SLUG_MM = 9
 
+/**
+ * One PDF page per design page, each a rendered image at the exact print
+ * size. A single-page design gives a one-page PDF, as before; a multi-page
+ * design (a double-sided card, a booklet) gives one page for each of its pages.
+ */
 async function buildPdf(node: HTMLElement, design: Design, o: ExportOptions, onProgress?: (p: number) => void) {
-  let blob = await render(node, design, o, "jpg", onProgress)
   const { jsPDF } = await import("jspdf")
   const mm = sizeMm(formatOf(design))
   const bleed = o.bleed ? BLEED_MM : 0
   const slug = o.marks ? SLUG_MM : 0
-  if (bleed) blob = await extendEdges(blob, Math.round((bleed / mm.w) * o.width), o.quality)
   const pageW = mm.w + 2 * (bleed + slug)
   const pageH = mm.h + 2 * (bleed + slug)
-  const pdf = new jsPDF({ unit: "mm", format: [pageW, pageH], orientation: pageH >= pageW ? "portrait" : "landscape", compress: true })
-  pdf.addImage(new Uint8Array(await blob.arrayBuffer()), "JPEG", slug, slug, mm.w + 2 * bleed, mm.h + 2 * bleed, undefined, "FAST")
-  if (o.marks) {
-    // Crop marks sit in the slug, 1 mm clear of the bleed, lined up with the trim.
-    pdf.setDrawColor(0, 0, 0)
-    pdf.setLineWidth(0.1)
-    const x0 = slug + bleed
-    const y0 = slug + bleed
-    const x1 = x0 + mm.w
-    const y1 = y0 + mm.h
-    const gap = bleed + 1
-    const len = slug - 2
-    for (const x of [x0, x1]) {
-      pdf.line(x, y0 - gap, x, y0 - gap - len)
-      pdf.line(x, y1 + gap, x, y1 + gap + len)
-    }
-    for (const y of [y0, y1]) {
-      pdf.line(x0 - gap, y, x0 - gap - len, y)
-      pdf.line(x1 + gap, y, x1 + gap + len, y)
+  const orientation = pageH >= pageW ? "portrait" : "landscape"
+  const count = pageCount(design)
+  const pdf = new jsPDF({ unit: "mm", format: [pageW, pageH], orientation, compress: true })
+
+  for (let i = 0; i < count; i++) {
+    let blob =
+      count === 1
+        ? await render(node, design, o, "jpg", onProgress)
+        : await renderPage(design, i, o, (p) => onProgress?.((i + p) / count))
+    if (bleed) blob = await extendEdges(blob, Math.round((bleed / mm.w) * o.width), o.quality)
+    if (i > 0) pdf.addPage([pageW, pageH], orientation)
+    pdf.addImage(new Uint8Array(await blob.arrayBuffer()), "JPEG", slug, slug, mm.w + 2 * bleed, mm.h + 2 * bleed, undefined, "FAST")
+    if (o.marks) {
+      // Crop marks sit in the slug, 1 mm clear of the bleed, lined up with the trim.
+      pdf.setDrawColor(0, 0, 0)
+      pdf.setLineWidth(0.1)
+      const x0 = slug + bleed
+      const y0 = slug + bleed
+      const x1 = x0 + mm.w
+      const y1 = y0 + mm.h
+      const gap = bleed + 1
+      const len = slug - 2
+      for (const x of [x0, x1]) {
+        pdf.line(x, y0 - gap, x, y0 - gap - len)
+        pdf.line(x, y1 + gap, x, y1 + gap + len)
+      }
+      for (const y of [y0, y1]) {
+        pdf.line(x0 - gap, y, x0 - gap - len, y)
+        pdf.line(x1 + gap, y, x1 + gap + len, y)
+      }
     }
   }
   pdf.setProperties({ title: design.name, subject: o.altText?.trim() ? o.altText : buildAltText(design, node), creator: "Paperlume" })
+  return pdf.output("blob")
+}
+
+/** Renders one page of a multi-page design off-screen. */
+async function renderPage(design: Design, i: number, o: ExportOptions, onProgress?: (p: number) => void) {
+  const { withOffscreen } = await import("@/components/studio/offscreen")
+  const page = pageDesign(design, i)
+  return withOffscreen(page, (n) => render(n, page, o, "jpg", onProgress))
+}
+
+/** Renders every page of a design to an image, in order. */
+export async function renderPages(design: Design, type: "png" | "jpg" | "webp", width: number, quality = 0.92, altText?: string, onProgress?: (p: number) => void) {
+  const { withOffscreen } = await import("@/components/studio/offscreen")
+  const out: Blob[] = []
+  const count = pageCount(design)
+  for (let i = 0; i < count; i++) {
+    const page = pageDesign(design, i)
+    out.push(await withOffscreen(page, (n) => renderBlob(n, page, type, width, quality, altText)))
+    onProgress?.((i + 1) / count)
+  }
+  return out
+}
+
+/** Cuts a wide image into equal slides, left to right: a carousel panorama's seamless slides. */
+export async function sliceImage(blob: Blob, slides: number): Promise<Blob[]> {
+  const bmp = await createImageBitmap(blob)
+  const out: Blob[] = []
+  for (let i = 0; i < slides; i++) {
+    const sx = Math.round((i * bmp.width) / slides)
+    const sw = Math.round(((i + 1) * bmp.width) / slides) - sx
+    const c = Object.assign(document.createElement("canvas"), { width: sw, height: bmp.height })
+    c.getContext("2d")!.drawImage(bmp, sx, 0, sw, bmp.height, 0, 0, sw, bmp.height)
+    out.push(await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Couldn’t cut the slides"))), "image/png")))
+  }
+  bmp.close()
+  return out
+}
+
+/**
+ * N-up sheet: the design repeated on A4 or Letter, centred, with optional
+ * cut marks in the gaps. The design is drawn once and placed many times.
+ */
+async function buildSheet(node: HTMLElement, design: Design, o: ExportOptions, onProgress?: (p: number) => void) {
+  const sheet = o.sheet ?? { paper: "a4" as const, gap: 4, margin: 8 }
+  const { jsPDF } = await import("jspdf")
+  const item = sizeMm(formatOf(design))
+  const gap = o.marks ? Math.max(sheet.gap, 3) : sheet.gap
+  const imp = impose(sheet.paper, item, sheet.margin, gap)
+  if (imp.count < 1) throw new Error("This design is bigger than the sheet. Pick a smaller size, or a larger paper.")
+  const blob = await render(node, design, o, "jpg", onProgress)
+  const pdf = new jsPDF({ unit: "mm", format: [imp.pageW, imp.pageH], orientation: imp.landscape ? "landscape" : "portrait", compress: true })
+  const data = new Uint8Array(await blob.arrayBuffer())
+  const spots = cells(imp, item)
+  for (const c of spots) pdf.addImage(data, "JPEG", c.x, c.y, item.w, item.h, "paperlume-item", "FAST")
+  if (o.marks) {
+    pdf.setDrawColor(0, 0, 0)
+    pdf.setLineWidth(0.1)
+    for (const c of spots) for (const [x1, y1, x2, y2] of cutMarks(c, item, gap)) pdf.line(x1, y1, x2, y2)
+  }
+  pdf.setProperties({ title: `${design.name} (${imp.count} per sheet)`, subject: o.altText?.trim() ? o.altText : buildAltText(design, node), creator: "Paperlume" })
   return pdf.output("blob")
 }
 

@@ -99,13 +99,13 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 | Feature | Effort |
 |---|---|
 | Template system v2: templates written as element trees, with categories, tags, search, a "new" badge, favourites (done 2026-12-13) | M |
-| Grow from 16 to 150+ templates across industry packs: restaurant, real estate, fitness, events, education, retail, SaaS, creator, wedding, nonprofit (in progress: first batch of 20 templates pushed 2026-12-13, two per pack; 38 templates in all) | XL, ongoing |
-| New kinds: business card, A4/Letter poster, menu, certificate, invitation, LinkedIn banner, Pinterest pin, email header, presentation slide, logo, sticker sheet | L |
-| Magic resize v2: one design, many sizes, linked, with per-size overrides that survive edits | L |
-| Multi-page designs: carousels (with a seamless panorama across pages), double-sided print, multi-page PDF | L |
-| Label, card and sticker sheets (N-up imposition onto A4/Letter with cut marks) | M |
-| Save your own design as a template, a local "My templates" shelf, start from a blank page | S |
-| Seasonal and dated packs (holidays, sales, back to school) with a "this month" shelf | M, ongoing |
+| Grow from 16 to 150+ templates across industry packs: restaurant, real estate, fitness, events, education, retail, SaaS, creator, wedding, nonprofit (in progress: 52 templates in all, 36 added so far: 20 in the industry packs, 14 in the new kinds and the seasonal shelf, two more) | XL, ongoing |
+| New kinds: business card, A4/Letter poster, menu, certificate, invitation, LinkedIn banner, Pinterest pin, email header, presentation slide, logo, sticker sheet (done 2026-12-13) | L |
+| Magic resize v2: one design, many sizes, linked, with per-size overrides that survive edits (done 2026-12-13) | L |
+| Multi-page designs: carousels (with a seamless panorama across pages), double-sided print, multi-page PDF (done 2026-12-13) | L |
+| Label, card and sticker sheets (N-up imposition onto A4/Letter with cut marks) (done 2026-12-13) | M |
+| Save your own design as a template, a local "My templates" shelf, start from a blank page (done 2026-12-13) | S |
+| Seasonal and dated packs (holidays, sales, back to school) with a "this month" shelf (the shelf and four dated templates done 2026-12-13; more packs ongoing) | M, ongoing |
 
 ---
 

@@ -34,6 +34,7 @@ import { warmFonts } from "@/lib/fonts"
 import { useFontLibrary } from "@/lib/font-library"
 import { useAssets } from "@/lib/assets"
 import { useBrands } from "@/lib/brands"
+import { useMyTemplates } from "@/lib/my-templates"
 import { onIdle } from "@/lib/idle"
 import { useInstall, useOnline, useServiceWorker } from "@/lib/pwa"
 import { useCurrent, useSaveState, useStudio } from "@/lib/store"
@@ -56,6 +57,7 @@ import { SizePanel } from "./panels/SizePanel"
 import { StylePanel } from "./panels/StylePanel"
 import { TemplatesPanel } from "./panels/TemplatesPanel"
 import { TextPanel } from "./panels/TextPanel"
+import { PagesBar } from "./pages-ui"
 import { Stage } from "./Stage"
 import { Toaster } from "./Toaster"
 import { Button, cx, justClosed, Modal, Popover, Segmented } from "./ui"
@@ -103,6 +105,8 @@ export function Studio() {
     void useAssets.getState().load()
     // The brand kits, so the active one is there when the panel opens.
     void useBrands.getState().load()
+    // The templates the person saved, so they are in the catalogue before any design needs them.
+    void useMyTemplates.getState().load()
   }, [])
   useServiceWorker()
   useEffect(() => {
@@ -472,7 +476,10 @@ function Workspace() {
           </div>
         </aside>
 
-        <Stage design={design} zoom={zoom} onFit={onFit} onZoom={zoomTo} onFitRequest={fitNow} canvasRef={canvas} padding={phone ? 20 : 48} />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <Stage design={design} zoom={zoom} onFit={onFit} onZoom={zoomTo} onFitRequest={fitNow} canvasRef={canvas} padding={phone ? 20 : 48} />
+          <PagesBar />
+        </div>
 
         <EditHint phone={phone} />
         <SelectionToolbar

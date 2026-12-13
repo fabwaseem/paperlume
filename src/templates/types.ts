@@ -6,24 +6,31 @@ import type { CanvasElement } from "@/lib/elements"
  * What a template is for. Each kind owns a set of output formats; a template
  * declares its kind and can be exported at any of that kind's sizes.
  */
-export type Kind = "flyer" | "post" | "story" | "wide"
+export type Kind = "flyer" | "post" | "story" | "wide" | "card"
 
 export const KINDS: Record<Kind, { label: string; short: string; blurb: string; formats: string[]; defaultFormat: string }> = {
   flyer: {
     label: "Flyers & posters",
     short: "Flyers",
     blurb: "Print and digital, portrait",
-    formats: ["flyer-4x5", "a4", "letter", "a5", "a3", "a6", "dl", "half-letter", "legal", "tabloid", "ig-34", "pinterest"],
+    formats: ["flyer-4x5", "a4", "a3", "a2", "letter", "a5", "a6", "dl", "menu", "half-letter", "legal", "tabloid", "ig-34", "pinterest"],
     defaultFormat: "flyer-4x5",
   },
-  post: { label: "Social posts", short: "Posts", blurb: "Feed posts for any network", formats: ["ig-square", "ig-post", "ig-34"], defaultFormat: "ig-square" },
+  post: { label: "Social posts", short: "Posts", blurb: "Feed posts for any network", formats: ["ig-square", "ig-post", "ig-34", "logo"], defaultFormat: "ig-square" },
   story: { label: "Stories", short: "Stories", blurb: "Full-screen vertical", formats: ["ig-story", "tiktok", "phone"], defaultFormat: "ig-story" },
   wide: {
     label: "Banners & covers",
     short: "Banners",
     blurb: "Thumbnails, headers, slides",
-    formats: ["youtube", "slide", "og", "x-post", "x-header", "linkedin-banner"],
+    formats: ["youtube", "slide", "slide-4x3", "email-header", "og", "x-post", "x-header", "linkedin-banner"],
     defaultFormat: "youtube",
+  },
+  card: {
+    label: "Cards & invites",
+    short: "Cards",
+    blurb: "Business cards, invites, certificates, sheets",
+    formats: ["business-card", "business-card-portrait", "invitation-5x7", "a6", "label-address", "label-round", "certificate", "sticker-sheet"],
+    defaultFormat: "business-card",
   },
 }
 
@@ -54,6 +61,14 @@ export type TemplateDef = {
   description: string
   /** The template's own look; the person can change any of it. */
   style: Partial<Style>
+  /** The format a fresh design starts at. Defaults to the kind's own. */
+  format?: string
+  /**
+   * The sizes this layout is built for, when that is fewer than its kind's.
+   * The Size panel lists these first; every other size stays available
+   * under "Other sizes".
+   */
+  formats?: string[]
   sections: SectionKey[]
   /**
    * The template's layout as a React component. Optional since v2: a
@@ -76,6 +91,11 @@ export type TemplateDef = {
   /** ISO date the template was added; shown with a "new" badge for 30 days. */
   addedAt?: string
   /**
+   * Months (1–12) this seasonal template belongs to, for the picker's
+   * "This month" shelf. Empty or absent means it is not seasonal.
+   */
+  months?: number[]
+  /**
    * The words a fresh design from this template starts with, over the
    * shared sample copy. Patch sub-objects wholesale: a patched field
    * replaces the whole sub-object. Switching templates never applies
@@ -88,6 +108,7 @@ export type TemplateDef = {
 
 /** Industry packs and shelves in the picker, in the order they show. */
 export const TEMPLATE_CATEGORIES: { id: string; label: string; blurb: string }[] = [
+  { id: "my", label: "My templates", blurb: "Designs you saved as templates" },
   { id: "general", label: "General", blurb: "Everyday layouts" },
   { id: "restaurant", label: "Restaurant", blurb: "Menus, specials, cafés" },
   { id: "real-estate", label: "Real estate", blurb: "Listings and open houses" },
@@ -117,11 +138,15 @@ export const isNewTemplate = (t: TemplateDef, now = Date.now()) => {
  * the range the layout keeps its closest good shape, centred on the page.
  */
 export const KIND_ASPECT: Record<Kind, [number, number]> = {
-  flyer: [0.55, 2.2],
+  flyer: [0.55, 2.6],
   post: [0.7, 1.8],
   story: [0.95, 2.3],
   wide: [0.25, 0.8],
+  card: [0.45, 1.8],
 }
+
+/** The sizes a template is built for: its own list, or its kind's. */
+export const templateFormats = (t: Pick<TemplateDef, "kind" | "formats">) => t.formats ?? KINDS[t.kind].formats
 
 /** Typed helper for template folders' index files. */
 export const defineTemplate = (def: TemplateDef) => def

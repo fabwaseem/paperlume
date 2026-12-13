@@ -2,6 +2,8 @@ import type { CustomSize } from "./formats"
 import type { AdjustParams, CutoutFx } from "./adjust"
 import type { CanvasElement } from "./elements"
 import type { OpenTypeFeatures } from "./fonts"
+import type { LinkedSizes } from "./linked-sizes"
+import type { PageState } from "./pages"
 import type { TextEffect } from "./text-effects"
 import type { TextLayout } from "./text-fit"
 import { getTemplate } from "@/templates/registry"
@@ -194,6 +196,12 @@ export type Design = {
   overrides?: Record<string, ElementStyle>
   /** The free-form element tree, drawn above the template (Stage 2). */
   elements: CanvasElement[]
+  /** Multi-page designs: every page, with the open one parked as of the last switch. The open page lives in the fields above. */
+  pages?: PageState[]
+  /** Which page is open, 0-based. */
+  pageIndex?: number
+  /** Magic resize: sizes kept in step with a master size. */
+  linked?: LinkedSizes
   updatedAt: number
 }
 
@@ -338,6 +346,29 @@ export function normalize(d: Design): Design {
     hidden: Array.isArray(d.hidden) ? d.hidden : [],
     overrides: d.overrides && typeof d.overrides === "object" ? d.overrides : {},
     elements: Array.isArray(d.elements) ? d.elements : [],
+    pages: Array.isArray(d.pages) && d.pages.length > 1 ? d.pages.map(normalizePage) : undefined,
+    pageIndex: Array.isArray(d.pages) && d.pages.length > 1 ? d.pageIndex : undefined,
+    linked: d.linked && typeof d.linked === "object" && d.linked.sizes && d.linked.variants ? d.linked : undefined,
+  }
+}
+
+/** A parked page from an older save or a hand-edited file, with the fields it needs. */
+function normalizePage(p: PageState): PageState {
+  const base = createDesign(p.templateId)
+  return {
+    ...p,
+    id: p.id || uid(),
+    name: p.name || "Page",
+    content: {
+      ...base.content,
+      ...p.content,
+      photo: { ...base.content.photo, ...p.content?.photo },
+      socials: { ...base.content.socials, ...p.content?.socials },
+      qr: { ...base.content.qr, ...p.content?.qr },
+      event: { ...base.content.event, ...p.content?.event },
+    },
+    hidden: Array.isArray(p.hidden) ? p.hidden : [],
+    elements: Array.isArray(p.elements) ? p.elements : [],
   }
 }
 
@@ -348,7 +379,7 @@ export function createDesign(templateId = "editorial", name?: string): Design {
     id: uid(),
     name: name ?? t.name,
     templateId: t.id,
-    format: KINDS[t.kind].defaultFormat,
+    format: t.format ?? KINDS[t.kind].defaultFormat,
     style: { ...BASE_STYLE, ...t.style },
     content: structuredClone(t.sampleContent ? { ...SAMPLE_CONTENT, ...t.sampleContent } : SAMPLE_CONTENT),
     // QR starts off; one tap in Content turns it on.

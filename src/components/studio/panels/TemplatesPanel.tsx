@@ -1,16 +1,18 @@
 "use client"
 
-import { Check, Search, Star } from "lucide-react"
+import { BookmarkPlus, Check, FilePlus, Search, Star, Trash2 } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { BASE_STYLE, isSampleContent, SAMPLE_CONTENT } from "@/lib/design"
 import { lockedKit, useBrands } from "@/lib/brands"
+import { useMyTemplates } from "@/lib/my-templates"
 import { useCurrent, useStudio } from "@/lib/store"
 import { useTemplateFavourites } from "@/lib/template-favourites"
+import { toast } from "@/lib/toast"
 import { useVersions } from "@/lib/versions"
-import { categoriesInUse, isNewTemplate, KIND_ORDER, searchTemplates, TEMPLATES } from "@/templates/registry"
+import { categoriesInUse, isNewTemplate, KIND_ORDER, searchTemplates, TEMPLATES, templatesThisMonth } from "@/templates/registry"
 import { KINDS, type Kind } from "@/templates/types"
 import { Thumb } from "../Thumb"
-import { Chip, cx, fieldCls, PanelHeader, Toggle } from "../ui"
+import { Button, Chip, cx, fieldCls, PanelHeader, Toggle } from "../ui"
 
 export function TemplatesPanel() {
   const design = useCurrent()
@@ -19,12 +21,26 @@ export function TemplatesPanel() {
   const [kind, setKind] = useState<Kind | "all">("all")
   const [cat, setCat] = useState<string>("all")
   const [query, setQuery] = useState("")
+  const [naming, setNaming] = useState<string | null>(null)
   const favIds = useTemplateFavourites((s) => s.ids)
   const toggleFav = useTemplateFavourites((s) => s.toggle)
+  // Re-render when the person's own templates change: they live in the catalogue.
+  const mine = useMyTemplates((s) => s.items)
+  const monthIds = new Set(templatesThisMonth().map((t) => t.id))
 
   useEffect(() => {
     void useTemplateFavourites.getState().load()
+    void useMyTemplates.getState().load()
   }, [])
+
+  const saveAsTemplate = async () => {
+    const name = (naming ?? "").trim()
+    if (!name) return
+    await useMyTemplates.getState().save(design, name)
+    setNaming(null)
+    setCat("my")
+    toast(`Saved “${name}” to My templates`, { tone: "success" })
+  }
 
   // Switching templates restyles the whole design, so keep the current one
   // as a version first. A failed snapshot never blocks the switch.
@@ -53,8 +69,10 @@ export function TemplatesPanel() {
       design: {
         ...design,
         templateId: t.id,
-        format: KINDS[t.kind].defaultFormat,
+        format: t.format ?? KINDS[t.kind].defaultFormat,
         custom: null,
+        // A tree template previews as its own tree, over the person's own elements.
+        elements: [...design.elements.filter((e) => !e.fromTemplate), ...(t.tree ?? [])],
         content: t.sampleContent ? { ...base, ...t.sampleContent } : base,
         style: keepStyle ? design.style : { ...BASE_STYLE, ...t.style },
       },
@@ -62,22 +80,57 @@ export function TemplatesPanel() {
   },
     // Re-render previews when the words change, not on every style tweak elsewhere.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [design.content, design.hidden, keepStyle, keepStyle ? design.style : null],
+    [design.content, design.hidden, keepStyle, keepStyle ? design.style : null, mine],
   )
 
-  const searchedIds = useMemo(() => new Set(searchTemplates(query).map((t) => t.id)), [query])
-  const shown = previews.filter(
-    ({ t }) =>
-      (kind === "all" || t.kind === kind) &&
-      (cat === "all" || (cat === "favourites" ? favIds.includes(t.id) : t.category === cat)) &&
-      searchedIds.has(t.id),
-  )
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const searchedIds = useMemo(() => new Set(searchTemplates(query).map((t) => t.id)), [query, mine])
+  const inCategory = (id: string, category: string) =>
+    cat === "all" || (cat === "favourites" ? favIds.includes(id) : cat === "month" ? monthIds.has(id) : category === cat)
+  const shown = previews.filter(({ t }) => (kind === "all" || t.kind === kind) && inCategory(t.id, t.category) && searchedIds.has(t.id))
   const groups = KIND_ORDER.map((k) => ({ k, items: shown.filter((p) => p.t.kind === k) })).filter((g) => g.items.length)
 
   return (
     <div>
       <PanelHeader title="Templates" sub={`${TEMPLATES.length} layouts. Your words stay put when you switch.`} />
       <div className="grid gap-3 px-5 pb-1">
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            onClick={() => {
+              useStudio.getState().newDesign("blank", `Untitled ${new Date().toLocaleDateString()}`)
+              toast("Started a blank page", { tone: "success" })
+            }}
+          >
+            <FilePlus size={15} /> Blank page
+          </Button>
+          <Button onClick={() => setNaming(`${design.name} template`)}>
+            <BookmarkPlus size={15} /> Save as template
+          </Button>
+        </div>
+        {naming !== null && (
+          <form
+            className="rise flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void saveAsTemplate()
+            }}
+          >
+            <input
+              autoFocus
+              aria-label="Template name"
+              value={naming}
+              onChange={(e) => setNaming(e.target.value)}
+              placeholder="Template name"
+              className={cx(fieldCls, "h-10 min-w-0 flex-1")}
+            />
+            <Button variant="primary" type="submit" disabled={!naming.trim()}>
+              Save
+            </Button>
+            <Button variant="ghost" type="button" onClick={() => setNaming(null)}>
+              Cancel
+            </Button>
+          </form>
+        )}
         <div className="relative">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-3" />
           <input
@@ -104,6 +157,11 @@ export function TemplatesPanel() {
           <Chip on={cat === "favourites"} onClick={() => setCat("favourites")}>
             Favourites
           </Chip>
+          {monthIds.size > 0 && (
+            <Chip on={cat === "month"} onClick={() => setCat("month")}>
+              This month
+            </Chip>
+          )}
           {categoriesInUse().map((c) => (
             <Chip key={c.id} on={cat === c.id} onClick={() => setCat(c.id)}>
               {c.label}
@@ -170,6 +228,19 @@ export function TemplatesPanel() {
                   >
                     <Star size={14} fill={fav ? "currentColor" : "none"} className={fav ? "text-accent" : "text-fg-2"} />
                   </button>
+                  {t.category === "my" && (
+                    <button
+                      type="button"
+                      aria-label={`Delete template ${t.name}`}
+                      onClick={() => {
+                        useMyTemplates.getState().remove(t.id)
+                        toast(`Deleted template “${t.name}”`)
+                      }}
+                      className="absolute left-2 top-2 grid size-8 place-items-center rounded-full bg-bg/85 shadow-[0_1px_6px_rgb(0_0_0/0.2)] backdrop-blur transition-transform hover:scale-110"
+                    >
+                      <Trash2 size={14} className="text-fg-2" />
+                    </button>
+                  )}
                 </div>
               )
             })}

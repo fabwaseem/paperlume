@@ -132,7 +132,7 @@ test("a pinned element follows the bottom edge when the size changes", async ({ 
   await page.getByRole("radiogroup", { name: "Vertical" }).getByRole("radio", { name: "Bottom" }).click()
   await page.keyboard.press("Escape")
   await page.getByRole("button", { name: "Size", exact: true }).click()
-  await page.getByRole("button", { name: /A3 poster/ }).click()
+  await page.getByRole("button", { name: /A3 poster 297/ }).click()
   // The page grew 197px taller; the pinned element keeps its 180px from the bottom.
   await expect.poll(() => geo(page, "el-bottom-1")).toMatchObject({ top: "1357px" })
   // The unpinned element holds its place.
@@ -147,7 +147,7 @@ test("a scaled element grows with the page", async ({ page }) => {
   await expect(page.getByRole("switch", { name: "Scale with the page" })).toHaveAttribute("aria-checked", "true")
   await page.keyboard.press("Escape")
   await page.getByRole("button", { name: "Size", exact: true }).click()
-  await page.getByRole("button", { name: /A3 poster/ }).click()
+  await page.getByRole("button", { name: /A3 poster 297/ }).click()
   // 1697 / 1500: the element scales on both axes.
   await expect.poll(() => geo(page, "el-scale-1")).toMatchObject({ top: "339.4px", height: "181px" })
 })

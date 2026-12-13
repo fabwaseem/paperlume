@@ -4,15 +4,18 @@ import { AlertTriangle, Check, Clipboard, Download, Layers, Loader2, Share2, X }
 import { useEffect, useId, useMemo, useState, type RefObject } from "react"
 import { buildAltText } from "@/lib/alttext"
 import type { Design } from "@/lib/design"
-import { canShareFiles, copyImage, download, EXPORT_TYPES, exportDesign, fileNameFor, renderBlob, shareImage, zip, type ExportType } from "@/lib/exporter"
-import { FORMATS, formatHint, formatOf, nativeWidth } from "@/lib/formats"
+import { canShareFiles, copyImage, download, EXPORT_TYPES, exportDesign, fileNameFor, renderBlob, renderPages, shareImage, sliceImage, zip, type ExportType } from "@/lib/exporter"
+import { FORMATS, formatHint, formatOf, nativeWidth, panoramaSlides, sizeMm } from "@/lib/formats"
+import { designAtSize, linkedSizeRefs, sizeKey } from "@/lib/linked-sizes"
+import { pageCount } from "@/lib/pages"
 import { runPreflight, type PreflightIssue } from "@/lib/preflight"
+import { impose, SHEET_PAPERS, type SheetPaper } from "@/lib/sheets"
 import { useStudio } from "@/lib/store"
 import { toast } from "@/lib/toast"
 import { getTemplate } from "@/templates/registry"
-import { KINDS } from "@/templates/types"
+import { KINDS, templateFormats } from "@/templates/types"
 import { withOffscreen } from "./offscreen"
-import { Button, cx, fieldCls, Label, Modal, NumberField, Slider, Toggle } from "./ui"
+import { Button, cx, fieldCls, Label, Modal, NumberField, Segmented, Slider, Toggle } from "./ui"
 
 const kb = (n: number) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.round(n / 1e3)} KB`)
 
@@ -53,6 +56,9 @@ function ExportBody({ design, canvas, onClose }: Props) {
   const [quality, setQuality] = useState(0.92)
   const [bleed, setBleed] = useState(false)
   const [marks, setMarks] = useState(false)
+  const [paper, setPaper] = useState<SheetPaper>("a4")
+  const [sheetGap, setSheetGap] = useState(4)
+  const [sheetMargin, setSheetMargin] = useState(8)
   const [filename, setFilename] = useState(fileNameFor(design.name))
   const fileId = useId()
   const [state, setState] = useState<{ busy: boolean; progress: number; label?: string; done?: string; error?: string }>({ busy: false, progress: 0 })
@@ -99,8 +105,16 @@ function ExportBody({ design, canvas, onClose }: Props) {
   const raster = type !== "print" && type !== "svg"
   const tooBig = width * height > 120_000_000
   const kind = getTemplate(design.templateId).kind
-  const allSizes = KINDS[kind].formats.map((id) => FORMATS.find((f) => f.id === id)!).filter(Boolean)
+  const pages = pageCount(design)
+  const slides = panoramaSlides(format)
+  // A linked design exports the sizes it is linked to, each with its own overrides; any other design exports its kind's sizes.
+  const linkedRefs = linkedSizeRefs(design)
+  const allSizes = (linkedRefs.length > 1
+    ? linkedRefs.map((ref) => ({ ...(FORMATS.find((f) => f.id === ref.format) ?? { id: "custom", label: "Custom size", group: "Custom" as const, unit: ref.custom?.unit ?? "px", w: ref.custom?.w ?? 1200, h: ref.custom?.h ?? 800 }), ref }))
+    : templateFormats(getTemplate(design.templateId)).map((id) => FORMATS.find((f) => f.id === id)!).filter(Boolean).map((f) => ({ ...f, ref: { format: f.id, custom: null } }))
+  )
   const typeLabel = EXPORT_TYPES.find((t) => t.id === type)?.label
+  const imposition = useMemo(() => impose(paper, sizeMm(format), sheetMargin, marks ? Math.max(sheetGap, 3) : sheetGap), [paper, format, sheetMargin, sheetGap, marks])
 
   const guard = async (label: string, fn: () => Promise<string | void>) => {
     if (!canvas.current) return
@@ -123,7 +137,7 @@ function ExportBody({ design, canvas, onClose }: Props) {
       const size = await exportDesign(
         canvas.current!,
         design,
-        { type, width, quality, filename: filename || "design", background: design.style.paper, bleed, marks, altText: alt },
+        { type, width, quality, filename: filename || "design", background: design.style.paper, bleed, marks, altText: alt, sheet: { paper, gap: sheetGap, margin: sheetMargin } },
         (p) => setState((s) => ({ ...s, progress: p })),
       )
       return size ? `Saved ${typeLabel} · ${kb(size)}` : "Print dialog opened: choose “Save as PDF”"
@@ -139,20 +153,43 @@ function ExportBody({ design, canvas, onClose }: Props) {
 
   const doShare = () => guard("Preparing", () => shareImage(canvas.current!, design, Math.min(width, 3000), alt))
 
+  const imgType = type === "jpg" || type === "webp" ? type : "png"
+
   const exportAll = () =>
     guard("Rendering sizes", async () => {
-      const img = type === "jpg" || type === "webp" ? type : "png"
       const files: Record<string, Blob> = {}
       for (const [i, f] of allSizes.entries()) {
         setState((s) => ({ ...s, progress: i / allSizes.length, label: `Rendering ${f.label}` }))
         const w = f.unit === "px" ? f.w : nativeWidth(f, 300)
-        files[`${fileNameFor(design.name)}-${f.id}.${img}`] = await withOffscreen({ ...design, format: f.id, custom: null }, (node) =>
-          renderBlob(node, { ...design, format: f.id, custom: null }, img, w, quality, alt),
-        )
+        // A linked design shows each size with that size's own overrides.
+        const sized = linkedRefs.length > 1 ? designAtSize(design, f.ref) : { ...design, format: f.id, custom: null }
+        files[`${fileNameFor(design.name)}-${fileNameFor(sizeKey(f.ref))}.${imgType}`] = await withOffscreen(sized, (node) => renderBlob(node, sized, imgType, w, quality, alt))
       }
       const out = await zip(files)
       download(out, `${filename || "design"}-all-sizes.zip`)
       return `Saved ${allSizes.length} sizes · ${kb(out.size)}`
+    })
+
+  const exportPages = () =>
+    guard("Rendering pages", async () => {
+      const blobs = await renderPages(design, imgType, Math.min(width, 3000), quality, alt, (p) => setState((s) => ({ ...s, progress: p })))
+      const files: Record<string, Blob> = {}
+      blobs.forEach((b, i) => (files[`${fileNameFor(design.name)}-page-${i + 1}.${imgType}`] = b))
+      const out = await zip(files)
+      download(out, `${filename || "design"}-pages.zip`)
+      return `Saved ${blobs.length} pages · ${kb(out.size)}`
+    })
+
+  const exportSlides = () =>
+    guard("Cutting slides", async () => {
+      // The whole panorama is drawn once, then cut, so objects that cross a slide edge line up.
+      const whole = await renderBlob(canvas.current!, design, "png", format.w, 1, alt)
+      const parts = await sliceImage(whole, slides)
+      const files: Record<string, Blob> = {}
+      parts.forEach((b, i) => (files[`${fileNameFor(design.name)}-slide-${i + 1}.png`] = b))
+      const out = await zip(files)
+      download(out, `${filename || "design"}-slides.zip`)
+      return `Saved ${slides} slides · ${kb(out.size)}`
     })
 
   return (
@@ -218,7 +255,7 @@ function ExportBody({ design, canvas, onClose }: Props) {
           </div>
         )}
 
-        {(type === "jpg" || type === "webp" || type === "pdf") && (
+        {(type === "jpg" || type === "webp" || type === "pdf" || type === "sheet") && (
           <Slider label="Quality" min={0.5} max={1} step={0.01} defaultValue={0.92} value={quality} format={(v) => `${Math.round(v * 100)}%`} onChange={setQuality} />
         )}
 
@@ -226,6 +263,33 @@ function ExportBody({ design, canvas, onClose }: Props) {
           <div className="grid gap-1 rounded-[18px] bg-card-2/60 px-3.5 py-2.5">
             <Toggle label="3 mm bleed" hint="Extends the edges past the trim, as print shops ask for" checked={bleed} onChange={setBleed} />
             <Toggle label="Crop marks" hint="Shows the printer where to cut" checked={marks} onChange={setMarks} />
+          </div>
+        )}
+
+        {type === "pdf" && pages > 1 && (
+          <p className="rounded-[18px] bg-card-2/60 px-3.5 py-2.5 text-[12.5px] leading-[1.5] text-fg-2">
+            All {pages} pages go into one PDF, in order.
+          </p>
+        )}
+
+        {type === "sheet" && (
+          <div className="grid gap-3 rounded-[18px] bg-card-2/60 px-3.5 py-3">
+            <Segmented<SheetPaper>
+              label="Paper"
+              value={paper}
+              onChange={setPaper}
+              options={(Object.keys(SHEET_PAPERS) as SheetPaper[]).map((p) => ({ value: p, label: SHEET_PAPERS[p].label }))}
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <NumberField label="Gap" value={sheetGap} min={0} max={20} step={0.5} suffix="mm" onChange={setSheetGap} />
+              <NumberField label="Margin" value={sheetMargin} min={0} max={30} step={0.5} suffix="mm" onChange={setSheetMargin} />
+            </div>
+            <Toggle label="Cut marks" hint="Small ticks in the gaps, lined up with each trim" checked={marks} onChange={setMarks} />
+            <p data-testid="sheet-count" className="text-[12.5px] leading-[1.5] text-fg-2">
+              {imposition.count > 0
+                ? `${imposition.count} per sheet · ${imposition.cols} × ${imposition.rows}${imposition.landscape ? ", paper turned on its side" : ""}`
+                : "This design is bigger than the sheet. Pick a smaller size or larger paper."}
+            </p>
           </div>
         )}
 
@@ -282,9 +346,47 @@ function ExportBody({ design, canvas, onClose }: Props) {
           <Label htmlFor={fileId}>File name</Label>
           <div className={cx(fieldCls, "flex h-11 items-center pr-3 focus-within:border-fg/35 focus-within:bg-card")}>
             <input id={fileId} value={filename} onChange={(e) => setFilename(fileNameFor(e.target.value) || e.target.value)} className="min-w-0 flex-1 bg-transparent text-[14px] outline-none" />
-            <span className="font-mono text-[12px] text-fg-3">.{type === "print" ? "pdf" : type}</span>
+            <span className="font-mono text-[12px] text-fg-3">.{type === "print" || type === "sheet" ? "pdf" : type}</span>
           </div>
         </div>
+
+        {pages > 1 && (
+          <button
+            type="button"
+            onClick={exportPages}
+            disabled={state.busy}
+            className="press flex items-center gap-3 rounded-[20px] bg-card-2/60 p-3.5 text-left shadow-[inset_0_0_0_1px_var(--hair)] transition-colors hover:bg-card-2 disabled:opacity-50"
+          >
+            <span className="grid size-10 flex-none place-items-center rounded-[14px] bg-fg text-volt">
+              <Layers size={18} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13.5px] font-[750]">Every page as a ZIP</span>
+              <span className="block text-[12px] leading-[1.35] text-fg-3">
+                {pages} pages as {imgType === "png" ? "PNG" : typeLabel}, one file each
+              </span>
+            </span>
+            <Download size={16} className="text-fg-3" />
+          </button>
+        )}
+
+        {slides > 1 && (
+          <button
+            type="button"
+            onClick={exportSlides}
+            disabled={state.busy}
+            className="press flex items-center gap-3 rounded-[20px] bg-card-2/60 p-3.5 text-left shadow-[inset_0_0_0_1px_var(--hair)] transition-colors hover:bg-card-2 disabled:opacity-50"
+          >
+            <span className="grid size-10 flex-none place-items-center rounded-[14px] bg-fg text-volt">
+              <Layers size={18} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13.5px] font-[750]">Cut into {slides} slides</span>
+              <span className="block text-[12px] leading-[1.35] text-fg-3">One seamless panorama, as {slides} PNGs in a ZIP, ready to post as a carousel</span>
+            </span>
+            <Download size={16} className="text-fg-3" />
+          </button>
+        )}
 
         {allSizes.length > 1 && (
           <button
@@ -299,7 +401,10 @@ function ExportBody({ design, canvas, onClose }: Props) {
             <span className="min-w-0 flex-1">
               <span className="block text-[13.5px] font-[750]">Every size as a ZIP</span>
               <span className="block text-[12px] leading-[1.35] text-fg-3">
-                {allSizes.length} {KINDS[kind].label.toLowerCase()} sizes as {type === "jpg" || type === "webp" ? typeLabel : "PNG"}, print sizes at 300 DPI
+                {linkedRefs.length > 1
+                  ? `${allSizes.length} linked sizes, each with its own changes, as `
+                  : `${allSizes.length} ${KINDS[kind].label.toLowerCase()} sizes as `}
+                {type === "jpg" || type === "webp" ? typeLabel : "PNG"}, print sizes at 300 DPI
               </span>
             </span>
             <Download size={16} className="text-fg-3" />

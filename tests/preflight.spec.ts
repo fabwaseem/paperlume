@@ -95,7 +95,7 @@ test("a print design with colour to the edge wants bleed", async ({ page }) => {
   await waitForStudio(page)
 
   await page.getByTitle("Size (6)").click()
-  await page.getByRole("button", { name: /^A4/ }).click()
+  await page.getByRole("button", { name: /^A4 210/ }).click()
   await page.getByTitle("Style (5)").click()
   await page.getByRole("radio", { name: "Dark", exact: true }).click()
 

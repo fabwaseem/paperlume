@@ -36,6 +36,20 @@ import launch from "./wide/launch"
 import listing from "./wide/listing"
 import wideThumbnail from "./wide/thumbnail"
 import workshop from "./wide/workshop"
+import businessCard from "./card/business-card"
+import certificate from "./card/certificate"
+import invitation from "./card/invitation"
+import stickerSheet from "./card/sticker-sheet"
+import blackFriday from "./flyer/black-friday"
+import menu from "./flyer/menu"
+import pinterestPin from "./flyer/pinterest"
+import backToSchool from "./post/back-to-school"
+import halloween from "./post/halloween"
+import logoMark from "./post/logo"
+import newYear from "./story/new-year"
+import emailHeader from "./wide/email-header"
+import linkedin from "./wide/linkedin"
+import presentation from "./wide/presentation"
 import { isNewTemplate, KINDS, TEMPLATE_CATEGORIES, type Kind, type TemplateDef } from "./types"
 
 /**
@@ -84,9 +98,49 @@ export const TEMPLATES: TemplateDef[] = [
   saveDate,
   fundraiser,
   volunteer,
+  // New kinds: cards, sheets, menus, slides, and the seasonal shelf.
+  businessCard,
+  invitation,
+  certificate,
+  stickerSheet,
+  menu,
+  pinterestPin,
+  emailHeader,
+  linkedin,
+  presentation,
+  logoMark,
+  blackFriday,
+  halloween,
+  backToSchool,
+  newYear,
 ]
 
 const byId = new Map(TEMPLATES.map((t) => [t.id, t]))
+const reindex = () => {
+  byId.clear()
+  for (const t of TEMPLATES) byId.set(t.id, t)
+}
+
+/**
+ * Adds a template made in this browser ("My templates") to the catalogue for
+ * this session, so it previews, searches and applies like any other. The
+ * saved definition is registered again on the next start.
+ */
+export function registerTemplate(t: TemplateDef) {
+  const i = TEMPLATES.findIndex((x) => x.id === t.id)
+  if (i >= 0) TEMPLATES[i] = t
+  else TEMPLATES.push(t)
+  reindex()
+}
+
+export function unregisterTemplate(id: string) {
+  const i = TEMPLATES.findIndex((x) => x.id === id)
+  if (i >= 0) TEMPLATES.splice(i, 1)
+  reindex()
+}
+
+/** Templates that say this month applies to them, for the "This month" shelf. */
+export const templatesThisMonth = (now = new Date()) => TEMPLATES.filter((t) => t.months?.includes(now.getMonth() + 1))
 
 export const getTemplate = (id: string) => byId.get(id) ?? TEMPLATES[0]
 

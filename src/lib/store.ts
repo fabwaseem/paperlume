@@ -6,6 +6,7 @@ import { cloneTree } from "@/templates/tree"
 import { KINDS } from "@/templates/types"
 import { BASE_STYLE, createDesign, isSampleContent, normalize, SAMPLE_CONTENT, uid, type Design } from "./design"
 import { applyPageResize } from "./elements"
+import { switchSize, unlinkSizes } from "./linked-sizes"
 import { pageSizeOf, type CustomSize } from "./formats"
 import { readLibrary, useLibrary, writeLibrary } from "./library"
 
@@ -81,6 +82,15 @@ export const useStudio = create<Studio>()((set, get) => ({
 
   setPageSize: (format, custom, key) =>
     get().update((d) => {
+      // Linked sizes: opening a size swaps in that size's elements. A custom
+      // size cannot be kept in step, so it ends the link.
+      if (d.linked) {
+        if (format !== "custom") {
+          switchSize(d, { format })
+          return
+        }
+        unlinkSizes(d)
+      }
       const oldPage = pageSizeOf(d)
       d.format = format
       d.custom = custom ?? null
@@ -91,8 +101,11 @@ export const useStudio = create<Studio>()((set, get) => ({
   applyTemplate: (templateId, restyle = true) =>
     get().update((d) => {
       const t = getTemplate(templateId)
+      // A new layout replaces the template's elements, which the linked sizes were built from.
+      unlinkSizes(d)
       const kindChanged = getTemplate(d.templateId).kind !== t.kind
       const oldPage = pageSizeOf(d)
+      const oldTemplateId = d.templateId
       d.templateId = t.id
       if (restyle) d.style = { ...BASE_STYLE, ...t.style }
       // A design that still has sample words takes the new template's own
@@ -106,8 +119,11 @@ export const useStudio = create<Studio>()((set, get) => ({
         d.content = structuredClone(t.sampleContent ? { ...SAMPLE_CONTENT, ...t.sampleContent } : SAMPLE_CONTENT)
       }
       // A new kind of layout starts at its own default size; the same kind keeps the size picked.
-      if (kindChanged) {
-        d.format = KINDS[t.kind].defaultFormat
+      // A design still at the old template's default size moves to the new one's.
+      const prev = getTemplate(oldTemplateId)
+      const wasDefault = !d.custom && d.format === (prev.format ?? KINDS[prev.kind].defaultFormat)
+      if (kindChanged || wasDefault) {
+        d.format = t.format ?? KINDS[t.kind].defaultFormat
         d.custom = null
       }
       // A new size moves the free elements under their constraints.
@@ -116,8 +132,7 @@ export const useStudio = create<Studio>()((set, get) => ({
       if (t.tree) {
         // The new template's tree replaces the old one, resized from the
         // template's default page to the page the design is on now.
-        const def = KINDS[t.kind].defaultFormat
-        const defPage = pageSizeOf({ format: def })
+        const defPage = pageSizeOf({ format: t.format ?? KINDS[t.kind].defaultFormat })
         d.elements = [...kept, ...applyPageResize(cloneTree(t.tree), defPage.w, defPage.h, newPage.w, newPage.h)]
       } else {
         d.elements = applyPageResize(kept, oldPage.w, oldPage.h, newPage.w, newPage.h)

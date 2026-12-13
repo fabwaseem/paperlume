@@ -34,6 +34,8 @@ export function thumbKey(design: Design, width: number): string {
     s: design.style,
     h: design.hidden,
     o: design.overrides,
+    // Image bytes are not hashed, only their length, as with the photo.
+    e: JSON.stringify(design.elements, (k, v) => (typeof v === "string" && (k === "src" || k === "adjustedSrc") ? v.length : v)),
     c2: { ...rest, photo: { ...photo, src: photo.src ? photo.src.length : 0 } },
   })
   return `${design.templateId}-${width}-${hash(fp)}`

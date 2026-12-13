@@ -7,7 +7,8 @@ import { useCurrent, useStudio } from "@/lib/store"
 import { layoutBox } from "@/components/DesignCanvas"
 import { aspect } from "@/lib/formats"
 import { getTemplate, templatesOf } from "@/templates/registry"
-import { KIND_ASPECT, KINDS, type Kind } from "@/templates/types"
+import { KIND_ASPECT, KINDS, templateFormats, type Kind } from "@/templates/types"
+import { LinkedSizesSection, PagesSection } from "../pages-ui"
 import { Button, cx, Eyebrow, NumberField, PanelHeader, Section, Segmented } from "../ui"
 
 function Ratio({ f, on }: { f: { w: number; h: number }; on: boolean }) {
@@ -40,8 +41,9 @@ const LIMITS: Record<Unit, { min: number; max: number; step: number }> = {
 
 export function SizePanel() {
   const design = useCurrent()
-  const kind = getTemplate(design.templateId).kind
-  const allowed = KINDS[kind].formats
+  const template = getTemplate(design.templateId)
+  const kind = template.kind
+  const allowed = templateFormats(template)
   const formats = allowed.map((id) => FORMATS.find((f) => f.id === id)).filter(Boolean) as Format[]
   const current = formatOf(design)
   const custom: CustomSize = design.custom ?? { w: current.w, h: current.h, unit: current.unit }
@@ -152,6 +154,8 @@ export function SizePanel() {
             <ArrowLeftRight size={15} /> Swap orientation
           </Button>
         </Section>
+        <LinkedSizesSection />
+        <PagesSection />
         <div className="h-6" />
       </div>
     </div>
