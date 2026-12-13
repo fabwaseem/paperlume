@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-13 — Stage 3, Feature 10: Multiple brand kits
+
+A brand now lives in a kit of its own: logos, colours, fonts, voice notes and handles, kept in this browser. A Brand tab (last in the tab order, so the other tabs keep their numbers) lists the kits, creates one from the current design's colours and fonts, renames and deletes them, and edits the active one. Logos upload as SVG (staying vector) or photos (kept small); the first logo is the primary one, and "Use logo colours" pulls a palette out of it. Colours, fonts, voice notes and handles (website, email, phone, Instagram, X, YouTube) all edit in place and survive a reload.
+
+- New `src/lib/brands.ts`: the kits store (create, rename, delete, update, logos, primary logo, logo colours), persisted in IndexedDB.
+- New `src/components/studio/panels/BrandPanel.tsx`: the panel (kit list, create, logos, colours, fonts, voice, handles).
+- `src/components/studio/Studio.tsx`: the Brand tab and loading the kits on mount.
+- New `tests/brands.spec.ts` (4 tests): create and keep voice and handles across a reload, two kits keeping their own colours, logo upload with colours taken from it, deleting a kit.
+
+Verification: `tsc` clean, lint clean, `pnpm build` clean, all 4 new tests pass, and the full suite passes (215 tests, including the 126 visual baselines unchanged).
+
 ## 2026-12-13 — Stage 3, Feature 9: Asset library
 
 Uploaded images now live in an asset library in this browser, reusable across designs. An Assets tab holds uploads (downscaled to 1800px on the long side), search, All / Recently used / Favourites filters, and folders with create, rename-by-moving and delete (deleting a folder keeps its images). Clicking an image makes it the design's photo; its menu also inserts it as a free image element, moves it to a folder, or deletes it from the library. Using an image marks it used, so Recently used fills in on its own.

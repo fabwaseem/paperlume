@@ -84,7 +84,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 - An asset library: uploads, recently used, favourites, folders. (done 2026-12-13)
 
 **Brand kit**
-- Multiple brand kits: logos, colours, fonts, voice notes, handles and contact details.
+- Multiple brand kits: logos, colours, fonts, voice notes, handles and contact details. (done 2026-12-13)
 - "Apply my brand" to any template in one click; a brand lock that keeps off-brand colours and fonts out.
 - Colour tools: harmonies, contrast-safe pairs, eyedropper, palette import (ASE, CSS, Coolors URL).
 

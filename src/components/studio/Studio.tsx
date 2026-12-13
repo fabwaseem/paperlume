@@ -1,6 +1,7 @@
 "use client"
 
 import {
+  BadgeCheck,
   Download,
   Ellipsis,
   FolderOpen,
@@ -32,6 +33,7 @@ import { useEditor } from "@/lib/editor"
 import { warmFonts } from "@/lib/fonts"
 import { useFontLibrary } from "@/lib/font-library"
 import { useAssets } from "@/lib/assets"
+import { useBrands } from "@/lib/brands"
 import { onIdle } from "@/lib/idle"
 import { useInstall, useOnline, useServiceWorker } from "@/lib/pwa"
 import { useCurrent, useSaveState, useStudio } from "@/lib/store"
@@ -46,6 +48,7 @@ import { DocTitle } from "./DocTitle"
 import { ExportDialog } from "./ExportDialog"
 import { AddPanel } from "./panels/AddPanel"
 import { AssetsPanel } from "./panels/AssetsPanel"
+import { BrandPanel } from "./panels/BrandPanel"
 import { DesignsPanel } from "./panels/DesignsPanel"
 import { LayersPanel } from "./panels/LayersPanel"
 import { PhotoPanel } from "./panels/PhotoPanel"
@@ -67,6 +70,7 @@ const TABS = [
   { id: "designs", label: "Designs", short: "Files", icon: FolderOpen, Panel: DesignsPanel },
   { id: "layers", label: "Layers", short: "Layers", icon: Layers, Panel: LayersPanel },
   { id: "add", label: "Add", short: "Add", icon: Shapes, Panel: AddPanel },
+  { id: "brand", label: "Brand", short: "Brand", icon: BadgeCheck, Panel: BrandPanel },
 ] as const
 
 type TabId = (typeof TABS)[number]["id"]
@@ -97,6 +101,8 @@ export function Studio() {
     void useFontLibrary.getState().load()
     // The asset library, so its images are there when the panel opens.
     void useAssets.getState().load()
+    // The brand kits, so the active one is there when the panel opens.
+    void useBrands.getState().load()
   }, [])
   useServiceWorker()
   useEffect(() => {
