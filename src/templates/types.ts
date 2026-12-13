@@ -1,5 +1,6 @@
 import type { ComponentType } from "react"
 import type { Style } from "@/lib/design"
+import type { CanvasElement } from "@/lib/elements"
 
 /**
  * What a template is for. Each kind owns a set of output formats; a template
@@ -54,9 +55,54 @@ export type TemplateDef = {
   /** The template's own look; the person can change any of it. */
   style: Partial<Style>
   sections: SectionKey[]
-  Component: ComponentType
+  /**
+   * The template's layout as a React component. Optional since v2: a
+   * template may instead be written as an element tree (see `tree`),
+   * which the editor materialises into the design on creation and
+   * template switches, so every part of it is movable and editable.
+   */
+  Component?: ComponentType
+  /**
+   * The template written as an element tree, in layout px at BASE_WIDTH
+   * and the kind's default format. Elements may bind to content paths
+   * (e.g. "headline.lead") so the template shows the person's own words.
+   * Exactly one of Component and tree is set.
+   */
+  tree?: CanvasElement[]
+  /** Industry pack the template belongs to, for the picker's categories. */
+  category: string
+  /** Words the picker's search matches, beyond the name and description. */
+  tags: string[]
+  /** ISO date the template was added; shown with a "new" badge for 30 days. */
+  addedAt?: string
   /** Height ÷ width range the layout is built for. Defaults to its kind's. */
   aspect?: [number, number]
+}
+
+/** Industry packs and shelves in the picker, in the order they show. */
+export const TEMPLATE_CATEGORIES: { id: string; label: string; blurb: string }[] = [
+  { id: "general", label: "General", blurb: "Everyday layouts" },
+  { id: "restaurant", label: "Restaurant", blurb: "Menus, specials, cafés" },
+  { id: "real-estate", label: "Real estate", blurb: "Listings and open houses" },
+  { id: "fitness", label: "Fitness", blurb: "Gyms, classes, trainers" },
+  { id: "events", label: "Events", blurb: "Parties, gigs, launches" },
+  { id: "education", label: "Education", blurb: "Courses, schools, tutoring" },
+  { id: "retail", label: "Retail", blurb: "Shops, sales, products" },
+  { id: "saas", label: "SaaS", blurb: "Product launches and features" },
+  { id: "creator", label: "Creator", blurb: "Channels, podcasts, streams" },
+  { id: "wedding", label: "Wedding", blurb: "Invites and celebrations" },
+  { id: "nonprofit", label: "Nonprofit", blurb: "Causes, drives, volunteers" },
+  { id: "seasonal", label: "Seasonal", blurb: "Holidays and sales" },
+]
+
+/** The 30-day window a template counts as new. */
+export const NEW_TEMPLATE_DAYS = 30
+
+/** True while a template is within its new window. */
+export const isNewTemplate = (t: TemplateDef, now = Date.now()) => {
+  if (!t.addedAt) return false
+  const age = now - Date.parse(t.addedAt)
+  return age >= 0 && age < NEW_TEMPLATE_DAYS * 24 * 60 * 60 * 1000
 }
 
 /**

@@ -164,7 +164,13 @@ export const DesignCanvas = memo(function DesignCanvas({
         <div style={{ width: BASE_WIDTH, height: boxHeight, zoom: boxScale === 1 ? undefined : boxScale, flex: "none" }}>
           <div ref={fit} className="pl-fit" style={{ width: "100%", height: "100%", position: "relative" }}>
             <DesignProvider value={{ design, density, height: boxHeight, edit }}>
-              <Component />
+              {Component ? (
+                <Component />
+              ) : (
+                // A tree template has no component: the page is its own
+                // surface, and its elements already live in the design.
+                <div data-surface style={{ position: "absolute", inset: 0, background: "var(--paper)" }} />
+              )}
               {/* Inside the provider: free elements can use the design context, like the QR code does. */}
               <ElementLayer design={design} edit={edit} />
             </DesignProvider>

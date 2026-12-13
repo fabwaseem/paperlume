@@ -5,6 +5,8 @@ export default defineTemplate({
   id: "midnight",
   name: "Midnight",
   kind: "flyer",
+  category: "general",
+  tags: ["dark", "night", "event", "bold"],
   description: "Dark editorial: a serif headline, one warm accent, hairline rules",
   style: {
     accent: "#ff7a4d",

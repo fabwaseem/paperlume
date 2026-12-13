@@ -3,6 +3,26 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-13 — Stage 4, Feature 1: Template system v2
+
+Templates can now be written as element trees instead of React components. A tree template's elements materialise into the design on creation and on template switches (marked as template elements, so a switch swaps the old tree out and keeps the person's own free elements), and bind to the design's content paths, so the template shows the person's own words. Component templates are untouched. Templates also carry a category, tags and an added date, and the picker gained category chips, tag search, a "new" badge for the first 30 days, and favourites that persist in this browser. The first tree template, Studio, proves the system end to end.
+
+- `src/templates/types.ts`: TemplateDef gains `tree`, `category`, `tags` and `addedAt`; Component is now optional. `TEMPLATE_CATEGORIES` lists the general shelf and the ten industry packs plus seasonal, and `isNewTemplate` covers the 30-day window.
+- New `src/templates/tree.ts`: builders for bound text, literal text, shapes, photos, icons, QR codes and dividers, a `pin` helper for resize constraints, and `cloneTree`, which gives a materialised tree fresh ids.
+- `src/lib/elements.ts`: CanvasElement gains `fromTemplate`, set on tree elements.
+- `src/lib/design.ts`: `createDesign` materialises a tree template's elements.
+- `src/lib/store.ts`: `applyTemplate` swaps the old template's elements for the new tree (resized from the template's default page to the page the design is on) and keeps the person's own elements.
+- `src/components/DesignCanvas.tsx`: a tree template renders a plain page surface, since there is no component; its elements already live in the design.
+- `src/templates/registry.ts`: `templatesOfCategory`, `categoriesInUse` and `searchTemplates` (name, description, tags, category, kind).
+- New `src/lib/template-favourites.ts`: the starred template ids, persisted in IndexedDB.
+- `src/components/studio/panels/TemplatesPanel.tsx`: category chips (every pack, favourites, each pack with templates), search across tags, a "New" badge, and a star on every card.
+- New `src/templates/flyer/studio/index.ts`: Studio, a bold flyer as an element tree — brand row, accent bar, big headline, lede, wide photo, and a call to action pinned to the bottom.
+- All 17 existing templates now declare category "general" and tags.
+- New `tests/templates.spec.ts` (8 tests): registry rules, search, categories, the new window, tree materialisation and resize, picking the tree template, favourites persisting across a reload, and tag search in the picker.
+- `tests/visual.spec.ts`: the catalogue count is now 18 templates and 150 combinations, with 12 new baselines for Studio.
+
+Verification: `tsc` clean, lint clean, `pnpm build` clean, all 8 new tests pass, and the full suite passes (231 tests, including the 150 visual baselines, 12 of them new for Studio). The perf tests' hard-coded count of 17 templates is now read from the registry, so the catalogue can keep growing without touching them.
+
 ## 2026-12-13 — Stage 3, Feature 12: Colour tools
 
 A "Colour tools" section in the Style panel, built from the accent. Harmonies (complementary, triadic, analogous, split, mono) show as swatches; picking one sets the accent, and "Use these colours" puts the first two on accent and second accent. Contrast rows show the WCAG ratio for text on paper and accent on paper with an AA/AAA verdict, and a "Fix contrast" button nudges a failing colour until it passes AA. Palettes import three ways: paste a Coolors link, CSS, or a list of hex colours, or upload an Adobe .ase file (RGB, CMYK and gray swatches read; LAB swatches are skipped). The eyedropper already lived in the colour picker (the browser's EyeDropper API) and is covered by a test now. Every change goes through the style panel's apply, so the brand lock still keeps off-brand colours out.

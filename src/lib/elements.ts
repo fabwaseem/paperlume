@@ -176,6 +176,8 @@ export type CanvasElement = {
   id: string
   name: string
   type: ElementKind
+  /** True when the element came from the template's tree: switching templates swaps it out. */
+  fromTemplate?: boolean
   /** Layout px, in the page's coordinate space. */
   x: number
   y: number

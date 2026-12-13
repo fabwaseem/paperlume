@@ -5,6 +5,7 @@ import type { OpenTypeFeatures } from "./fonts"
 import type { TextEffect } from "./text-effects"
 import type { TextLayout } from "./text-fit"
 import { getTemplate } from "@/templates/registry"
+import { cloneTree } from "@/templates/tree"
 import { KINDS } from "@/templates/types"
 
 export type IconName =
@@ -340,7 +341,7 @@ export function normalize(d: Design): Design {
   }
 }
 
-/** A new design from a template, with the sample copy and that template's look. */
+/** A new design from a template, with the sample copy and that template's look. A tree template's elements start in the design, so every part of it is movable and editable. */
 export function createDesign(templateId = "editorial", name?: string): Design {
   const t = getTemplate(templateId)
   return {
@@ -352,7 +353,7 @@ export function createDesign(templateId = "editorial", name?: string): Design {
     content: structuredClone(SAMPLE_CONTENT),
     // QR starts off; one tap in Content turns it on.
     hidden: ["qr"],
-    elements: [],
+    elements: t.tree ? cloneTree(t.tree) : [],
     updatedAt: Date.now(),
   }
 }

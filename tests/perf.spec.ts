@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
+import { TEMPLATES } from "@/templates/registry"
 
 /**
  * The performance budget, enforced. Opening the Templates panel used to
@@ -70,14 +71,14 @@ test("the template list only renders thumbnails near the viewport", async ({ pag
   await page.waitForTimeout(3000)
   const atRest = await templateThumbs(page)
   expect(atRest.length).toBeLessThanOrEqual(MAX_MOUNTED_THUMBS_AT_REST)
-  expect(atRest.length).toBeLessThan(17)
+  expect(atRest.length).toBeLessThan(TEMPLATES.length)
   expect(atRest.every((t) => t.done)).toBe(true)
 
   // Scroll through the list: the rest render as they come into view.
   await scrollThroughTemplates(page)
   await expect
     .poll(async () => (await templateThumbs(page)).filter((t) => t.done).length, { timeout: 30_000 })
-    .toBe(17)
+    .toBe(TEMPLATES.length)
 })
 
 test("reopening the panel reuses the cached thumbnails", async ({ page }) => {
@@ -86,9 +87,9 @@ test("reopening the panel reuses the cached thumbnails", async ({ page }) => {
   await scrollThroughTemplates(page)
   await expect
     .poll(async () => (await templateThumbs(page)).filter((t) => t.done).length, { timeout: 30_000 })
-    .toBe(17)
+    .toBe(TEMPLATES.length)
   const first = await thumbByName(page)
-  expect(first.size).toBe(17)
+  expect(first.size).toBe(TEMPLATES.length)
   await page.getByTitle("Content (2)").click()
   await openTemplates(page)
   // The panel keeps its scroll spot across tabs, so go back to the top

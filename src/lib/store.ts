@@ -2,6 +2,7 @@
 
 import { create } from "zustand"
 import { getTemplate } from "@/templates/registry"
+import { cloneTree } from "@/templates/tree"
 import { KINDS } from "@/templates/types"
 import { BASE_STYLE, createDesign, normalize, uid, type Design } from "./design"
 import { applyPageResize } from "./elements"
@@ -101,7 +102,16 @@ export const useStudio = create<Studio>()((set, get) => ({
       }
       // A new size moves the free elements under their constraints.
       const newPage = pageSizeOf(d)
-      d.elements = applyPageResize(d.elements, oldPage.w, oldPage.h, newPage.w, newPage.h)
+      const kept = d.elements.filter((el) => !el.fromTemplate)
+      if (t.tree) {
+        // The new template's tree replaces the old one, resized from the
+        // template's default page to the page the design is on now.
+        const def = KINDS[t.kind].defaultFormat
+        const defPage = pageSizeOf({ format: def })
+        d.elements = [...kept, ...applyPageResize(cloneTree(t.tree), defPage.w, defPage.h, newPage.w, newPage.h)]
+      } else {
+        d.elements = applyPageResize(kept, oldPage.w, oldPage.h, newPage.w, newPage.h)
+      }
     }),
 
   undo: () => {

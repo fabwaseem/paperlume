@@ -74,6 +74,6 @@ for (const kind of Object.keys(KINDS) as Kind[]) {
 
 test("the catalogue is fully covered", () => {
   const combos = TEMPLATES.reduce((n, t) => n + KINDS[t.kind].formats.length, 0)
-  expect(TEMPLATES.length).toBe(17)
-  expect(combos).toBe(138)
+  expect(TEMPLATES.length).toBe(18)
+  expect(combos).toBe(150)
 })

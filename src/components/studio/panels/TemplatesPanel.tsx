@@ -1,12 +1,13 @@
 "use client"
 
-import { Check, Search } from "lucide-react"
-import { useMemo, useState } from "react"
+import { Check, Search, Star } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
 import { BASE_STYLE } from "@/lib/design"
 import { lockedKit, useBrands } from "@/lib/brands"
 import { useCurrent, useStudio } from "@/lib/store"
+import { useTemplateFavourites } from "@/lib/template-favourites"
 import { useVersions } from "@/lib/versions"
-import { KIND_ORDER, TEMPLATES } from "@/templates/registry"
+import { categoriesInUse, isNewTemplate, KIND_ORDER, searchTemplates, TEMPLATES } from "@/templates/registry"
 import { KINDS, type Kind } from "@/templates/types"
 import { Thumb } from "../Thumb"
 import { Chip, cx, fieldCls, PanelHeader, Toggle } from "../ui"
@@ -16,7 +17,14 @@ export function TemplatesPanel() {
   const applyTemplate = useStudio((s) => s.applyTemplate)
   const [keepStyle, setKeepStyle] = useState(false)
   const [kind, setKind] = useState<Kind | "all">("all")
+  const [cat, setCat] = useState<string>("all")
   const [query, setQuery] = useState("")
+  const favIds = useTemplateFavourites((s) => s.ids)
+  const toggleFav = useTemplateFavourites((s) => s.toggle)
+
+  useEffect(() => {
+    void useTemplateFavourites.getState().load()
+  }, [])
 
   // Switching templates restyles the whole design, so keep the current one
   // as a version first. A failed snapshot never blocks the switch.
@@ -51,9 +59,12 @@ export function TemplatesPanel() {
     [design.content, design.hidden, keepStyle, keepStyle ? design.style : null],
   )
 
-  const q = query.trim().toLowerCase()
+  const searchedIds = useMemo(() => new Set(searchTemplates(query).map((t) => t.id)), [query])
   const shown = previews.filter(
-    ({ t }) => (kind === "all" || t.kind === kind) && (!q || `${t.name} ${t.description} ${KINDS[t.kind].label}`.toLowerCase().includes(q)),
+    ({ t }) =>
+      (kind === "all" || t.kind === kind) &&
+      (cat === "all" || (cat === "favourites" ? favIds.includes(t.id) : t.category === cat)) &&
+      searchedIds.has(t.id),
   )
   const groups = KIND_ORDER.map((k) => ({ k, items: shown.filter((p) => p.t.kind === k) })).filter((g) => g.items.length)
 
@@ -63,7 +74,12 @@ export function TemplatesPanel() {
       <div className="grid gap-3 px-5 pb-1">
         <div className="relative">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-3" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search templates" className={cx(fieldCls, "h-10 pl-9")} />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search templates, tags, packs"
+            className={cx(fieldCls, "h-10 pl-9")}
+          />
         </div>
         <div className="flex flex-wrap gap-1.5">
           <Chip on={kind === "all"} onClick={() => setKind("all")}>
@@ -72,6 +88,19 @@ export function TemplatesPanel() {
           {KIND_ORDER.map((k) => (
             <Chip key={k} on={kind === k} onClick={() => setKind(k)}>
               {KINDS[k].short}
+            </Chip>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <Chip on={cat === "all"} onClick={() => setCat("all")}>
+            Every pack
+          </Chip>
+          <Chip on={cat === "favourites"} onClick={() => setCat("favourites")}>
+            Favourites
+          </Chip>
+          {categoriesInUse().map((c) => (
+            <Chip key={c.id} on={cat === c.id} onClick={() => setCat(c.id)}>
+              {c.label}
             </Chip>
           ))}
         </div>
@@ -87,37 +116,55 @@ export function TemplatesPanel() {
           <div className="stagger grid grid-cols-2 gap-3">
             {items.map(({ t, design: preview }, i) => {
               const active = t.id === design.templateId
+              const fav = favIds.includes(t.id)
               return (
-                <button
-                  key={t.id}
-                  type="button"
-                  style={{ "--i": i, contentVisibility: "auto", containIntrinsicSize: "auto 260px" } as React.CSSProperties}
-                  onClick={() => pickTemplate(t.id)}
-                  className="press group select-none text-left"
-                  aria-pressed={active}
-                >
-                  <span
-                    className={cx(
-                      "relative grid min-h-[110px] place-items-center overflow-hidden rounded-[18px] p-2 transition-[box-shadow,translate,background-color] duration-300 ease-out-soft",
-                      active
-                        ? "bg-card-2 shadow-[inset_0_0_0_2px_var(--fg)]"
-                        : "bg-card-2 shadow-[0_0_0_1px_var(--hair)] group-hover:-translate-y-0.5 group-hover:shadow-[0_0_0_1px_var(--hair-2),0_14px_28px_-16px_rgb(0_0_0/0.45)]",
-                    )}
+                <div key={t.id} className="relative">
+                  <button
+                    type="button"
+                    style={{ "--i": i, contentVisibility: "auto", containIntrinsicSize: "auto 260px" } as React.CSSProperties}
+                    onClick={() => pickTemplate(t.id)}
+                    className="press group block w-full select-none text-left"
+                    aria-pressed={active}
                   >
-                    <span className="overflow-hidden rounded-[8px] shadow-[0_2px_10px_-3px_rgb(0_0_0/0.3)]">
-                      <Thumb design={preview} width={128} />
-                    </span>
-                  </span>
-                  <span className="mt-2 flex items-center justify-between gap-2">
-                    <span className="truncate text-[13px] font-[700]">{t.name}</span>
-                    {active && (
-                      <span className="rise flex flex-none items-center gap-1 rounded-full bg-fg py-0.5 pl-1.5 pr-2 text-[10.5px] font-[700] text-bg">
-                        <Check size={10} strokeWidth={3.4} className="text-volt" /> In use
+                    <span
+                      className={cx(
+                        "relative grid min-h-[110px] place-items-center overflow-hidden rounded-[18px] p-2 transition-[box-shadow,translate,background-color] duration-300 ease-out-soft",
+                        active
+                          ? "bg-card-2 shadow-[inset_0_0_0_2px_var(--fg)]"
+                          : "bg-card-2 shadow-[0_0_0_1px_var(--hair)] group-hover:-translate-y-0.5 group-hover:shadow-[0_0_0_1px_var(--hair-2),0_14px_28px_-16px_rgb(0_0_0/0.45)]",
+                      )}
+                    >
+                      <span className="overflow-hidden rounded-[8px] shadow-[0_2px_10px_-3px_rgb(0_0_0/0.3)]">
+                        <Thumb design={preview} width={128} />
                       </span>
-                    )}
-                  </span>
-                  <span className="line-clamp-2 block text-[11.5px] leading-[1.35] text-fg-3">{t.description}</span>
-                </button>
+                    </span>
+                    <span className="mt-2 flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate text-[13px] font-[700]">{t.name}</span>
+                        {isNewTemplate(t) && (
+                          <span className="flex-none rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-[800] uppercase tracking-wide text-on-accent">
+                            New
+                          </span>
+                        )}
+                      </span>
+                      {active && (
+                        <span className="rise flex flex-none items-center gap-1 rounded-full bg-fg py-0.5 pl-1.5 pr-2 text-[10.5px] font-[700] text-bg">
+                          <Check size={10} strokeWidth={3.4} className="text-volt" /> In use
+                        </span>
+                      )}
+                    </span>
+                    <span className="line-clamp-2 block text-[11.5px] leading-[1.35] text-fg-3">{t.description}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={fav ? `Remove ${t.name} from favourites` : `Save ${t.name} to favourites`}
+                    aria-pressed={fav}
+                    onClick={() => toggleFav(t.id)}
+                    className="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-bg/85 shadow-[0_1px_6px_rgb(0_0_0/0.2)] backdrop-blur transition-transform hover:scale-110"
+                  >
+                    <Star size={14} fill={fav ? "currentColor" : "none"} className={fav ? "text-accent" : "text-fg-2"} />
+                  </button>
+                </div>
               )
             })}
           </div>
