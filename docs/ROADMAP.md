@@ -115,7 +115,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 
 **Runs in the browser, free:** background removal (stage 3), upscaling, smart crop to faces, colour palette from a photo (done), auto-layout suggestions, spell check.
 
-**Uses the user's own API key, or a hosted credit plan from stage 9:**
+**Uses the user's own API key, or a hosted credit plan from stage 9:** (done 2026-12-13: provider interface and settings in the Smart help panel; the demo provider runs free, no key)
 - Write and rewrite: headlines, captions, calls to action, tone shift, shorten or expand, brand voice from the brand kit.
 - Translate a design into many languages, with a side-by-side check for text that overflows.
 - Text to design: describe a flyer and get a filled template with content, palette and fonts.
