@@ -3,7 +3,8 @@
 import type { Design } from "./design"
 import { ensureFont } from "./fonts"
 import { BASE_WIDTH, baseHeight, formatOf, sizeMm } from "./formats"
-import { buildAltText, effectiveAltText, embedAltText, svgWithAlt } from "./alttext"
+import { AI_PDF_NOTE, buildAltText, effectiveAltText, embedAltText, svgWithAiLabel, svgWithAlt } from "./alttext"
+import { designHasAIImages } from "./ai-image"
 import { pageCount, pageDesign } from "./pages"
 import { cells, cutMarks, impose, type SheetPaper } from "./sheets"
 
@@ -117,7 +118,7 @@ async function render(node: HTMLElement, design: Design, o: ExportOptions, type:
     progress: onProgress ? (c, t) => onProgress(t ? c / t : 0) : null,
   })
   const alt = o.altText?.trim() ? o.altText : buildAltText(design, node)
-  return embedAltText(blob, type, alt)
+  return embedAltText(blob, type, alt, designHasAIImages(design))
 }
 
 /** Renders one design to an image blob without downloading it. */
@@ -163,6 +164,12 @@ export const fileNameFor = (name: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "") || "design"
 
+/** A PDF's subject: the description, plus a note when the design holds AI-made images. */
+const pdfSubject = (design: Design, node: HTMLElement, o: ExportOptions) => {
+  const base = o.altText?.trim() ? o.altText : buildAltText(design, node)
+  return designHasAIImages(design) ? `${base} ${AI_PDF_NOTE}` : base
+}
+
 /** Renders and downloads one design. Returns the file's size in bytes when known. */
 export async function exportDesign(node: HTMLElement, design: Design, o: ExportOptions, onProgress?: (p: number) => void) {
   const filename = `${o.filename}.${ext[o.type]}`
@@ -177,7 +184,8 @@ export async function exportDesign(node: HTMLElement, design: Design, o: ExportO
     const { domToForeignObjectSvg } = await screenshot()
     const svg = await domToForeignObjectSvg(node, { font: { preferredFormat: "woff2" }, onCloneEachNode: cleanClone, width: BASE_WIDTH, height: baseHeight(formatOf(design)) })
     const alt = effectiveAltText(design, node, o.altText)
-    const blob = new Blob([svgWithAlt(new XMLSerializer().serializeToString(svg), design.name, alt)], { type: "image/svg+xml" })
+    const withAlt = svgWithAlt(new XMLSerializer().serializeToString(svg), design.name, alt)
+    const blob = new Blob([designHasAIImages(design) ? svgWithAiLabel(withAlt) : withAlt], { type: "image/svg+xml" })
     download(blob, filename)
     return blob.size
   }
@@ -246,7 +254,7 @@ async function buildPdf(node: HTMLElement, design: Design, o: ExportOptions, onP
       }
     }
   }
-  pdf.setProperties({ title: design.name, subject: o.altText?.trim() ? o.altText : buildAltText(design, node), creator: "Paperlume" })
+  pdf.setProperties({ title: design.name, subject: pdfSubject(design, node, o), creator: "Paperlume" })
   return pdf.output("blob")
 }
 
@@ -306,7 +314,7 @@ async function buildSheet(node: HTMLElement, design: Design, o: ExportOptions, o
     pdf.setLineWidth(0.1)
     for (const c of spots) for (const [x1, y1, x2, y2] of cutMarks(c, item, gap)) pdf.line(x1, y1, x2, y2)
   }
-  pdf.setProperties({ title: `${design.name} (${imp.count} per sheet)`, subject: o.altText?.trim() ? o.altText : buildAltText(design, node), creator: "Paperlume" })
+  pdf.setProperties({ title: `${design.name} (${imp.count} per sheet)`, subject: pdfSubject(design, node, o), creator: "Paperlume" })
   return pdf.output("blob")
 }
 

@@ -58,6 +58,17 @@ Describe a flyer and get a filled template: the best-matching template in the br
 
 Verification: type check clean, lint clean, production build clean, targeted spec green, full suite green (321 tests, including the 618 visual baselines).
 
+## 2026-12-13 — Stage 5, Feature 7: generate images, and label AI-made ones
+
+Generate an image from a prompt, restyle the selected photo, or stretch a photo's edges on the canvas when the crop is too tight. Every generated image is marked AI-made from the moment it lands in the design, and the exports label it: a text chunk in PNG, a comment segment in JPEG, an EXIF UserComment in WebP, a comment in SVG, and a note in the PDF subject. A signed C2PA manifest was not built: it needs a signing certificate, so the metadata labelling is what is possible without one.
+
+- `src/lib/ai-image.ts`: `generateAIImage`, `newAIImageElement`, `designHasAIImages` and `expandPhoto` (local canvas edge-stretch, no AI).
+- `src/lib/alttext.ts`: `addPngAiLabel`, `addJpegAiLabel`, the `aiGenerated` flag on `addWebpExif` and `embedAltText`, `svgWithAiLabel`, `AI_PDF_NOTE`; `buildExifTiffEntries` so several tags can share one EXIF block.
+- `src/lib/exporter.ts`: `render` passes the AI flag through, SVG exports are wrapped, and `pdfSubject` appends the AI note in `buildPdf` and `buildSheet`. `src/lib/design.ts` and `src/lib/elements.ts` carry the `aiGenerated` and `aiPrompt` flags.
+- `tests/ai-image.spec.ts`: unit tests for the flags and every export label, a panel UI test for generate and add, and expand through the panel with a seeded real photo.
+
+Verification: type check clean, lint clean, production build clean, targeted spec green, full suite green (321 tests, including the 618 visual baselines).
+
 ## 2026-12-13 — Stage 4, Feature 2: industry packs to 150+ templates
 
 One hundred more templates, ten per pack, so the catalogue is now 164 in all: restaurant (brunch, pizza night, desserts, happy hour, catering, food truck, lunch deal, chef's special, coffee, today's special), real estate (just listed, just sold, weekend viewing, luxury, rental, condo launch, new listing, price drop, home tour, property banner), fitness (bootcamp, yoga, personal trainer, marathon, swim, spin, membership deal, transformation, workout of the day, class reminder), events (comedy night, art exhibition, film screening, book launch, charity gala, farmers market, countdown, ticket sale, lineup reveal, event reminder), education (summer school, language course, coding bootcamp, exam prep, scholarship, music lessons, enrolment open, graduation, study tips, class announcement), retail (clearance, grand opening, weekend market, gift guide, flash sale, loyalty program, product launch, discount code, new arrival, sale countdown), SaaS (webinar invite, product update, pricing change, customer story, changelog, free trial, feature highlight, tip of the week, milestone, product banner), creator (podcast episode, livestream, merch drop, meetup, collab call, newsletter, new episode, behind the scenes, Q&A, stream banner), wedding (engagement party, bridal shower, rehearsal dinner, reception, thank you, honeymoon fund, wedding countdown, venue reveal, gift registry, wedding story) and nonprofit (blood drive, food drive, charity run, gala dinner, donation drive, awareness week, volunteers needed, impact report, donation appeal, fundraiser story). Every one is a hand-laid-out tree with its own palette and copy, in the Lahore flavour of the earlier packs.

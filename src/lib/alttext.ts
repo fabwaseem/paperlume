@@ -87,22 +87,57 @@ export function addPngText(png: Uint8Array, alt: string): Uint8Array {
 }
 
 /**
- * A TIFF payload with one tag: ImageDescription. Shared by JPEG (inside an
+ * A TIFF payload with the given ASCII tags. Shared by JPEG (inside an
  * APP1 segment) and WebP (inside an EXIF chunk).
  */
-export function buildExifTiff(alt: string): Uint8Array {
-  const text = new TextEncoder().encode(`${alt}\0`)
+export function buildExifTiffEntries(entries: { tag: number; text: string }[]): Uint8Array {
   const header = new Uint8Array([0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00])
-  const count = new Uint8Array([0x01, 0x00])
-  const valueAt = 8 + 2 + 12 + 4
-  const entry = new Uint8Array(12)
-  const view = new DataView(entry.buffer)
-  view.setUint16(0, 0x010e, true) // ImageDescription
-  view.setUint16(2, 2, true) // ASCII
-  view.setUint32(4, text.length, true)
-  view.setUint32(8, valueAt, true)
-  const next = new Uint8Array([0, 0, 0, 0])
-  return concat(header, count, entry, next, text)
+  const count = new Uint8Array(2)
+  new DataView(count.buffer).setUint16(0, entries.length, true)
+  const ifdSize = 2 + entries.length * 12 + 4
+  let at = 8 + ifdSize
+  const parts: Uint8Array[] = [header, count]
+  const values: Uint8Array[] = []
+  for (const { tag, text } of entries) {
+    const bytes = new TextEncoder().encode(`${text}\0`)
+    const entry = new Uint8Array(12)
+    const view = new DataView(entry.buffer)
+    view.setUint16(0, tag, true) // tag
+    view.setUint16(2, 2, true) // ASCII
+    view.setUint32(4, bytes.length, true)
+    view.setUint32(8, at, true)
+    parts.push(entry)
+    values.push(bytes)
+    at += bytes.length
+  }
+  parts.push(new Uint8Array([0, 0, 0, 0]))
+  return concat(...parts, ...values)
+}
+
+/** A TIFF payload with one tag: ImageDescription. */
+export function buildExifTiff(alt: string): Uint8Array {
+  return buildExifTiffEntries([{ tag: 0x010e, text: alt }])
+}
+
+/** A PNG with an "AI-Generated" text chunk, inserted before IEND. */
+export function addPngAiLabel(png: Uint8Array): Uint8Array {
+  const chunk = pngChunk("tEXt", concat(new TextEncoder().encode("AI-Generated\0"), new TextEncoder().encode("true")))
+  return concat(png.slice(0, png.length - 12), chunk, png.slice(png.length - 12))
+}
+
+/** A JPEG with an "AI-Generated" comment segment, after SOI. */
+export function addJpegAiLabel(jpeg: Uint8Array): Uint8Array {
+  const text = new TextEncoder().encode("AI-Generated: true")
+  const segment = concat(new Uint8Array([0xff, 0xfe]), be32(text.length + 2).slice(2), text)
+  return concat(jpeg.slice(0, 2), segment, jpeg.slice(2))
+}
+
+/** The note a PDF subject carries when the design holds AI-made images. */
+export const AI_PDF_NOTE = "Includes AI-generated images."
+
+/** An SVG with a comment noting it holds AI-generated images. */
+export function svgWithAiLabel(svg: string): string {
+  return svg.replace(/(<svg[^>]*>)/, "$1<!-- AI-generated images included -->")
 }
 
 /** A JPEG with an EXIF segment carrying the description, after SOI. */
@@ -116,9 +151,14 @@ export function addJpegExif(jpeg: Uint8Array, alt: string): Uint8Array {
   return concat(jpeg.slice(0, 2), segment, jpeg.slice(2))
 }
 
-/** A WebP with an EXIF chunk carrying the description. */
-export function addWebpExif(webp: Uint8Array, alt: string): Uint8Array {
-  const tiff = buildExifTiff(alt)
+/** A WebP with an EXIF chunk carrying the description, and an AI note when the design holds AI-made images. */
+export function addWebpExif(webp: Uint8Array, alt: string, aiGenerated = false): Uint8Array {
+  const tiff = aiGenerated
+    ? buildExifTiffEntries([
+        { tag: 0x010e, text: alt },
+        { tag: 0x9286, text: "AI-generated image" },
+      ])
+    : buildExifTiff(alt)
   const size = new Uint8Array(4)
   new DataView(size.buffer).setUint32(0, tiff.length, true)
   const chunk = concat(new TextEncoder().encode("EXIF"), size, tiff, tiff.length % 2 === 1 ? new Uint8Array([0]) : new Uint8Array())
@@ -138,12 +178,18 @@ export function addWebpExif(webp: Uint8Array, alt: string): Uint8Array {
   return out
 }
 
-/** The description embedded in the file, by format. */
-export async function embedAltText(blob: Blob, type: "png" | "jpg" | "webp", alt: string): Promise<Blob> {
+/** The description embedded in the file, by format. AI-made images are labelled too, so they are never passed off as photos. */
+export async function embedAltText(blob: Blob, type: "png" | "jpg" | "webp", alt: string, aiGenerated = false): Promise<Blob> {
   const bytes = new Uint8Array(await blob.arrayBuffer())
-  if (type === "png") return new Blob([addPngText(bytes, alt) as BlobPart], { type: "image/png" })
-  if (type === "jpg") return new Blob([addJpegExif(bytes, alt) as BlobPart], { type: "image/jpeg" })
-  return new Blob([addWebpExif(bytes, alt) as BlobPart], { type: "image/webp" })
+  if (type === "png") {
+    const labelled = aiGenerated ? addPngAiLabel(addPngText(bytes, alt)) : addPngText(bytes, alt)
+    return new Blob([labelled as BlobPart], { type: "image/png" })
+  }
+  if (type === "jpg") {
+    const labelled = aiGenerated ? addJpegAiLabel(addJpegExif(bytes, alt)) : addJpegExif(bytes, alt)
+    return new Blob([labelled as BlobPart], { type: "image/jpeg" })
+  }
+  return new Blob([addWebpExif(bytes, alt, aiGenerated) as BlobPart], { type: "image/webp" })
 }
 
 const escapeXml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")

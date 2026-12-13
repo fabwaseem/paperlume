@@ -197,6 +197,10 @@ export type CanvasElement = {
   binding?: string
   /** Image source (data URL) or "" for the generated placeholder. */
   src?: string
+  /** True when this image was made by AI: exports label it, so it is never passed off as a photo. */
+  aiGenerated?: boolean
+  /** The prompt that made it, kept with the element. */
+  aiPrompt?: string
   /** True when the image shows the design's photo (focal point, zoom, filters). */
   photo?: boolean
   /** This image's own crop: focal point in percent and zoom. Unset means the design photo's. */

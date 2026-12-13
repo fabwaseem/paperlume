@@ -54,6 +54,8 @@ export type Photo = {
   adjustedSrc?: string
   /** The credit line for a stock photo, e.g. "Photo by Jane Doe on Unsplash". */
   attribution?: string
+  /** True when this photo was made by AI: exports label it, so it is never passed off as a photo. */
+  aiGenerated?: boolean
 }
 
 /** The image to show for a photo: the baked adjustments when there are any, else the original. */

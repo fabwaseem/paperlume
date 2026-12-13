@@ -119,7 +119,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 - Write and rewrite: headlines, captions, calls to action, tone shift, shorten or expand, brand voice from the brand kit. (done 2026-12-13)
 - Translate a design into many languages, with a side-by-side check for text that overflows. (done 2026-12-13)
 - Text to design: describe a flyer and get a filled template with content, palette and fonts. (done 2026-12-13)
-- Generate images, fill or expand a photo with AI, replace an object, restyle a photo.
+- Generate images, fill or expand a photo with AI, replace an object, restyle a photo. (done 2026-12-13)
 - A design review assistant: "make this more readable", contrast and hierarchy tips, a score before export.
 - Alt text generated from the image; hashtags and a caption for social posts.
 
