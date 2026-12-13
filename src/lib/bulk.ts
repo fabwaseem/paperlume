@@ -1,6 +1,7 @@
 import { uid, type Design } from "./design"
 import { setPath } from "./editor"
 import type { CanvasElement } from "./elements"
+import { squashKey, substituteDesign } from "./variables"
 import { getTemplate } from "@/templates/registry"
 
 /**
@@ -421,7 +422,7 @@ const SYNONYMS: Record<string, string> = {
   file: "__name",
 }
 
-const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "")
+
 
 /** Column index → target id. An absent entry means the column is ignored. */
 export type BulkMapping = Record<number, string>
@@ -433,12 +434,12 @@ export type BulkMapping = Record<number, string>
  * person to place.
  */
 export function autoMap(headers: string[], targets: BulkTarget[] = BULK_TARGETS): BulkMapping {
-  const byLabel = new Map(targets.map((t) => [squash(t.label), t.id]))
+  const byLabel = new Map(targets.map((t) => [squashKey(t.label), t.id]))
   const known = new Set(targets.map((t) => t.id))
   const mapping: BulkMapping = {}
   const used = new Set<string>()
   headers.forEach((header, i) => {
-    const key = squash(header)
+    const key = squashKey(header)
     const target = byLabel.get(key) ?? SYNONYMS[key]
     if (target && known.has(target) && !used.has(target)) {
       mapping[i] = target
@@ -451,7 +452,40 @@ export function autoMap(headers: string[], targets: BulkTarget[] = BULK_TARGETS)
 export type BulkOptions = {
   /** Shrink mapped text that outgrows its box, instead of letting it spill. Default on in the panel. */
   fitText?: boolean
+  /** The row's values for {variables} and {#if} sections in the design's words. */
+  variables?: Record<string, string>
+  /** Columns whose empty cell hides what they fill: the bound elements and their section. */
+  hideWhenEmpty?: number[]
 }
+
+/** The switchable section a target belongs to, for hide-when-empty. */
+const SECTION_FOR_TARGET: Record<string, string> = {
+  badge: "badge",
+  areasTitle: "areas",
+  stepsTitle: "steps",
+  __photo: "photo",
+}
+const sectionFor = (target: string) =>
+  SECTION_FOR_TARGET[target] ??
+  (target.startsWith("greeting.")
+    ? "greeting"
+    : target.startsWith("event.")
+      ? "event"
+      : target.startsWith("qr.")
+        ? "qr"
+        : target.startsWith("cta.")
+          ? "cta"
+          : target.startsWith("statement.")
+            ? "statement"
+            : target.startsWith("contact.")
+              ? "contact"
+              : target.startsWith("socials.")
+                ? "socials"
+                : target.startsWith("stats.")
+                  ? "stats"
+                  : target.startsWith("steps.")
+                    ? "steps"
+                    : undefined)
 
 /**
  * One row as a design: the open design with the mapped columns written
@@ -478,10 +512,11 @@ export function applyRow(design: Design, row: string[], mapping: BulkMapping, op
       if (target === "qr.url" && value) d.hidden = d.hidden.filter((h) => h !== "qr")
     }
   }
-  if (opts.fitText && mappedPaths.size > 0) {
+  if (opts.fitText) {
     const walk = (els: CanvasElement[]) => {
       for (const el of els) {
-        if (el.type === "text" && el.binding && mappedPaths.has(el.binding)) {
+        const grows = (el.binding && mappedPaths.has(el.binding)) || el.text?.includes("{")
+        if (el.type === "text" && grows) {
           el.style = { ...el.style, layout: { ...el.style?.layout, fit: el.style?.layout?.fit ?? "shrink" } }
         }
         if (el.children) walk(el.children)
@@ -489,6 +524,22 @@ export function applyRow(design: Design, row: string[], mapping: BulkMapping, op
     }
     walk(d.elements)
   }
+  if (opts.hideWhenEmpty?.length) {
+    for (const col of opts.hideWhenEmpty) {
+      const target = mapping[col]
+      if (!target || (row[col] ?? "").trim() !== "") continue
+      const section = sectionFor(target)
+      if (section && !d.hidden.includes(section)) d.hidden = [...d.hidden, section]
+      const walk = (els: CanvasElement[]) => {
+        for (const el of els) {
+          if (el.binding === target) el.hidden = true
+          if (el.children) walk(el.children)
+        }
+      }
+      walk(d.elements)
+    }
+  }
+  if (opts.variables) substituteDesign(d, opts.variables)
   return d
 }
 

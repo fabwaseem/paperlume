@@ -20,6 +20,7 @@ import type { Design } from "@/lib/design"
 import { download, fileNameFor, renderBlob, renderDesignsPdf, zip } from "@/lib/exporter"
 import { formatOf, nativeWidth } from "@/lib/formats"
 import { imageToDataUrl } from "@/lib/images"
+import { BUILT_IN_VARIABLES, designVariables, rowValues, squashKey } from "@/lib/variables"
 import { useCurrent, useStudio } from "@/lib/store"
 import { toast } from "@/lib/toast"
 import { withOffscreen } from "../offscreen"
@@ -56,6 +57,8 @@ export function BulkPanel() {
   const [width, setWidth] = useState(() => (format.unit === "px" ? Math.min(format.w * 2, 4000) : nativeWidth(format, 300)))
   const [busy, setBusy] = useState<{ label: string; progress: number } | null>(null)
   const [fitText, setFitText] = useState(true)
+  /** Columns whose empty cell hides what they fill. */
+  const [hideWhenEmpty, setHideWhenEmpty] = useState<number[]>([])
   /** Image files added for file-name cells, by lowercase name. */
   const [imageFiles, setImageFiles] = useState<Map<string, string>>(new Map())
   /** The sheet with image cells resolved to data URLs, kept with the inputs it was made from. */
@@ -96,14 +99,22 @@ export function BulkPanel() {
   const preparing = !!sheet && needsImages && !preparedCurrent
   const effectiveSheet = preparedCurrent?.sheet ?? sheet
   const designs = useMemo(
-    () => (effectiveSheet ? effectiveSheet.rows.map((row) => applyRow(design, row, mapping, { fitText })) : []),
-    [design, effectiveSheet, mapping, fitText],
+    () =>
+      effectiveSheet && sheet
+        ? effectiveSheet.rows.map((row, i) =>
+            applyRow(design, row, mapping, { fitText, hideWhenEmpty, variables: rowValues(sheet.headers, row, i) }),
+          )
+        : [],
+    [design, effectiveSheet, sheet, mapping, fitText, hideWhenEmpty],
   )
   const mappedCount = Object.keys(mapping).length
+  /** The {variables} this design's words use, and the column each one reads. */
+  const variables = useMemo(() => designVariables(design), [design])
 
   const take = (data: SheetData) => {
     setSheet(data)
     setMapping(autoMap(data.headers))
+    setHideWhenEmpty([])
     toast(`${data.rows.length} rows from ${data.source}. Columns mapped where the headers gave them away.`, { tone: "success" })
   }
 
@@ -344,6 +355,26 @@ export function BulkPanel() {
             checked={fitText}
             onChange={setFitText}
           />
+          {variables.length > 0 && (
+            <div className="grid gap-1.5 rounded-[18px] bg-card-2/60 p-3.5">
+              <p className="text-[13px] font-[750]">Variables in this design</p>
+              {variables.map((name) => {
+                const key = squashKey(name)
+                const column = sheet.headers.find((h) => squashKey(h) === key)
+                return (
+                  <p key={name} className="flex items-baseline justify-between gap-2 text-[12.5px]">
+                    <code className="rounded-[7px] bg-card px-1.5 py-0.5 font-mono text-[11.5px]">{`{${name}}`}</code>
+                    <span className={column || BUILT_IN_VARIABLES.has(key) ? "text-fg-3" : "font-[650] text-amber-600 dark:text-amber-400"}>
+                      {column ? `from the ${column} column` : BUILT_IN_VARIABLES.has(key) ? "built in" : "not in your sheet"}
+                    </span>
+                  </p>
+                )
+              })}
+              <p className="text-[11.5px] leading-[1.45] text-fg-3">
+                Variables fill from the column of the same name, mapped or not. {"{#if vip}…{#else}…{/if}"} shows the part a row earns.
+              </p>
+            </div>
+          )}
           {sheet.headers.map((header, i) => (
             <div key={`${header}-${i}`}>
               <Select
@@ -362,6 +393,17 @@ export function BulkPanel() {
               <p className="mt-1 truncate px-1 text-[11.5px] text-fg-3">
                 First row: {sheet.rows[0][i] || <span className="italic">empty</span>}
               </p>
+              {mapping[i] && (
+                <label className="mt-1 flex cursor-pointer items-center gap-2 px-1 text-[12px] text-fg-2">
+                  <input
+                    type="checkbox"
+                    checked={hideWhenEmpty.includes(i)}
+                    onChange={(e) => setHideWhenEmpty((h) => (e.target.checked ? [...h, i] : h.filter((c) => c !== i)))}
+                    className="size-3.5 accent-current"
+                  />
+                  Hide when the cell is empty
+                </label>
+              )}
             </div>
           ))}
 
@@ -423,9 +465,9 @@ export function BulkPanel() {
               {preparedCurrent.problems.length > 4 && <p>…and {preparedCurrent.problems.length - 4} more like these.</p>}
             </div>
           )}
-          {mappedCount === 0 ? (
+          {mappedCount === 0 && variables.length === 0 ? (
             <p className="rounded-[18px] bg-card-2/60 p-3.5 text-[12.5px] leading-[1.5] text-fg-2">
-              No column is mapped yet, so every row would look the same. Map at least one column above.
+              No column is mapped yet, so every row would look the same. Map at least one column above, or write {"{name}"} in the design’s words.
             </p>
           ) : (
             <div className="grid grid-cols-2 gap-3">
@@ -458,7 +500,7 @@ export function BulkPanel() {
             ]}
           />
           <NumberField label="Width" value={width} min={200} max={12000} step={10} suffix="px wide" onChange={setWidth} />
-          <Button variant="volt" size="lg" className="w-full" onClick={() => void exportAll()} disabled={!!busy || preparing || mappedCount === 0}>
+          <Button variant="volt" size="lg" className="w-full" onClick={() => void exportAll()} disabled={!!busy || preparing || (mappedCount === 0 && variables.length === 0)}>
             {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
             {busy ? `${busy.label} ${busy.progress > 0 ? `${Math.round(busy.progress * 100)}%` : ""}` : `Export ${designs.length} ${designs.length === 1 ? "design" : "designs"}`}
           </Button>

@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 6, Feature 3: variables in text and conditional sections
+
+Write {name} anywhere in a design's words and each bulk row fills it from the column of that name, mapped or not; {date}, {today} and {row} are built in, and a column of the same name wins over a built-in. Conditional sections show what a row earns: {#if vip}VIP lounge{#else}General entry{/if}, nestable, with a plain no (empty, false, no, 0, off) counting as not filled. A variable with no column stays as written, so a typo shows in the preview instead of vanishing, and the panel lists every variable the design uses with the column it reads or a "not in your sheet" warning. A mapped column can also hide what it fills when its cell is empty: the bound elements and their whole section switch off for that row.
+
+- `src/lib/variables.ts`: `findVariables`, `substituteVariables` (conditionals resolved by recursion, then variables), `rowValues` (columns plus built-ins), `designVariables` and `substituteDesign` over content leaves and free text, skipping image sources.
+- `src/lib/bulk.ts`: `applyRow` options `variables` and `hideWhenEmpty`; fit also covers text carrying variables, since it can grow the same way.
+- `src/components/studio/panels/BulkPanel.tsx`: the variables block with per-variable match state, a hide-when-empty checkbox per mapped column, and preview/export allowed on variables alone, with no column mapped.
+- `tests/bulk-variables.spec.ts`: 7 tests. Finding, substitution, the built-in override, conditionals including nesting and the plain-no values, design scanning, row application with hiding, and a UI round trip on a seeded design whose headline, date and VIP line fill from pasted rows.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 7/7, full suite green (345 tests, including the 618 visual baselines).
+
 ## 2026-12-14 — Stage 6, Feature 2: row images, a QR code per row, long text fitted
 
 A photo or logo column now holds an image link or a file name. Links are fetched once per address and stored as data URLs, downscaled like an upload; file names match against image files added in the panel, so a folder of headshots lands on the right rows. A cell that cannot be resolved (a dead link, a file that was not added) keeps the placeholder and is reported with its row number in the preview, never silently. A mapped QR link gives every row its own code, and when the design has no QR code to put it in, the panel says so and names the fix. Long values shrink to their box: text bound to a mapped field gets the auto-fit shrink layout, behind a toggle that starts on.
