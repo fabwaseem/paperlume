@@ -6,7 +6,7 @@ import { TEMPLATES, templatesOf } from "@/templates/registry"
 /**
  * Visual regression: every template at every size its kind allows, through
  * the real editor (switch template, switch size, photograph the canvas).
- * 126 combinations in total.
+ * 267 combinations in total.
  *
  * Google Fonts are blocked here on purpose: the sandbox has no route to
  * them, and a baseline made with fallback type must match a run made with
@@ -34,8 +34,10 @@ async function waitForStudio(page: Page) {
 
 async function pickTemplate(page: Page, name: string) {
   await page.getByTitle("Templates (1)").click()
+  // Cards live inside the kind sections; the category chips above them
+  // share names with templates ("Events" vs "Event"), so scope to sections.
   await page
-    .locator("aside")
+    .locator("aside section")
     .getByRole("button", { name: new RegExp(`^${escapeRegExp(name)}`) })
     .first()
     .click()
@@ -74,6 +76,6 @@ for (const kind of Object.keys(KINDS) as Kind[]) {
 
 test("the catalogue is fully covered", () => {
   const combos = TEMPLATES.reduce((n, t) => n + KINDS[t.kind].formats.length, 0)
-  expect(TEMPLATES.length).toBe(18)
-  expect(combos).toBe(150)
+  expect(TEMPLATES.length).toBe(38)
+  expect(combos).toBe(267)
 })

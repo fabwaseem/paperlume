@@ -1,21 +1,41 @@
 import bento from "./flyer/bento"
+import bistro from "./flyer/bistro"
 import blank from "./flyer/blank"
+import concert from "./flyer/concert"
 import deck from "./flyer/deck"
 import editorial from "./flyer/editorial"
 import event from "./flyer/event"
+import house from "./flyer/open-house"
 import midnight from "./flyer/midnight"
 import minimal from "./flyer/minimal"
+import sale from "./flyer/sale"
 import soft from "./flyer/lavender"
 import sky from "./flyer/sky"
 import studio from "./flyer/studio"
+import wedding from "./flyer/wedding"
 import postChecklist from "./post/checklist"
+import course from "./post/course"
+import dailySpecial from "./post/daily-special"
+import feature from "./post/feature"
+import fundraiser from "./post/fundraiser"
+import gymOffer from "./post/gym-offer"
 import postNumbers from "./post/numbers"
 import postQuote from "./post/quote"
+import saveDate from "./post/save-date"
 import postSpotlight from "./post/spotlight"
+import classSchedule from "./story/class-schedule"
 import storyIntro from "./story/intro"
+import newDrop from "./story/new-drop"
+import newVideo from "./story/new-video"
+import party from "./story/party"
 import storyServices from "./story/services"
+import volunteer from "./story/volunteer"
 import wideBanner from "./wide/banner"
+import channel from "./wide/channel"
+import launch from "./wide/launch"
+import listing from "./wide/listing"
 import wideThumbnail from "./wide/thumbnail"
+import workshop from "./wide/workshop"
 import { isNewTemplate, KINDS, TEMPLATE_CATEGORIES, type Kind, type TemplateDef } from "./types"
 
 /**
@@ -43,6 +63,27 @@ export const TEMPLATES: TemplateDef[] = [
   storyServices,
   wideBanner,
   wideThumbnail,
+  // Industry packs: two per pack to start, each with its own sample words.
+  bistro,
+  dailySpecial,
+  house,
+  listing,
+  classSchedule,
+  gymOffer,
+  concert,
+  party,
+  course,
+  workshop,
+  sale,
+  newDrop,
+  feature,
+  launch,
+  newVideo,
+  channel,
+  wedding,
+  saveDate,
+  fundraiser,
+  volunteer,
 ]
 
 const byId = new Map(TEMPLATES.map((t) => [t.id, t]))

@@ -1,5 +1,5 @@
 import type { ComponentType } from "react"
-import type { Style } from "@/lib/design"
+import type { Content, Style } from "@/lib/design"
 import type { CanvasElement } from "@/lib/elements"
 
 /**
@@ -75,6 +75,13 @@ export type TemplateDef = {
   tags: string[]
   /** ISO date the template was added; shown with a "new" badge for 30 days. */
   addedAt?: string
+  /**
+   * The words a fresh design from this template starts with, over the
+   * shared sample copy. Patch sub-objects wholesale: a patched field
+   * replaces the whole sub-object. Switching templates never applies
+   * this — the person's own words stay put.
+   */
+  sampleContent?: Partial<Content>
   /** Height ÷ width range the layout is built for. Defaults to its kind's. */
   aspect?: [number, number]
 }

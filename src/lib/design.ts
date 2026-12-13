@@ -341,7 +341,7 @@ export function normalize(d: Design): Design {
   }
 }
 
-/** A new design from a template, with the sample copy and that template's look. A tree template's elements start in the design, so every part of it is movable and editable. */
+/** A new design from a template, with the sample copy and that template's look. A tree template's elements start in the design, so every part of it is movable and editable. A template's own sample words replace the shared copy on a fresh design only. */
 export function createDesign(templateId = "editorial", name?: string): Design {
   const t = getTemplate(templateId)
   return {
@@ -350,10 +350,32 @@ export function createDesign(templateId = "editorial", name?: string): Design {
     templateId: t.id,
     format: KINDS[t.kind].defaultFormat,
     style: { ...BASE_STYLE, ...t.style },
-    content: structuredClone(SAMPLE_CONTENT),
+    content: structuredClone(t.sampleContent ? { ...SAMPLE_CONTENT, ...t.sampleContent } : SAMPLE_CONTENT),
     // QR starts off; one tap in Content turns it on.
     hidden: ["qr"],
     elements: t.tree ? cloneTree(t.tree) : [],
     updatedAt: Date.now(),
   }
+}
+
+function deepEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => deepEqual(v, b[i]))
+  const ka = Object.keys(a as Record<string, unknown>)
+  const kb = Object.keys(b as Record<string, unknown>)
+  return ka.length === kb.length && ka.every((k) => deepEqual((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
+}
+
+/**
+ * True when the words are still sample words: the shared sample, or the
+ * shared sample with one template's own sample words over it. Anything the
+ * user typed makes this false, so switching templates never overwrites
+ * their own words, but one industry template's sample gives way to the
+ * next one's.
+ */
+export function isSampleContent(content: Content, samples: (Partial<Content> | undefined)[]): boolean {
+  if (deepEqual(content, SAMPLE_CONTENT)) return true
+  return samples.some((s) => s && deepEqual(content, { ...structuredClone(SAMPLE_CONTENT), ...s }))
 }

@@ -1,10 +1,10 @@
 "use client"
 
 import { create } from "zustand"
-import { getTemplate } from "@/templates/registry"
+import { getTemplate, TEMPLATES } from "@/templates/registry"
 import { cloneTree } from "@/templates/tree"
 import { KINDS } from "@/templates/types"
-import { BASE_STYLE, createDesign, normalize, uid, type Design } from "./design"
+import { BASE_STYLE, createDesign, isSampleContent, normalize, SAMPLE_CONTENT, uid, type Design } from "./design"
 import { applyPageResize } from "./elements"
 import { pageSizeOf, type CustomSize } from "./formats"
 import { readLibrary, useLibrary, writeLibrary } from "./library"
@@ -31,7 +31,7 @@ type Studio = {
   update: (recipe: (d: Design) => void, key?: string) => void
   /** Changes the page size (a preset format or a custom size), moving the free elements under their constraints. One undo step. */
   setPageSize: (format: string, custom?: CustomSize | null, key?: string) => void
-  /** Switches template, keeping the content; restyle also takes the template's colours and fonts. */
+  /** Switches template, keeping your words; restyle also takes the template's colours and fonts. A design that still has the untouched sample words takes the new template's own sample words instead. */
   applyTemplate: (templateId: string, restyle?: boolean) => void
   undo: () => void
   redo: () => void
@@ -95,6 +95,16 @@ export const useStudio = create<Studio>()((set, get) => ({
       const oldPage = pageSizeOf(d)
       d.templateId = t.id
       if (restyle) d.style = { ...BASE_STYLE, ...t.style }
+      // A design that still has sample words takes the new template's own
+      // sample words, or the shared sample when the template has none, so
+      // each template reads as itself the moment you pick it. A design with
+      // your own words keeps them: picking a template never overwrites
+      // what you wrote.
+      if (isSampleContent(d.content, TEMPLATES.map((x) => x.sampleContent))) {
+        // Clone: the sample's sub-objects must not be shared with the
+        // template definition, or editing the design would edit the template.
+        d.content = structuredClone(t.sampleContent ? { ...SAMPLE_CONTENT, ...t.sampleContent } : SAMPLE_CONTENT)
+      }
       // A new kind of layout starts at its own default size; the same kind keeps the size picked.
       if (kindChanged) {
         d.format = KINDS[t.kind].defaultFormat

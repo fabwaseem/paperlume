@@ -2,7 +2,7 @@
 
 import { Check, Search, Star } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
-import { BASE_STYLE } from "@/lib/design"
+import { BASE_STYLE, isSampleContent, SAMPLE_CONTENT } from "@/lib/design"
 import { lockedKit, useBrands } from "@/lib/brands"
 import { useCurrent, useStudio } from "@/lib/store"
 import { useTemplateFavourites } from "@/lib/template-favourites"
@@ -41,19 +41,25 @@ export function TemplatesPanel() {
     }
   }
 
-  // Previews show your own words in each template's look.
-  const previews = useMemo(
-    () =>
-      TEMPLATES.map((t) => ({
-        t,
-        design: {
-          ...design,
-          templateId: t.id,
-          format: KINDS[t.kind].defaultFormat,
-          custom: null,
-          style: keepStyle ? design.style : { ...BASE_STYLE, ...t.style },
-        },
-      })),
+  // Previews show your own words in each template's look — or the
+  // template's own sample words, when it ships them, so an industry
+  // template reads as itself in the picker. When the words are still
+  // sample words, the preview starts from the shared sample, not from
+  // whatever template's sample is open now.
+  const previews = useMemo(() => {
+    const base = isSampleContent(design.content, TEMPLATES.map((x) => x.sampleContent)) ? SAMPLE_CONTENT : design.content
+    return TEMPLATES.map((t) => ({
+      t,
+      design: {
+        ...design,
+        templateId: t.id,
+        format: KINDS[t.kind].defaultFormat,
+        custom: null,
+        content: t.sampleContent ? { ...base, ...t.sampleContent } : base,
+        style: keepStyle ? design.style : { ...BASE_STYLE, ...t.style },
+      },
+    }))
+  },
     // Re-render previews when the words change, not on every style tweak elsewhere.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [design.content, design.hidden, keepStyle, keepStyle ? design.style : null],

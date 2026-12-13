@@ -3,6 +3,22 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-13 — Stage 4, Feature 2, first batch: industry packs, 20 templates
+
+The first batch of the industry packs: two tree templates per pack, 20 in all, so every pack now has something real in it. Restaurant: Bistro (menu flyer) and Daily Special (offer post). Real estate: Open House (flyer) and Listing Banner (wide). Fitness: Class Schedule (story) and Gym Offer (post). Events: Concert Night (flyer) and Party Invite (story). Education: Course Launch (post) and Workshop Banner (wide). Retail: Winter Sale (flyer) and New Drop (story). SaaS: Feature Drop (post) and Launch (wide). Creator: New Video (story) and Channel Banner (wide). Wedding: Wedding Invite (flyer) and Save the Date (post). Nonprofit: Fundraiser (post) and Volunteer Call (story). Each one is hand laid out with its own palette and copy, not a relabelled copy of another template. This is a first batch, not the full 150+: the catalogue is now 38 templates and 267 visual combinations.
+
+- `src/templates/types.ts`: TemplateDef gains `sampleContent`, the template's own words (headline, brand, areas, steps, stats, event, call to action, contact) as a partial Content patch.
+- `src/lib/design.ts`: `createDesign` merges a template's sample words over the shared sample copy on a fresh design, deep-cloned so editing the design never edits the template. New `isSampleContent`, which recognises words that are still sample words: the shared sample, or any template's sample merged over it.
+- `src/lib/store.ts`: `applyTemplate` gives a design that still has sample words the new template's own sample words, or the shared sample when the template has none, so each template reads as itself the moment you pick it. A design with words you typed keeps them: picking a template never overwrites what you wrote.
+- `src/components/studio/panels/TemplatesPanel.tsx`: picker previews start from the shared sample when the words are still sample words, so a thumbnail never shows another template's words.
+- `src/templates/registry.ts`: all 20 templates registered; the catalogue count is now 38 templates.
+- 20 new template folders under `src/templates/flyer`, `src/templates/post`, `src/templates/story` and `src/templates/wide`, one folder per template, each calling `defineTemplate` with category, tags, an added date and a hand-tuned tree.
+- `tests/templates.spec.ts` (4 new tests, 12 in all): the category list now covers all ten industry packs, search finds the restaurant pack, sample words land on a fresh design, switching industry templates swaps in the new template's own words, and edited words are recognised as your own.
+- `tests/visual.spec.ts`: the catalogue count is now 38 templates and 267 combinations, with 117 new baselines for the 20 templates, each inspected by eye. The template picker in the spec is now scoped to the kind sections: it used to click the "Events" category chip instead of the "Event" template card, which shot the wrong template under the event name.
+- `tests/perf.spec.ts`: the scroll walk through the template list now takes ten smaller steps instead of four jumps, so every card passes the viewport on a 38-card list.
+
+Verification: `tsc` clean, lint clean, `pnpm build` clean, full suite green (235 tests, including the 267 visual baselines). Two things the verification caught and fixed in this batch: the Bistro menu descriptions were clipped by boxes too short for two lines, and the Event baselines had been overwritten with the wrong template's shots by the picker bug above; both are fixed and the shots re-checked.
+
 ## 2026-12-13 — Stage 4, Feature 1: Template system v2
 
 Templates can now be written as element trees instead of React components. A tree template's elements materialise into the design on creation and on template switches (marked as template elements, so a switch swaps the old tree out and keeps the person's own free elements), and bind to the design's content paths, so the template shows the person's own words. Component templates are untouched. Templates also carry a category, tags and an added date, and the picker gained category chips, tag search, a "new" badge for the first 30 days, and favourites that persist in this browser. The first tree template, Studio, proves the system end to end.

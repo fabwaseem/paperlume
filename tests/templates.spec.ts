@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { createDesign } from "@/lib/design"
+import { createDesign, isSampleContent, SAMPLE_CONTENT } from "@/lib/design"
 import { applyPageResize } from "@/lib/elements"
 import { categoriesInUse, getTemplate, searchTemplates, templatesOfCategory, TEMPLATES } from "@/templates/registry"
 import { isNewTemplate } from "@/templates/types"
@@ -22,14 +22,27 @@ test("search matches names, descriptions, tags and categories", () => {
   expect(searchTemplates("").length).toBe(TEMPLATES.length)
   expect(searchTemplates("checklist").map((t) => t.id)).toContain("post-checklist")
   expect(searchTemplates("typography").map((t) => t.id)).toContain("post-quote")
-  expect(searchTemplates("general").length).toBe(TEMPLATES.length)
+  expect(searchTemplates("general").length).toBe(templatesOfCategory("general").length)
+  expect(searchTemplates("restaurant").map((t) => t.id)).toEqual(["bistro", "daily-special"])
   expect(searchTemplates("zzz-no-such-tag")).toHaveLength(0)
 })
 
 test("categories list only packs with templates", () => {
-  expect(categoriesInUse().map((c) => c.id)).toEqual(["general"])
-  expect(templatesOfCategory("general").length).toBe(TEMPLATES.length)
-  expect(templatesOfCategory("restaurant")).toHaveLength(0)
+  expect(categoriesInUse().map((c) => c.id)).toEqual([
+    "general",
+    "restaurant",
+    "real-estate",
+    "fitness",
+    "events",
+    "education",
+    "retail",
+    "saas",
+    "creator",
+    "wedding",
+    "nonprofit",
+  ])
+  expect(templatesOfCategory("general").length).toBe(18)
+  expect(templatesOfCategory("restaurant").map((t) => t.id)).toEqual(["bistro", "daily-special"])
 })
 
 test("a template is new for 30 days after it was added", () => {
@@ -94,4 +107,47 @@ test("search by tag finds the template", async ({ page }) => {
   await aside.getByPlaceholder("Search templates, tags, packs").fill("typography")
   await expect(aside.getByRole("button", { name: /^Statement/ }).first()).toBeVisible()
   await expect(aside.getByRole("button", { name: /^Bento/ })).toHaveCount(0)
+})
+
+test("an industry template brings its own sample words on a fresh design", () => {
+  const d = createDesign("bistro")
+  expect(d.content.headline.lead).toBe("Dinner, the way")
+  expect(d.content.brand.name).toBe("Olive & Ember")
+  expect(d.content.areas[0].items[0].name).toBe("Charred hummus")
+  // A template without sample words keeps the shared sample copy.
+  const plain = createDesign("studio")
+  expect(plain.content.headline.lead).not.toBe("Dinner, the way")
+})
+
+test("sample words give way to the next template's sample, your own words never do", () => {
+  const samples = TEMPLATES.map((t) => t.sampleContent)
+  expect(isSampleContent(SAMPLE_CONTENT, samples)).toBe(true)
+  expect(isSampleContent(createDesign("bistro").content, samples)).toBe(true)
+  const edited = createDesign("bistro")
+  edited.content.headline.lead = "My own headline"
+  expect(isSampleContent(edited.content, samples)).toBe(false)
+})
+
+test("switching industry templates swaps in the new template's own words", async ({ page }) => {
+  await waitForStudio(page)
+  await page.getByTitle("Templates (1)").click()
+  const aside = page.locator("aside")
+  await aside.getByRole("button", { name: "Restaurant", exact: true }).click()
+  await aside.getByRole("button", { name: /^Bistro/ }).first().click()
+  await expect(page.locator(".desk").getByText("Dinner, the way").first()).toBeVisible()
+  await page.getByTitle("Templates (1)").click()
+  await aside.getByRole("button", { name: "Retail", exact: true }).click()
+  await aside.getByRole("button", { name: /^Winter Sale/ }).first().click()
+  await expect(page.locator(".desk").getByText("Warm up,").first()).toBeVisible()
+  await expect(page.locator(".desk").getByText("Dinner, the way")).toHaveCount(0)
+})
+
+test("picking an industry template shows its own words in the editor", async ({ page }) => {
+  await waitForStudio(page)
+  await page.getByTitle("Templates (1)").click()
+  const aside = page.locator("aside")
+  await aside.getByRole("button", { name: "Restaurant", exact: true }).click()
+  await aside.getByRole("button", { name: /^Bistro/ }).first().click()
+  await expect(page.locator(".desk").getByText("Dinner, the way").first()).toBeVisible()
+  await expect(page.locator(".desk").getByText("Charred hummus").first()).toBeVisible()
 })

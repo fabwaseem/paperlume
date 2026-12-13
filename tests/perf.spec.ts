@@ -52,12 +52,14 @@ test("first-load JavaScript stays inside the budget", async ({ page }) => {
 
 async function scrollThroughTemplates(page: Page) {
   // A jump to the bottom skips the middle cards, so they never come into
-  // view; walk down in steps so every card passes the viewport.
-  for (let i = 1; i <= 4; i++) {
+  // view; walk down in small steps so every card passes the viewport.
+  // Ten steps moves about two rows at a time on a 38-card list, inside the
+  // 200px margin that starts a thumbnail rendering.
+  for (let i = 1; i <= 10; i++) {
     await page.locator("aside").evaluate((el, f) => {
       el.scrollTop = el.scrollHeight * f
-    }, i / 4)
-    await page.waitForTimeout(1500)
+    }, i / 10)
+    await page.waitForTimeout(1200)
   }
 }
 
