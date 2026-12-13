@@ -41,6 +41,7 @@ test("a second tab is announced in the first", async ({ page }) => {
   await expect(page.getByRole("status")).toContainText("also open in another tab", { timeout: 10_000 })
   await second.close()
   // The goodbye arrives on pagehide; if it is ever lost, the stale entry
-  // expires after 12 s, so allow past that before calling it a failure.
-  await expect(page.getByRole("status")).toHaveCount(0, { timeout: 15_000 })
+  // expires after 12 s and the first tab prunes on its 5 s heartbeat, so
+  // the worst case is 17 s. Allow past that before calling it a failure.
+  await expect(page.getByRole("status")).toHaveCount(0, { timeout: 20_000 })
 })

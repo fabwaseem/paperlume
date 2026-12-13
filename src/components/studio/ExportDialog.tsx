@@ -8,6 +8,7 @@ import { canShareFiles, copyImage, download, EXPORT_TYPES, exportDesign, fileNam
 import { FORMATS, formatHint, formatOf, nativeWidth, panoramaSlides, sizeMm } from "@/lib/formats"
 import { designAtSize, linkedSizeRefs, sizeKey } from "@/lib/linked-sizes"
 import { pageCount } from "@/lib/pages"
+import { reviewModel } from "@/lib/design-review"
 import { runPreflight, type PreflightIssue } from "@/lib/preflight"
 import { impose, SHEET_PAPERS, type SheetPaper } from "@/lib/sheets"
 import { useStudio } from "@/lib/store"
@@ -102,6 +103,7 @@ function ExportBody({ design, canvas, onClose }: Props) {
   }, [design, canvas, type, width, bleed])
 
   const height = Math.round((width * format.h) / format.w)
+  const review = reviewModel(design)
   const raster = type !== "print" && type !== "svg"
   const tooBig = width * height > 120_000_000
   const kind = getTemplate(design.templateId).kind
@@ -298,6 +300,20 @@ function ExportBody({ design, canvas, onClose }: Props) {
             Opens your browser’s print dialog at exactly {formatHint(format)}. Choose <b>Save as PDF</b> and turn on <b>Background graphics</b>. Text stays selectable and sharp at any zoom.
           </p>
         )}
+
+        <div>
+          <Label>Design score</Label>
+          <p className="flex items-center gap-2 rounded-[18px] bg-card-2/60 p-3.5 text-[12.5px] text-fg-2">
+            <span className="text-[16px] font-[800] text-fg">{review.score}</span>
+            <span>
+              {review.score >= 90
+                ? "Ready to share."
+                : review.score >= 70
+                  ? "A couple of things to fix — see the full review in the Smart help panel."
+                  : "Worth a look in the Smart help panel before exporting."}
+            </span>
+          </p>
+        </div>
 
         <div>
           <Label>Preflight</Label>

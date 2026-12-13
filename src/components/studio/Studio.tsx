@@ -20,6 +20,7 @@ import {
   Ruler,
   Save,
   Shapes,
+  Sparkles,
   Sun,
   Type,
   Undo2,
@@ -47,7 +48,13 @@ import { ElementHandles } from "./ElementHandles"
 import { CrashLog } from "./CrashLog"
 import { DocTitle } from "./DocTitle"
 import { ExportDialog } from "./ExportDialog"
+import dynamic from "next/dynamic"
 import { AddPanel } from "./panels/AddPanel"
+/** Smart help loads on demand: its dictionary and AI libraries are the biggest chunk in the studio, and the tab is rarely the first thing opened. */
+const AiPanel = dynamic(() => import("./panels/AiPanel").then((m) => m.AiPanel), {
+  ssr: false,
+  loading: () => <p className="p-4 text-[13px] text-fg-2">Loading Smart help…</p>,
+})
 import { AssetsPanel } from "./panels/AssetsPanel"
 import { BrandPanel } from "./panels/BrandPanel"
 import { DesignsPanel } from "./panels/DesignsPanel"
@@ -73,6 +80,7 @@ const TABS = [
   { id: "layers", label: "Layers", short: "Layers", icon: Layers, Panel: LayersPanel },
   { id: "add", label: "Add", short: "Add", icon: Shapes, Panel: AddPanel },
   { id: "brand", label: "Brand", short: "Brand", icon: BadgeCheck, Panel: BrandPanel },
+  { id: "ai", label: "Smart help", short: "AI", icon: Sparkles, Panel: AiPanel },
 ] as const
 
 type TabId = (typeof TABS)[number]["id"]

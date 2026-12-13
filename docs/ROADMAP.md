@@ -121,7 +121,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 - Text to design: describe a flyer and get a filled template with content, palette and fonts. (done 2026-12-13)
 - Generate images, fill or expand a photo with AI, replace an object, restyle a photo. (done 2026-12-13)
 - A design review assistant: "make this more readable", contrast and hierarchy tips, a score before export. (done 2026-12-13)
-- Alt text generated from the image; hashtags and a caption for social posts.
+- Alt text generated from the image; hashtags and a caption for social posts. (done 2026-12-13)
 
 **Rules:** every AI action can be undone, shows its cost before it runs, never sends a design to a server without a clear notice, and labels AI-generated images in the export metadata (C2PA where possible).
 
