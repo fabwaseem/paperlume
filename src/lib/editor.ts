@@ -3,6 +3,7 @@ import { create } from "zustand"
 import type { Content, ElementStyle } from "./design"
 import { fontStack, otfSettings, variationSettings } from "./fonts"
 import { textFillCss } from "./text-effects"
+import { layoutCss } from "./text-fit"
 
 /** The kind of selection a key holds. */
 export function kindOfKey(k: string): "text" | "photo" | "logo" | "element" {
@@ -128,6 +129,7 @@ export function elementCss(o: ElementStyle | undefined): CSSProperties {
   if (o.weight) css.fontWeight = o.weight
   if (o.variation) css.fontVariationSettings = variationSettings(o.variation)
   if (o.otf) css.fontFeatureSettings = otfSettings(o.otf)
+  Object.assign(css, layoutCss(o.layout))
   if (o.size && o.size !== 1) css.zoom = o.size
   if (o.color) css.color = o.color
   if (o.highlight) {

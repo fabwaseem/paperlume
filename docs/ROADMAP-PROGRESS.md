@@ -3,7 +3,25 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
-## 2026-12-13 — Stage 3, Feature 2: Fonts
+## 2026-12-13 — Stage 3, Feature 3: Text layout
+
+Text now fits its box and breaks the way the user asks. Auto-fit, balanced and pretty line breaks, hyphenation, and bulleted and numbered lists all live in one Text layout control: a popover on the free-text toolbar, and a section in the template-text style popover.
+
+Auto-fit is for free text, which has a fixed box: shrink only, grow only, or either way, measured in a hidden div with the same width and text styles and found by binary search to within a percent of the largest size that fits. The measurement runs from the text's ref callback, so it re-runs whenever the text or its box changes. Template text has no fixed box, so it gets the other three controls but not fit. A curve draws at a fixed size, so fit does not apply to curved text either.
+
+Line breaks are `text-wrap`: balanced evens out the line lengths, pretty avoids short last lines and orphans. Hyphenation is `hyphens`: auto breaks words at syllables, manual only at soft hyphens the user types, off never breaks a word. Lists turn one line into one item: bullets or numbers, on free and template text alike. A list shows as a list until it is edited, the same swap as a curve: double-click (or Enter on the focused list) swaps it for the plain editable text, and blurring swaps it back. A single click still selects.
+
+The wider free-text toolbar exposed a real overlap: the selection toolbar sat 12px above the element, right where the rotate handle is, and the handle covered whichever toolbar button landed at the centre. The toolbar now clears the handle by 4px when it sits above the element, and may start a little above the desk, in the gap under the header, rather than drop below the element and cover what is under it.
+
+- New `src/lib/text-fit.ts`: the `TextLayout` type, `listLines`, `hasTextLayout`, `layoutCss` and the `fitScale` measurer.
+- `src/lib/design.ts` and `src/lib/elements.ts`: both style types carry `layout`. `src/lib/editor.ts` merges the wrap and hyphenation into template text.
+- `src/templates/kit.tsx`: a shared `TextList` (bullets or numbers, markers inside so the text stays on the template's left edge), used by template text in the editor and in preview, with the edit swap.
+- `src/components/ElementNode.tsx`: the fit measurement and the fitted size, the list rendering with the same edit swap, and the wrap and hyphenation in the text CSS.
+- New `src/components/studio/text-layout-ui.tsx`: `TextLayoutControls`.
+- `src/components/studio/CanvasEditor.tsx`: the Text layout popover on the free-text toolbar, the Text layout section in the template-text style popover, and the toolbar clearance above the rotate handle.
+- New `tests/text-layout.spec.ts` (6 tests): the list and CSS helpers directly, and shrink, grow, breaks, hyphenation and both kinds of list through the real UI.
+
+Verification: `tsc` clean, lint clean, `pnpm build` clean, all 6 new tests pass, and the full suite passes (169 tests, including the 126 visual baselines unchanged).
 
 Fonts are no longer limited to the curated list. A user can upload their own, browse the whole Google Fonts catalogue, tune a variable font's axes, and switch on OpenType features, on template text and on free text alike.
 

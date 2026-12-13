@@ -2,6 +2,7 @@ import type { CustomSize } from "./formats"
 import type { CanvasElement } from "./elements"
 import type { OpenTypeFeatures } from "./fonts"
 import type { TextEffect } from "./text-effects"
+import type { TextLayout } from "./text-fit"
 import { getTemplate } from "@/templates/registry"
 import { KINDS } from "@/templates/types"
 
@@ -131,6 +132,8 @@ export type ElementStyle = {
   variation?: Record<string, number>
   /** OpenType features the user picked. */
   otf?: OpenTypeFeatures
+  /** Auto-fit, line breaks, hyphenation and lists. Fit is for free text only. */
+  layout?: TextLayout
 }
 
 export type Design = {

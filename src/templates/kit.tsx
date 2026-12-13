@@ -3,10 +3,12 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   type CSSProperties,
   type ElementType,
   type KeyboardEvent,
@@ -16,6 +18,7 @@ import {
 import { encode } from "uqr"
 import type { Design, Photo as PhotoData } from "@/lib/design"
 import { applyCase, elementCss, getPath, pathLabel } from "@/lib/editor"
+import { listLines, type TextLayout } from "@/lib/text-fit"
 import type { SectionKey } from "./types"
 
 export { Icon } from "@/lib/icons"
@@ -343,13 +346,58 @@ export function T({
   if (o?.rotate && Tag === "bdi") css.display = "inline-block"
   if (o?.hidden) return null
   if (!edit) {
+    if (o?.layout?.list) {
+      return <TextList k={k} className={className} style={css} value={value} list={o.layout.list} />
+    }
     return (
       <Tag className={className} style={css} data-k={k}>
         {value}
       </Tag>
     )
   }
-  return <EditableText k={k} Tag={Tag} className={className} style={css} value={raw == null ? "" : String(raw)} multiline={multiline} edit={edit} />
+  return <EditableText k={k} Tag={Tag} className={className} style={css} value={raw == null ? "" : String(raw)} multiline={multiline} edit={edit} list={o?.layout?.list} />
+}
+
+/**
+ * One text value as a bulleted or numbered list, one item per line.
+ * Markers sit inside so the text stays on the template's left edge.
+ * The extra props let the editor swap the list for the editable text.
+ */
+export function TextList({
+  k,
+  className,
+  style,
+  value,
+  list,
+  ...rest
+}: {
+  k: string
+  className?: string
+  style?: CSSProperties
+  value: string
+  list: NonNullable<TextLayout["list"]>
+  tabIndex?: number
+  role?: string
+  "aria-label"?: string
+  onDoubleClick?: () => void
+  onFocus?: () => void
+  onKeyDown?: (e: KeyboardEvent<HTMLElement>) => void
+}) {
+  const items = listLines(value)
+  if (!items.length) return null
+  const ListTag = list === "bullet" ? "ul" : "ol"
+  return (
+    <ListTag
+      className={className}
+      style={{ ...style, margin: 0, padding: 0, listStyle: list === "bullet" ? "disc inside" : "decimal inside" }}
+      data-k={k}
+      {...rest}
+    >
+      {items.map((line, i) => (
+        <li key={i}>{line}</li>
+      ))}
+    </ListTag>
+  )
 }
 
 function EditableText({
@@ -360,6 +408,7 @@ function EditableText({
   value,
   multiline,
   edit,
+  list,
 }: {
   k: string
   Tag: ElementType
@@ -368,6 +417,7 @@ function EditableText({
   value: string
   multiline?: boolean
   edit: EditHooks
+  list?: TextLayout["list"]
 }) {
   const ref = useRef<HTMLElement>(null)
   // The DOM owns the text while it is being typed into; React only writes it
@@ -376,6 +426,35 @@ function EditableText({
     const el = ref.current
     if (el && el.innerText !== value && document.activeElement !== el) el.textContent = value
   })
+  // A list shows as a list until it is edited: double-click (or Enter on
+  // the focused list) swaps it for the plain editable text, and blurring
+  // swaps it back. A single click still selects, as for any element.
+  const [editing, setEditing] = useState(false)
+  useEffect(() => {
+    if (editing) ref.current?.focus()
+  }, [editing])
+  if (list && !editing) {
+    return (
+      <TextList
+        k={k}
+        className={className}
+        style={style}
+        value={value}
+        list={list}
+        tabIndex={0}
+        role="textbox"
+        aria-label={pathLabel(k)}
+        onDoubleClick={() => setEditing(true)}
+        onFocus={() => edit.onSelect(k, "text")}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === "F2") {
+            e.preventDefault()
+            setEditing(true)
+          }
+        }}
+      />
+    )
+  }
   return (
     <Tag
       ref={ref}
@@ -395,6 +474,7 @@ function EditableText({
         edit.onSelect(k, "text", true)
       }}
       onFocus={() => edit.onSelect(k, "text")}
+      onBlur={() => setEditing(false)}
       onInput={(e: { currentTarget: HTMLElement }) => edit.onText(k, e.currentTarget.innerText.replace(/\n$/, ""))}
       onKeyDown={(e: KeyboardEvent<HTMLElement>) => {
         if ((e.key === "Enter" && !multiline && !e.shiftKey) || e.key === "Escape") {

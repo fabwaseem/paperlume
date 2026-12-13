@@ -38,6 +38,7 @@ import {
   Pin,
   Plus,
   RotateCcw,
+  Rows3,
   SendToBack,
   Shapes,
   SlidersHorizontal,
@@ -89,6 +90,7 @@ import { FontSelect } from "./panels/StylePanel"
 import { CropOverlay } from "./CropOverlay"
 import { EmojiPicker, IconPicker, ShapePicker } from "./element-pickers"
 import { TextEffectsControls, withTextEffect } from "./text-effects-ui"
+import { TextLayoutControls } from "./text-layout-ui"
 import { OpenTypeControls, VariableAxesControls } from "./font-ui"
 import { Button, ColorPicker, cx, justClosed, Label, Popover, Segmented, Select, Slider, Switch } from "./ui"
 
@@ -379,7 +381,8 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
   const constraintsBtn = useRef<HTMLButtonElement>(null)
   const textfxBtn = useRef<HTMLButtonElement>(null)
   const fontBtn = useRef<HTMLButtonElement>(null)
-  const [pop, setPop] = useState<null | "style" | "color" | "more" | "icon" | "emoji" | "shape" | "frame" | "effects" | "constraints" | "textfx" | "font">(null)
+  const layoutBtn = useRef<HTMLButtonElement>(null)
+  const [pop, setPop] = useState<null | "style" | "color" | "more" | "icon" | "emoji" | "shape" | "frame" | "effects" | "constraints" | "textfx" | "font" | "layout">(null)
   const [menu, setMenu] = useState<{ x: number; y: number; key: string } | null>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   useSelectionMark(multi)
@@ -535,13 +538,18 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
   if (!selected) return null
 
   // Above the element when there is room, otherwise below it; docked on phones.
+  // The rotate handle sits 28px above the element and is 22px tall, and it
+  // rides above the toolbar: the toolbar clears it by 4px, or the handle
+  // would cover whichever button lands at the centre. The toolbar may
+  // start a little above the desk, in the gap under the header, rather
+  // than drop below the element and cover what is under it.
   const desk = document.querySelector(".desk")?.getBoundingClientRect()
   let style: React.CSSProperties
   if (phone || !rect || !desk) {
     style = { left: 8, right: 8, bottom: desk ? window.innerHeight - desk.bottom + 10 : 90 }
   } else {
-    const above = rect.top - size.h - 12
-    const top = above > desk.top + 8 ? above : Math.min(rect.bottom + 12, desk.bottom - size.h - 8)
+    const above = rect.top - size.h - 43
+    const top = above >= desk.top - 12 ? above : Math.min(rect.bottom + 12, desk.bottom - size.h - 8)
     const left = Math.min(Math.max(desk.left + 8, rect.left + rect.width / 2 - size.w / 2), desk.right - size.w - 8)
     style = { top, left }
   }
@@ -793,6 +801,9 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
               </ToolButton>
               <ToolButton ref={textfxBtn} label="Text effects" on={hasTextEffect(s.effect)} onClick={() => !justClosed(textfxBtn.current) && setPop(pop === "textfx" ? null : "textfx")}>
                 <ALargeSmall size={15} />
+              </ToolButton>
+              <ToolButton ref={layoutBtn} label="Text layout" on={!!(s.layout?.fit || s.layout?.wrap || s.layout?.hyphens || s.layout?.list)} onClick={() => !justClosed(layoutBtn.current) && setPop(pop === "layout" ? null : "layout")}>
+                <Rows3 size={15} />
               </ToolButton>
             </>
           )}
@@ -1200,6 +1211,9 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
             <OpenTypeControls value={s.otf} onChange={(otf) => setElStyle({ otf }, `el-otf:${id}`)} />
           </div>
         </Popover>
+        <Popover open={pop === "layout"} onClose={closePop("layout")} anchor={layoutBtn} width={320} title="Text layout">
+          <TextLayoutControls value={s.layout} allowFit onChange={(layout) => setElStyle({ layout }, `el-layout:${id}`)} />
+        </Popover>
       </>
     )
   }
@@ -1497,6 +1511,12 @@ export function ElementStylePanel({ k, text }: { k: string; text: boolean }) {
             <Label>Text effects</Label>
             <div className="rounded-[16px] bg-card-2/50 shadow-[inset_0_0_0_1px_var(--hair)]">
               <TextEffectsControls value={o.effect} swatches={swatches} onChange={(effect) => set({ effect })} />
+            </div>
+          </div>
+          <div>
+            <Label>Text layout</Label>
+            <div className="rounded-[16px] bg-card-2/50 shadow-[inset_0_0_0_1px_var(--hair)]">
+              <TextLayoutControls value={o.layout} onChange={(layout) => set({ layout })} />
             </div>
           </div>
         </>

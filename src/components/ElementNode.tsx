@@ -1,13 +1,14 @@
 "use client"
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react"
 import type { Design, Photo as PhotoData } from "@/lib/design"
 import { elementBoxShadow, elementFill, elementName, maskRadius, resolvePhoto, resolveText, type CanvasElement } from "@/lib/elements"
 import { fontStack, otfSettings, variationSettings } from "@/lib/fonts"
 import { Icon } from "@/lib/icons"
 import { pathLabel, useEditor } from "@/lib/editor"
 import { curvePath, gradientVector, textFillCss } from "@/lib/text-effects"
-import { PlaceholderArt, QR, type EditHooks } from "@/templates/kit"
+import { fitScale, layoutCss } from "@/lib/text-fit"
+import { PlaceholderArt, QR, TextList, type EditHooks } from "@/templates/kit"
 
 /**
  * One element of the document tree, rendered at its place in the page.
@@ -222,13 +223,47 @@ function ElementText({ el, design, edit }: { el: CanvasElement; design: Design; 
   const value = resolveText(el, design)
   const key = el.binding ?? `el:${el.id}`
   const s = el.style ?? {}
+  // Auto-fit measures the text in a hidden div with the same width and
+  // styles, then scales the font so it fills the box without overflowing.
+  // The measurement runs from the ref callback, so it re-runs whenever
+  // the text or its box changes, and never from an effect.
+  const fitMode = s.layout?.fit
+  const baseSize = s.size ?? 32
+  const [fit, setFit] = useState(1)
+  // A curve draws the text on a path at a fixed size: fit does not apply to it.
+  const hasCurve = !!s.effect?.curve
+  const measureRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      ref.current = node
+      if (!node) return
+      setFit(
+        !fitMode || hasCurve
+          ? 1
+          : fitScale(
+              value,
+              el.w,
+              el.h,
+              {
+                fontFamily: s.font ? fontStack(s.font) : fontStack(design.style.bodyFont),
+                fontSize: baseSize,
+                fontWeight: s.weight,
+                letterSpacing: s.tracking != null ? `${s.tracking}em` : undefined,
+                lineHeight: s.leading,
+                fontStyle: s.italic ? "italic" : undefined,
+              },
+              fitMode,
+            ),
+      )
+    },
+    [fitMode, hasCurve, value, el.w, el.h, baseSize, s.font, s.weight, s.tracking, s.leading, s.italic, design.style.bodyFont],
+  )
   const css: CSSProperties = {
     whiteSpace: "pre-line",
     width: "100%",
     height: "100%",
     overflow: "hidden",
     fontFamily: s.font ? fontStack(s.font) : "var(--font-body)",
-    fontSize: s.size ?? 32,
+    fontSize: baseSize * fit,
     fontWeight: s.weight,
     fontVariationSettings: variationSettings(s.variation),
     fontFeatureSettings: otfSettings(s.otf),
@@ -240,6 +275,7 @@ function ElementText({ el, design, edit }: { el: CanvasElement; design: Design; 
     textDecoration: s.underline ? "underline" : undefined,
     backgroundColor: s.highlight,
     ...textFillCss(s.effect, s.color),
+    ...layoutCss(s.layout),
   }
   // The DOM owns the text while it is being typed into; React only writes
   // it when the value changes from elsewhere, so the caret never jumps.
@@ -253,16 +289,36 @@ function ElementText({ el, design, edit }: { el: CanvasElement; design: Design; 
   // selects and drags, as for any element.
   const [editing, setEditing] = useState(false)
   const curved = !!s.effect?.curve && !editing
+  // A list shows as a list until it is edited, the same swap as a curve.
+  const listed = !!s.layout?.list && !editing && !curved
   useEffect(() => {
     if (editing) ref.current?.focus()
   }, [editing])
+  const listProps = {
+    tabIndex: 0,
+    role: "textbox" as const,
+    "aria-label": el.binding ? pathLabel(el.binding) : elementName(el),
+    onDoubleClick: () => setEditing(true),
+    onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
+      if (e.key === "Enter" || e.key === "F2") {
+        e.preventDefault()
+        setEditing(true)
+      }
+    },
+  }
   if (!edit) {
-    return curved ? (
-      <div data-k={key} style={{ width: "100%", height: "100%" }}>
-        <CurvedText el={el} value={value} />
-      </div>
-    ) : (
-      <div ref={ref} data-k={key} style={css}>
+    if (curved) {
+      return (
+        <div data-k={key} style={{ width: "100%", height: "100%" }}>
+          <CurvedText el={el} value={value} />
+        </div>
+      )
+    }
+    if (listed && s.layout?.list) {
+      return <TextList k={key} style={css} value={value} list={s.layout.list} />
+    }
+    return (
+      <div ref={measureRef} data-k={key} style={css}>
         {value}
       </div>
     )
@@ -287,13 +343,16 @@ function ElementText({ el, design, edit }: { el: CanvasElement; design: Design; 
       </div>
     )
   }
+  if (listed && s.layout?.list) {
+    return <TextList k={key} style={css} value={value} list={s.layout.list} {...listProps} />
+  }
   const write = (v: string) => {
     if (el.binding) edit.onText(el.binding, v)
     else edit.onElementText?.(el.id, v)
   }
   return (
     <div
-      ref={ref}
+      ref={measureRef}
       data-k={key}
       data-ph={value ? undefined : "Type here"}
       contentEditable="plaintext-only"

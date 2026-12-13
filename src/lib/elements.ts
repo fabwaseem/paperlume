@@ -2,6 +2,7 @@ import { uid, type Design, type IconName, type Photo } from "./design"
 import { getPath } from "./editor"
 import type { OpenTypeFeatures } from "./fonts"
 import type { TextEffect } from "./text-effects"
+import type { TextLayout } from "./text-fit"
 
 /**
  * The document model (Stage 2). A design is a template plus a tree of
@@ -142,6 +143,8 @@ export type ElementStyle = {
   variation?: Record<string, number>
   /** OpenType features the user picked. */
   otf?: OpenTypeFeatures
+  /** Auto-fit, line breaks, hyphenation and lists. */
+  layout?: TextLayout
 }
 
 /** The element's shadow and outline as one box-shadow, or none. */
