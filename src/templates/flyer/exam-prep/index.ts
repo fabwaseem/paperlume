@@ -1,0 +1,80 @@
+import { defineTemplate } from "../../types"
+import { boundText, photo, pin, shape } from "../../tree"
+
+/** Exam Prep: an accent top band, two subject columns, and a photo strip. */
+export default defineTemplate({
+  id: "exam-prep",
+  name: "Exam Prep",
+  kind: "flyer",
+  description: "An MDCAT and ECAT prep flyer with subjects, results and fees",
+  style: { accent: "#7c3aed", accent2: "#ddd6fe", paper: "#faf5ff", ink: "#1e1033", headingFont: "fraunces", bodyFont: "inter" },
+  sections: ["badge", "areas", "stats", "photo", "cta", "contact"],
+  category: "education",
+  tags: ["exam", "mdcat", "ecat", "test preparation", "medical"],
+  addedAt: "2026-12-13",
+  formats: ["flyer-4x5", "letter"],
+  sampleContent: {
+    brand: { name: "Topper Academy", role: "MDCAT and ECAT prep, Lahore", logo: "" },
+    headline: { lead: "Crack MDCAT.", accent: "Top the merit list." },
+    lede: "Past papers, weekly tests and one-on-one doubt sessions, all under one roof.",
+    badge: "MDCAT and ECAT 2026",
+    areasTitle: "What the batch covers",
+    areas: [
+      {
+        title: "MDCAT",
+        icon: "star",
+        items: [
+          { name: "Biology and Chemistry", body: "Full syllabus notes, diagrams and 5,000 MCQs." },
+          { name: "Physics and English", body: "Formula sheets, timed drills and vocab lists." },
+        ],
+      },
+      {
+        title: "ECAT",
+        icon: "zap",
+        items: [
+          { name: "Maths and Physics", body: "Past papers from 2015 to 2025, solved in class." },
+          { name: "Weekly mock tests", body: "UET pattern papers every Sunday, ranked results." },
+        ],
+      },
+    ],
+    stats: [
+      { value: "1,850", label: "seats filled in 2025" },
+      { value: "92%", label: "improved their score" },
+      { value: "PKR 45,000", label: "full course fee" },
+    ],
+    cta: { title: "Reserve a seat", body: "Evening and morning batches available.", button: "Reserve a seat" },
+    contact: { website: "topperacademy.pk", email: "", phone: "+92 300 5566778" },
+  },
+  tree: [
+    shape("exam-prep-band", { x: 0, y: 0, w: 1200, h: 460 }, "rect", { fill: "var(--accent)" }),
+    boundText("exam-prep-brand", { x: 72, y: 64, w: 900, h: 44 }, "brand.name", { size: 32, weight: 800, color: "#ffffff" }),
+    boundText("exam-prep-badge", { x: 72, y: 120, w: 900, h: 40 }, "badge", { size: 26, weight: 800, tracking: 0.12, color: "#ffffff" }),
+    boundText("exam-prep-lead", { x: 72, y: 180, w: 1056, h: 125 }, "headline.lead", { size: 88, weight: 800, color: "#ffffff" }),
+    boundText("exam-prep-accent", { x: 72, y: 305, w: 1056, h: 125 }, "headline.accent", { size: 88, weight: 800, color: "var(--accent-2)" }),
+    boundText("exam-prep-lede", { x: 72, y: 500, w: 1000, h: 80 }, "lede", { size: 28, leading: 1.4 }),
+    boundText("exam-prep-title", { x: 72, y: 620, w: 1056, h: 44 }, "areasTitle", { size: 34, weight: 700 }),
+    boundText("exam-prep-sec-0", { x: 72, y: 680, w: 500, h: 40 }, "areas.0.title", { size: 30, weight: 700 }),
+    boundText("exam-prep-s0-i0", { x: 72, y: 726, w: 500, h: 36 }, "areas.0.items.0.name", { size: 28, weight: 700 }),
+    boundText("exam-prep-s0-i0b", { x: 72, y: 762, w: 500, h: 72 }, "areas.0.items.0.body", { size: 24 }),
+    boundText("exam-prep-s0-i1", { x: 72, y: 842, w: 500, h: 36 }, "areas.0.items.1.name", { size: 28, weight: 700 }),
+    boundText("exam-prep-s0-i1b", { x: 72, y: 878, w: 500, h: 72 }, "areas.0.items.1.body", { size: 24 }),
+    boundText("exam-prep-sec-1", { x: 640, y: 680, w: 488, h: 40 }, "areas.1.title", { size: 30, weight: 700 }),
+    boundText("exam-prep-s1-i0", { x: 640, y: 726, w: 488, h: 36 }, "areas.1.items.0.name", { size: 28, weight: 700 }),
+    boundText("exam-prep-s1-i0b", { x: 640, y: 762, w: 488, h: 72 }, "areas.1.items.0.body", { size: 24 }),
+    boundText("exam-prep-s1-i1", { x: 640, y: 842, w: 488, h: 36 }, "areas.1.items.1.name", { size: 28, weight: 700 }),
+    boundText("exam-prep-s1-i1b", { x: 640, y: 878, w: 488, h: 72 }, "areas.1.items.1.body", { size: 24 }),
+    boundText("exam-prep-s0", { x: 72, y: 1000, w: 320, h: 64 }, "stats.0.value", { size: 48, weight: 800, color: "var(--accent)" }),
+    boundText("exam-prep-s0l", { x: 72, y: 1064, w: 320, h: 36 }, "stats.0.label", { size: 24 }),
+    boundText("exam-prep-s1", { x: 440, y: 1000, w: 320, h: 64 }, "stats.1.value", { size: 48, weight: 800, color: "var(--accent)" }),
+    boundText("exam-prep-s1l", { x: 440, y: 1064, w: 320, h: 36 }, "stats.1.label", { size: 24 }),
+    boundText("exam-prep-s2", { x: 808, y: 1000, w: 320, h: 64 }, "stats.2.value", { size: 48, weight: 800, color: "var(--accent)" }),
+    boundText("exam-prep-s2l", { x: 808, y: 1064, w: 320, h: 36 }, "stats.2.label", { size: 24 }),
+    photo("exam-prep-photo", { x: 72, y: 1150, w: 1056, h: 180 }, "rounded"),
+    pin(shape("exam-prep-cta-bg", { x: 72, y: 1380, w: 340, h: 80 }, "rect", { fill: "var(--accent)", radius: 40 }), { left: true, bottom: true }),
+    pin(boundText("exam-prep-cta", { x: 72, y: 1400, w: 340, h: 44 }, "cta.button", { size: 30, weight: 700, color: "var(--on-accent)", align: "center" }), {
+      left: true,
+      bottom: true,
+    }),
+    pin(boundText("exam-prep-phone", { x: 450, y: 1400, w: 500, h: 44 }, "contact.phone", { size: 28 }), { left: true, bottom: true }),
+  ],
+})

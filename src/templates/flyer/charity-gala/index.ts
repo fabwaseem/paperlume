@@ -1,0 +1,55 @@
+import { defineTemplate } from "../../types"
+import { boundText, divider, photo, pin, shape } from "../../tree"
+
+/** Charity Gala: stat-led gala flyer, goal first, photo near the bottom. */
+export default defineTemplate({
+  id: "charity-gala",
+  name: "Charity Gala",
+  kind: "flyer",
+  description: "A stat-led charity gala flyer with the fundraising goal and details",
+  style: { accent: "#166534", accent2: "#bbf7d0", paper: "#f0fdf4", ink: "#052e16", headingFont: "manrope", bodyFont: "inter" },
+  sections: ["badge", "stats", "event", "photo", "cta", "contact"],
+  category: "events",
+  tags: ["events", "charity", "gala", "fundraiser", "dinner"],
+  addedAt: "2026-12-13",
+  formats: ["flyer-4x5", "letter"],
+  sampleContent: {
+    brand: { name: "Hope Foundation", role: "Education charity, Lahore", logo: "" },
+    headline: { lead: "Give. Dance.", accent: "Change lives." },
+    badge: "An evening of giving",
+    stats: [
+      { value: "PKR 5M", label: "fundraising goal" },
+      { value: "300", label: "guests attending" },
+      { value: "12", label: "school libraries" },
+    ],
+    lede: "A black-tie evening to fund school libraries across Punjab.",
+    event: { title: "The Hope Gala", date: "Saturday, 7 March", time: "7 pm to midnight", place: "Pearl Continental, Lahore" },
+    cta: { title: "Book a table", body: "Tables of ten, PKR 50,000.", button: "Book a table" },
+    contact: { website: "hopefoundation.pk", email: "gala@hopefoundation.pk", phone: "+92 300 5550198" },
+  },
+  tree: [
+    boundText("gala-brand", { x: 72, y: 64, w: 1056, h: 48 }, "brand.name", { size: 38, weight: 800 }),
+    boundText("gala-badge", { x: 72, y: 128, w: 1056, h: 40 }, "badge", { size: 26, weight: 800, tracking: 0.14, color: "var(--accent)" }),
+    boundText("gala-lead", { x: 72, y: 200, w: 1056, h: 140 }, "headline.lead", { size: 96, weight: 800 }),
+    boundText("gala-accent", { x: 72, y: 340, w: 1056, h: 140 }, "headline.accent", { size: 96, weight: 800, color: "var(--accent)" }),
+    boundText("gala-s0", { x: 72, y: 520, w: 320, h: 110 }, "stats.0.value", { size: 84, weight: 800, color: "var(--accent)" }),
+    boundText("gala-s0l", { x: 72, y: 630, w: 320, h: 40 }, "stats.0.label", { size: 28 }),
+    boundText("gala-s1", { x: 440, y: 520, w: 320, h: 110 }, "stats.1.value", { size: 84, weight: 800, color: "var(--accent)" }),
+    boundText("gala-s1l", { x: 440, y: 630, w: 320, h: 40 }, "stats.1.label", { size: 28 }),
+    boundText("gala-s2", { x: 808, y: 520, w: 320, h: 110 }, "stats.2.value", { size: 84, weight: 800, color: "var(--accent)" }),
+    boundText("gala-s2l", { x: 808, y: 630, w: 320, h: 40 }, "stats.2.label", { size: 28 }),
+    divider("gala-rule", 72, 700, 1056),
+    boundText("gala-lede", { x: 72, y: 740, w: 1056, h: 50 }, "lede", { size: 30 }),
+    boundText("gala-event", { x: 72, y: 810, w: 1056, h: 44 }, "event.title", { size: 32, weight: 700 }),
+    boundText("gala-date", { x: 72, y: 860, w: 1056, h: 40 }, "event.date", { size: 28 }),
+    boundText("gala-time", { x: 72, y: 900, w: 1056, h: 40 }, "event.time", { size: 28 }),
+    boundText("gala-place", { x: 72, y: 940, w: 1056, h: 40 }, "event.place", { size: 28 }),
+    photo("gala-photo", { x: 72, y: 1010, w: 1056, h: 280 }, "rounded"),
+    pin(shape("gala-cta-bg", { x: 72, y: 1330, w: 340, h: 80 }, "rect", { fill: "var(--accent)", radius: 40 }), { left: true, bottom: true }),
+    pin(boundText("gala-cta", { x: 72, y: 1350, w: 340, h: 44 }, "cta.button", { size: 30, weight: 700, color: "var(--on-accent)", align: "center" }), {
+      left: true,
+      bottom: true,
+    }),
+    pin(boundText("gala-phone", { x: 450, y: 1350, w: 500, h: 44 }, "contact.phone", { size: 28 }), { left: true, bottom: true }),
+  ],
+})

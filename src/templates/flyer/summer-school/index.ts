@@ -1,0 +1,55 @@
+import { defineTemplate } from "../../types"
+import { boundText, photo, pin, shape } from "../../tree"
+
+/** Summer School: photo top band, headline, stats, and the start date. */
+export default defineTemplate({
+  id: "summer-school",
+  name: "Summer School",
+  kind: "flyer",
+  description: "A bright summer school flyer with dates, subjects and fees",
+  style: { accent: "#f97316", accent2: "#fed7aa", paper: "#fff7ed", ink: "#1c0f08", headingFont: "fraunces", bodyFont: "inter" },
+  sections: ["badge", "photo", "stats", "event", "cta", "contact"],
+  category: "education",
+  tags: ["summer school", "summer", "kids", "classes", "holiday"],
+  addedAt: "2026-12-13",
+  formats: ["flyer-4x5", "a4"],
+  sampleContent: {
+    brand: { name: "Bright Minds Academy", role: "After-school learning, Lahore", logo: "" },
+    headline: { lead: "Six weeks of", accent: "summer learning." },
+    lede: "Robotics, coding, art and cricket, every weekday morning at our Gulberg campus.",
+    badge: "Admissions open for June",
+    stats: [
+      { value: "6", label: "weeks of classes" },
+      { value: "12", label: "subjects to pick" },
+      { value: "18k", label: "fee per child" },
+    ],
+    event: { title: "Summer batch starts 8 June", date: "8 June to 17 July", time: "9 am to 1 pm", place: "Gulberg Campus, Lahore" },
+    cta: { title: "Book a summer seat", body: "Morning batches, small groups, sibling discount.", button: "Book a seat" },
+    contact: { website: "brightminds.pk", email: "hello@brightminds.pk", phone: "+92 300 2345678" },
+  },
+  tree: [
+    photo("summer-school-photo", { x: 0, y: 0, w: 1200, h: 560 }),
+    shape("summer-school-bar", { x: 72, y: 600, w: 120, h: 10 }, "rect", { fill: "var(--accent)" }),
+    boundText("summer-school-brand", { x: 72, y: 630, w: 800, h: 44 }, "brand.name", { size: 32, weight: 800 }),
+    boundText("summer-school-badge", { x: 72, y: 684, w: 700, h: 40 }, "badge", { size: 26, weight: 800, tracking: 0.12, color: "var(--accent)" }),
+    boundText("summer-school-lead", { x: 72, y: 740, w: 1056, h: 130 }, "headline.lead", { size: 92, weight: 800 }),
+    boundText("summer-school-accent", { x: 72, y: 870, w: 1056, h: 130 }, "headline.accent", { size: 92, weight: 800, color: "var(--accent)" }),
+    boundText("summer-school-lede", { x: 72, y: 1020, w: 900, h: 80 }, "lede", { size: 28, leading: 1.4 }),
+    boundText("summer-school-s0", { x: 72, y: 1140, w: 320, h: 64 }, "stats.0.value", { size: 48, weight: 800, color: "var(--accent)" }),
+    boundText("summer-school-s0l", { x: 72, y: 1204, w: 320, h: 36 }, "stats.0.label", { size: 24 }),
+    boundText("summer-school-s1", { x: 440, y: 1140, w: 320, h: 64 }, "stats.1.value", { size: 48, weight: 800, color: "var(--accent)" }),
+    boundText("summer-school-s1l", { x: 440, y: 1204, w: 320, h: 36 }, "stats.1.label", { size: 24 }),
+    boundText("summer-school-s2", { x: 808, y: 1140, w: 320, h: 64 }, "stats.2.value", { size: 48, weight: 800, color: "var(--accent)" }),
+    boundText("summer-school-s2l", { x: 808, y: 1204, w: 320, h: 36 }, "stats.2.label", { size: 24 }),
+    boundText("summer-school-event", { x: 72, y: 1280, w: 1056, h: 40 }, "event.title", { size: 28, weight: 700 }),
+    boundText("summer-school-date", { x: 72, y: 1324, w: 340, h: 36 }, "event.date", { size: 24 }),
+    boundText("summer-school-time", { x: 430, y: 1324, w: 300, h: 36 }, "event.time", { size: 24 }),
+    boundText("summer-school-place", { x: 748, y: 1324, w: 380, h: 36 }, "event.place", { size: 24 }),
+    pin(shape("summer-school-cta-bg", { x: 72, y: 1400, w: 340, h: 80 }, "rect", { fill: "var(--accent)", radius: 40 }), { left: true, bottom: true }),
+    pin(boundText("summer-school-cta", { x: 72, y: 1420, w: 340, h: 44 }, "cta.button", { size: 30, weight: 700, color: "var(--on-accent)", align: "center" }), {
+      left: true,
+      bottom: true,
+    }),
+    pin(boundText("summer-school-web", { x: 450, y: 1420, w: 500, h: 44 }, "contact.website", { size: 28 }), { left: true, bottom: true }),
+  ],
+})

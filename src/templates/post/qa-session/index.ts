@@ -1,0 +1,55 @@
+import { defineTemplate } from "../../types"
+import { boundText, divider, pin, shape } from "../../tree"
+
+/** Q and A Session: a dark square post with a big ask me anything headline, the session details and the questions so far. */
+export default defineTemplate({
+  id: "qa-session",
+  name: "Q&A Session",
+  kind: "post",
+  description: "A dark Q and A post with the session details and the questions already asked",
+  style: { accent: "#8b5cf6", accent2: "#ddd6fe", paper: "#1e1b4b", ink: "#ffffff", headingFont: "space-grotesk", bodyFont: "dm-sans" },
+  sections: ["badge", "event", "steps", "cta", "contact"],
+  category: "creator",
+  tags: ["q and a", "questions", "live", "creator", "ask me anything"],
+  addedAt: "2026-12-13",
+  formats: ["ig-square", "ig-34"],
+  sampleContent: {
+    brand: { name: "Build in Public PK", role: "A podcast about Pakistani makers", logo: "" },
+    headline: { lead: "Ask me", accent: "anything." },
+    lede: "An hour of honest answers about freelancing, pricing and building in public.",
+    badge: "Live Q and A",
+    event: { title: "Live Q and A, Friday night", date: "Friday 18 Dec 2026", time: "9:00 pm PKT", place: "Instagram Live" },
+    steps: [
+      { title: "How do you find clients?", body: "The most asked question this week." },
+      { title: "What gear do you use?", body: "Camera, mic and lights, all listed." },
+      { title: "How much do you charge?", body: "Real numbers, no vague answers." },
+    ],
+    cta: { title: "Set a reminder", body: "Bring your questions to the live chat.", button: "Set a reminder" },
+    contact: { website: "buildinpublic.pk", email: "hello@buildinpublic.pk", phone: "+92 300 1122334" },
+  },
+  tree: [
+    shape("qa-session-bg", { x: 0, y: 0, w: 1200, h: 1200 }, "rect", { fill: "var(--paper)" }),
+    boundText("qa-session-badge", { x: 72, y: 72, w: 500, h: 40 }, "badge", { size: 26, weight: 800, tracking: 0.15, color: "var(--accent-2)" }),
+    boundText("qa-session-brand", { x: 72, y: 130, w: 700, h: 44 }, "brand.name", { size: 34, weight: 800, color: "#ffffff" }),
+    boundText("qa-session-lead", { x: 72, y: 200, w: 1056, h: 110 }, "headline.lead", { size: 88, weight: 800, color: "#ffffff" }),
+    boundText("qa-session-accent", { x: 72, y: 310, w: 1056, h: 110 }, "headline.accent", { size: 88, weight: 800, color: "var(--accent-2)" }),
+    boundText("qa-session-lede", { x: 72, y: 440, w: 1000, h: 84 }, "lede", { size: 28, color: "#ffffff" }),
+    boundText("qa-session-event", { x: 72, y: 550, w: 1056, h: 44 }, "event.title", { size: 32, weight: 700, color: "#ffffff" }),
+    boundText("qa-session-date", { x: 72, y: 600, w: 400, h: 40 }, "event.date", { size: 26, color: "#ffffff" }),
+    boundText("qa-session-time", { x: 490, y: 600, w: 300, h: 40 }, "event.time", { size: 26, color: "#ffffff" }),
+    boundText("qa-session-place", { x: 800, y: 600, w: 328, h: 40 }, "event.place", { size: 26, color: "#ffffff" }),
+    divider("qa-session-rule", 72, 670, 1056, "#4338ca"),
+    boundText("qa-session-s0", { x: 72, y: 710, w: 1056, h: 44 }, "steps.0.title", { size: 30, weight: 700, color: "#ffffff" }),
+    boundText("qa-session-s0b", { x: 72, y: 754, w: 1056, h: 40 }, "steps.0.body", { size: 26, color: "#ffffff" }),
+    boundText("qa-session-s1", { x: 72, y: 830, w: 1056, h: 44 }, "steps.1.title", { size: 30, weight: 700, color: "#ffffff" }),
+    boundText("qa-session-s1b", { x: 72, y: 874, w: 1056, h: 40 }, "steps.1.body", { size: 26, color: "#ffffff" }),
+    boundText("qa-session-s2", { x: 72, y: 950, w: 1056, h: 44 }, "steps.2.title", { size: 30, weight: 700, color: "#ffffff" }),
+    boundText("qa-session-s2b", { x: 72, y: 994, w: 1056, h: 40 }, "steps.2.body", { size: 26, color: "#ffffff" }),
+    pin(shape("qa-session-cta-bg", { x: 72, y: 1080, w: 320, h: 72 }, "rect", { fill: "var(--accent)", radius: 36 }), { left: true, bottom: true }),
+    pin(boundText("qa-session-cta", { x: 72, y: 1098, w: 320, h: 40 }, "cta.button", { size: 28, weight: 700, color: "var(--on-accent)", align: "center" }), {
+      left: true,
+      bottom: true,
+    }),
+    pin(boundText("qa-session-web", { x: 420, y: 1098, w: 500, h: 40 }, "contact.website", { size: 28, color: "#ffffff" }), { left: true, bottom: true }),
+  ],
+})

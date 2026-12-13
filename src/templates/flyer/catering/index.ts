@@ -1,0 +1,71 @@
+import { defineTemplate } from "../../types"
+import { boundText, pin, shape, text } from "../../tree"
+
+/** Catering: list-led flyer, how it works in three steps, two packages. */
+export default defineTemplate({
+  id: "catering",
+  name: "Catering",
+  kind: "flyer",
+  description: "A warm catering flyer with three steps and two packages",
+  style: { accent: "#7c2d12", accent2: "#fdba74", paper: "#fffbeb", ink: "#2b1405", headingFont: "fraunces", bodyFont: "inter" },
+  sections: ["badge", "steps", "areas", "cta", "contact"],
+  category: "restaurant",
+  tags: ["restaurant", "catering", "wedding", "events", "buffet"],
+  addedAt: "2026-12-13",
+  formats: ["flyer-4x5", "a5"],
+  sampleContent: {
+    brand: { name: "Dastarkhwan Caterers", role: "Weddings and corporate, Lahore", logo: "" },
+    badge: "We cater 20 to 500 guests",
+    headline: { lead: "Your event,", accent: "our kitchen." },
+    lede: "Live BBQ, chaat counters and full buffets, cooked at your venue and served hot.",
+    stepsTitle: "How it works",
+    steps: [
+      { title: "Tell us the date", body: "We plan the menu, and you taste it first." },
+      { title: "We cook on site", body: "Live BBQ and chaat counters at your venue." },
+      { title: "We serve and clear", body: "Staff, crockery and cleanup included." },
+    ],
+    areasTitle: "Packages from Rs 1,200 a head",
+    areas: [
+      {
+        title: "Shaadi package",
+        icon: "star",
+        items: [{ name: "Live BBQ counter", body: "Seekh kebab, malai boti, naan, raita, salad." }],
+      },
+      {
+        title: "Corporate lunch",
+        icon: "heart",
+        items: [{ name: "Executive daal gosht", body: "Biryani, daal gosht, salad, dessert, soft drinks." }],
+      },
+    ],
+    cta: { title: "Get a quote", body: "Tell us the date and headcount, we reply the same day.", button: "Get a quote" },
+    contact: { website: "dastarkhwan.pk", email: "", phone: "+92 300 7788990" },
+  },
+  tree: [
+    boundText("cater-brand", { x: 72, y: 64, w: 700, h: 48 }, "brand.name", { size: 38, weight: 800 }),
+    boundText("cater-badge", { x: 72, y: 124, w: 1056, h: 40 }, "badge", { size: 26, weight: 800, tracking: 0.1, color: "var(--accent)" }),
+    boundText("cater-lead", { x: 72, y: 184, w: 1056, h: 110 }, "headline.lead", { size: 88, weight: 800 }),
+    boundText("cater-accent", { x: 72, y: 294, w: 1056, h: 110 }, "headline.accent", { size: 88, weight: 800, color: "var(--accent)" }),
+    boundText("cater-lede", { x: 72, y: 424, w: 1000, h: 80 }, "lede", { size: 28, leading: 1.4 }),
+    boundText("cater-steps-t", { x: 72, y: 544, w: 1056, h: 44 }, "stepsTitle", { size: 34, weight: 700 }),
+    boundText("cater-s0", { x: 72, y: 604, w: 1056, h: 44 }, "steps.0.title", { size: 32, weight: 700 }),
+    boundText("cater-s0b", { x: 72, y: 648, w: 1056, h: 40 }, "steps.0.body", { size: 26 }),
+    boundText("cater-s1", { x: 72, y: 724, w: 1056, h: 44 }, "steps.1.title", { size: 32, weight: 700 }),
+    boundText("cater-s1b", { x: 72, y: 768, w: 1056, h: 40 }, "steps.1.body", { size: 26 }),
+    boundText("cater-s2", { x: 72, y: 844, w: 1056, h: 44 }, "steps.2.title", { size: 32, weight: 700 }),
+    boundText("cater-s2b", { x: 72, y: 888, w: 1056, h: 40 }, "steps.2.body", { size: 26 }),
+    boundText("cater-areas-t", { x: 72, y: 984, w: 1056, h: 44 }, "areasTitle", { size: 34, weight: 700 }),
+    boundText("cater-sec-0", { x: 72, y: 1044, w: 500, h: 40 }, "areas.0.title", { size: 30, weight: 700 }),
+    boundText("cater-s0-i0", { x: 72, y: 1090, w: 500, h: 36 }, "areas.0.items.0.name", { size: 28, weight: 700 }),
+    boundText("cater-s0-i0b", { x: 72, y: 1126, w: 500, h: 72 }, "areas.0.items.0.body", { size: 24 }),
+    boundText("cater-sec-1", { x: 640, y: 1044, w: 488, h: 40 }, "areas.1.title", { size: 30, weight: 700 }),
+    boundText("cater-s1-i0", { x: 640, y: 1090, w: 488, h: 36 }, "areas.1.items.0.name", { size: 28, weight: 700 }),
+    boundText("cater-s1-i0b", { x: 640, y: 1126, w: 488, h: 72 }, "areas.1.items.0.body", { size: 24 }),
+    text("cater-note", { x: 72, y: 1240, w: 1056, h: 40 }, "Tastings every Saturday at our Gulberg kitchen.", { size: 26 }),
+    pin(shape("cater-cta-bg", { x: 72, y: 1330, w: 300, h: 84 }, "rect", { fill: "var(--accent)", radius: 42 }), { left: true, bottom: true }),
+    pin(boundText("cater-cta", { x: 72, y: 1352, w: 300, h: 44 }, "cta.button", { size: 32, weight: 700, color: "#ffffff", align: "center" }), {
+      left: true,
+      bottom: true,
+    }),
+    pin(boundText("cater-phone", { x: 420, y: 1352, w: 500, h: 44 }, "contact.phone", { size: 28 }), { left: true, bottom: true }),
+  ],
+})

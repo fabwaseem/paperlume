@@ -1,0 +1,62 @@
+import { defineTemplate } from "../../types"
+import { boundText, pin, shape } from "../../tree"
+
+/** Enrolment Open: an accent top block with the numbers, then three steps. */
+export default defineTemplate({
+  id: "enrolment-open",
+  name: "Enrolment Open",
+  kind: "post",
+  description: "A school enrolment post with seats, fees and three steps to enrol",
+  style: { accent: "#dc2626", accent2: "#fecaca", paper: "#fff7ed", ink: "#1c0f08", headingFont: "urbanist", bodyFont: "inter" },
+  sections: ["badge", "stats", "steps", "cta", "contact"],
+  category: "education",
+  tags: ["enrolment", "admissions", "school", "nursery", "seats"],
+  addedAt: "2026-12-13",
+  formats: ["ig-square", "ig-post"],
+  sampleContent: {
+    brand: { name: "Little Scholars School", role: "Nursery to Grade 10, Gulberg", logo: "" },
+    headline: { lead: "Admissions open.", accent: "Limited seats left." },
+    lede: "Nursery to Grade 10, with transport and meals included.",
+    badge: "Enrolment open for 2026",
+    stats: [
+      { value: "250", label: "seats this year" },
+      { value: "18", label: "students per class" },
+      { value: "PKR 12,000", label: "monthly fee" },
+    ],
+    stepsTitle: "Three steps to enrol",
+    steps: [
+      { title: "Visit the campus", body: "Open house every Saturday, 10 am to 1 pm." },
+      { title: "Sit the assessment", body: "A friendly 30-minute check, not a test." },
+      { title: "Confirm your seat", body: "Fee deposit secures the place." },
+    ],
+    cta: { title: "Enrol your child", body: "Seats fill fast every year.", button: "Enrol now" },
+    contact: { website: "littlescholars.pk", email: "", phone: "+92 300 9988776" },
+  },
+  tree: [
+    shape("enrolment-open-block", { x: 0, y: 0, w: 1200, h: 620 }, "rect", { fill: "var(--accent)" }),
+    boundText("enrolment-open-brand", { x: 72, y: 72, w: 800, h: 44 }, "brand.name", { size: 32, weight: 800, color: "#ffffff" }),
+    boundText("enrolment-open-badge", { x: 72, y: 130, w: 900, h: 44 }, "badge", { size: 26, weight: 800, tracking: 0.14, color: "#ffffff" }),
+    boundText("enrolment-open-lead", { x: 72, y: 200, w: 1056, h: 135 }, "headline.lead", { size: 96, weight: 800, color: "#ffffff" }),
+    boundText("enrolment-open-accent", { x: 72, y: 335, w: 1056, h: 135 }, "headline.accent", { size: 96, weight: 800, color: "var(--accent-2)" }),
+    boundText("enrolment-open-s0", { x: 72, y: 500, w: 336, h: 72 }, "stats.0.value", { size: 56, weight: 800, color: "#ffffff" }),
+    boundText("enrolment-open-s0l", { x: 72, y: 572, w: 336, h: 36 }, "stats.0.label", { size: 24, color: "#ffffff" }),
+    boundText("enrolment-open-s1", { x: 432, y: 500, w: 336, h: 72 }, "stats.1.value", { size: 56, weight: 800, color: "#ffffff" }),
+    boundText("enrolment-open-s1l", { x: 432, y: 572, w: 336, h: 36 }, "stats.1.label", { size: 24, color: "#ffffff" }),
+    boundText("enrolment-open-s2", { x: 792, y: 500, w: 336, h: 72 }, "stats.2.value", { size: 56, weight: 800, color: "#ffffff" }),
+    boundText("enrolment-open-s2l", { x: 792, y: 572, w: 336, h: 36 }, "stats.2.label", { size: 24, color: "#ffffff" }),
+    boundText("enrolment-open-lede", { x: 72, y: 680, w: 1056, h: 80 }, "lede", { size: 28, leading: 1.4 }),
+    boundText("enrolment-open-title", { x: 72, y: 800, w: 1056, h: 44 }, "stepsTitle", { size: 32, weight: 700 }),
+    boundText("enrolment-open-0", { x: 72, y: 850, w: 1056, h: 38 }, "steps.0.title", { size: 26, weight: 700 }),
+    boundText("enrolment-open-0b", { x: 72, y: 888, w: 1056, h: 34 }, "steps.0.body", { size: 22 }),
+    boundText("enrolment-open-1", { x: 72, y: 936, w: 1056, h: 38 }, "steps.1.title", { size: 26, weight: 700 }),
+    boundText("enrolment-open-1b", { x: 72, y: 974, w: 1056, h: 34 }, "steps.1.body", { size: 22 }),
+    boundText("enrolment-open-2", { x: 72, y: 1022, w: 1056, h: 38 }, "steps.2.title", { size: 26, weight: 700 }),
+    boundText("enrolment-open-2b", { x: 72, y: 1060, w: 1056, h: 34 }, "steps.2.body", { size: 22 }),
+    pin(shape("enrolment-open-cta-bg", { x: 72, y: 1120, w: 340, h: 64 }, "rect", { fill: "var(--accent)", radius: 32 }), { left: true, bottom: true }),
+    pin(boundText("enrolment-open-cta", { x: 72, y: 1136, w: 340, h: 36 }, "cta.button", { size: 28, weight: 700, color: "var(--on-accent)", align: "center" }), {
+      left: true,
+      bottom: true,
+    }),
+    pin(boundText("enrolment-open-web", { x: 440, y: 1136, w: 500, h: 36 }, "contact.website", { size: 26 }), { left: true, bottom: true }),
+  ],
+})

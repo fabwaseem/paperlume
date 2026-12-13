@@ -1,0 +1,55 @@
+import { defineTemplate } from "../../types"
+import { boundText, divider, photo, pin, shape } from "../../tree"
+
+/** Livestream: a dark gaming flyer with a photo, the stream title, the schedule and the live numbers. */
+export default defineTemplate({
+  id: "livestream",
+  name: "Livestream",
+  kind: "flyer",
+  description: "A dark flyer for a live stream, with the schedule and the numbers that make it worth joining",
+  style: { accent: "#e11d48", accent2: "#fda4af", paper: "#0f172a", ink: "#f8fafc", headingFont: "unbounded", bodyFont: "dm-sans" },
+  sections: ["photo", "badge", "event", "stats", "cta", "contact"],
+  category: "creator",
+  tags: ["livestream", "gaming", "stream", "live", "youtube"],
+  addedAt: "2026-12-13",
+  formats: ["flyer-4x5", "ig-34"],
+  sampleContent: {
+    brand: { name: "Wasi Gaming", role: "PC gaming, live from Lahore", logo: "" },
+    headline: { lead: "GTA 6 on PC:", accent: "can your PC run it?" },
+    lede: "Live FPS tests, fan build races and chat games, streaming around the clock.",
+    badge: "Going live",
+    event: { title: "Can YOUR PC Run It? GTA 6 on PC LIVE", date: "Streaming now", time: "24/7 live", place: "YouTube, Wasi Gaming" },
+    stats: [
+      { value: "24/7", label: "live stream" },
+      { value: "30 FPS", label: "the mission" },
+      { value: "Live", label: "chat games" },
+    ],
+    cta: { title: "Watch live", body: "Join the chat and test your build.", button: "Watch live" },
+    contact: { website: "youtube.com/@wasigaming", email: "", phone: "+92 300 5566778" },
+  },
+  tree: [
+    shape("livestream-bg", { x: 0, y: 0, w: 1200, h: 1500 }, "rect", { fill: "var(--paper)" }),
+    photo("livestream-photo", { x: 72, y: 72, w: 1056, h: 500 }, "rounded"),
+    boundText("livestream-badge", { x: 72, y: 610, w: 600, h: 40 }, "badge", { size: 26, weight: 800, tracking: 0.15, color: "var(--accent-2)" }),
+    boundText("livestream-lead", { x: 72, y: 670, w: 1056, h: 110 }, "headline.lead", { size: 84, weight: 800, color: "#ffffff" }),
+    boundText("livestream-accent", { x: 72, y: 780, w: 1056, h: 110 }, "headline.accent", { size: 84, weight: 800, color: "var(--accent-2)" }),
+    boundText("livestream-lede", { x: 72, y: 910, w: 1000, h: 84 }, "lede", { size: 28, color: "#ffffff" }),
+    boundText("livestream-event", { x: 72, y: 1020, w: 1056, h: 44 }, "event.title", { size: 32, weight: 700, color: "#ffffff" }),
+    boundText("livestream-date", { x: 72, y: 1070, w: 340, h: 40 }, "event.date", { size: 26, color: "#ffffff" }),
+    boundText("livestream-time", { x: 430, y: 1070, w: 300, h: 40 }, "event.time", { size: 26, color: "#ffffff" }),
+    boundText("livestream-place", { x: 750, y: 1070, w: 378, h: 40 }, "event.place", { size: 26, color: "#ffffff" }),
+    boundText("livestream-st0", { x: 72, y: 1150, w: 300, h: 70 }, "stats.0.value", { size: 56, weight: 800, color: "var(--accent-2)" }),
+    boundText("livestream-st0l", { x: 72, y: 1220, w: 300, h: 40 }, "stats.0.label", { size: 26, color: "#ffffff" }),
+    boundText("livestream-st1", { x: 440, y: 1150, w: 300, h: 70 }, "stats.1.value", { size: 56, weight: 800, color: "var(--accent-2)" }),
+    boundText("livestream-st1l", { x: 440, y: 1220, w: 300, h: 40 }, "stats.1.label", { size: 26, color: "#ffffff" }),
+    boundText("livestream-st2", { x: 808, y: 1150, w: 300, h: 70 }, "stats.2.value", { size: 56, weight: 800, color: "var(--accent-2)" }),
+    boundText("livestream-st2l", { x: 808, y: 1220, w: 300, h: 40 }, "stats.2.label", { size: 26, color: "#ffffff" }),
+    divider("livestream-rule", 72, 1290, 1056, "#334155"),
+    pin(shape("livestream-cta-bg", { x: 72, y: 1330, w: 340, h: 80 }, "rect", { fill: "var(--accent)", radius: 40 }), { left: true, bottom: true }),
+    pin(boundText("livestream-cta", { x: 72, y: 1350, w: 340, h: 44 }, "cta.button", { size: 30, weight: 700, color: "var(--on-accent)", align: "center" }), {
+      left: true,
+      bottom: true,
+    }),
+    pin(boundText("livestream-web", { x: 440, y: 1352, w: 500, h: 40 }, "contact.website", { size: 28, color: "#ffffff" }), { left: true, bottom: true }),
+  ],
+})

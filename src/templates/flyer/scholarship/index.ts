@@ -1,0 +1,63 @@
+import { defineTemplate } from "../../types"
+import { boundText, divider, pin, shape } from "../../tree"
+
+/** Scholarship: a centred, big-type flyer with the award and how to apply. */
+export default defineTemplate({
+  id: "scholarship",
+  name: "Scholarship",
+  kind: "flyer",
+  description: "A centred scholarship flyer with the award, the numbers and the steps",
+  style: { accent: "#0e7490", accent2: "#cffafe", paper: "#f0fdff", ink: "#082f3a", headingFont: "bricolage", bodyFont: "dm-sans" },
+  sections: ["badge", "statement", "stats", "steps", "cta", "contact"],
+  category: "education",
+  tags: ["scholarship", "funding", "students", "education", "merit"],
+  addedAt: "2026-12-13",
+  formats: ["flyer-4x5", "a4"],
+  sampleContent: {
+    brand: { name: "Ilm Foundation", role: "Scholarships for Pakistani students", logo: "" },
+    headline: { lead: "Your grades", accent: "pay your fees." },
+    statement: { lead: "Full tuition for 50 students", accent: "from Lahore and beyond." },
+    badge: "Applications close 30 June",
+    stats: [
+      { value: "50", label: "full scholarships" },
+      { value: "PKR 0", label: "tuition for winners" },
+      { value: "4 years", label: "funding, every year" },
+    ],
+    stepsTitle: "How to apply",
+    steps: [
+      { title: "1 · Apply online by 30 June", body: "Matric or FSc result card required." },
+      { title: "2 · Sit the aptitude test", body: "Held in Lahore, Karachi and Islamabad." },
+      { title: "3 · Interview in July", body: "Winners announced on 15 August." },
+    ],
+    cta: { title: "Apply for the scholarship", body: "One form, ten minutes, no fee.", button: "Apply now" },
+    contact: { website: "ilmfoundation.pk", email: "apply@ilmfoundation.pk", phone: "+92 300 5556677" },
+  },
+  tree: [
+    boundText("scholarship-brand", { x: 72, y: 80, w: 1056, h: 44 }, "brand.name", { size: 32, weight: 800, align: "center" }),
+    boundText("scholarship-badge", { x: 72, y: 140, w: 1056, h: 40 }, "badge", { size: 26, weight: 800, tracking: 0.16, color: "var(--accent)", align: "center" }),
+    boundText("scholarship-lead", { x: 72, y: 240, w: 1056, h: 140 }, "headline.lead", { size: 100, weight: 800, align: "center" }),
+    boundText("scholarship-accent", { x: 72, y: 380, w: 1056, h: 140 }, "headline.accent", { size: 100, weight: 800, color: "var(--accent)", align: "center" }),
+    boundText("scholarship-st-lead", { x: 150, y: 560, w: 900, h: 60 }, "statement.lead", { size: 36, align: "center" }),
+    boundText("scholarship-st-accent", { x: 150, y: 620, w: 900, h: 60 }, "statement.accent", { size: 36, color: "var(--accent)", align: "center" }),
+    divider("scholarship-rule", 150, 720, 900),
+    boundText("scholarship-s0", { x: 72, y: 770, w: 336, h: 72 }, "stats.0.value", { size: 56, weight: 800, color: "var(--accent)", align: "center" }),
+    boundText("scholarship-s0l", { x: 72, y: 842, w: 336, h: 36 }, "stats.0.label", { size: 24, align: "center" }),
+    boundText("scholarship-s1", { x: 432, y: 770, w: 336, h: 72 }, "stats.1.value", { size: 56, weight: 800, color: "var(--accent)", align: "center" }),
+    boundText("scholarship-s1l", { x: 432, y: 842, w: 336, h: 36 }, "stats.1.label", { size: 24, align: "center" }),
+    boundText("scholarship-s2", { x: 792, y: 770, w: 336, h: 72 }, "stats.2.value", { size: 56, weight: 800, color: "var(--accent)", align: "center" }),
+    boundText("scholarship-s2l", { x: 792, y: 842, w: 336, h: 36 }, "stats.2.label", { size: 24, align: "center" }),
+    boundText("scholarship-title", { x: 72, y: 940, w: 1056, h: 44 }, "stepsTitle", { size: 32, weight: 700, align: "center" }),
+    boundText("scholarship-0", { x: 72, y: 1000, w: 1056, h: 44 }, "steps.0.title", { size: 28, weight: 700, align: "center" }),
+    boundText("scholarship-0b", { x: 72, y: 1044, w: 1056, h: 40 }, "steps.0.body", { size: 24, align: "center" }),
+    boundText("scholarship-1", { x: 72, y: 1100, w: 1056, h: 44 }, "steps.1.title", { size: 28, weight: 700, align: "center" }),
+    boundText("scholarship-1b", { x: 72, y: 1144, w: 1056, h: 40 }, "steps.1.body", { size: 24, align: "center" }),
+    boundText("scholarship-2", { x: 72, y: 1200, w: 1056, h: 44 }, "steps.2.title", { size: 28, weight: 700, align: "center" }),
+    boundText("scholarship-2b", { x: 72, y: 1244, w: 1056, h: 40 }, "steps.2.body", { size: 24, align: "center" }),
+    pin(shape("scholarship-cta-bg", { x: 400, y: 1340, w: 400, h: 80 }, "rect", { fill: "var(--accent)", radius: 40 }), { left: true, bottom: true }),
+    pin(boundText("scholarship-cta", { x: 400, y: 1360, w: 400, h: 44 }, "cta.button", { size: 32, weight: 700, color: "var(--on-accent)", align: "center" }), {
+      left: true,
+      bottom: true,
+    }),
+    pin(boundText("scholarship-web", { x: 72, y: 1440, w: 1056, h: 40 }, "contact.website", { size: 26, align: "center" }), { left: true, bottom: true }),
+  ],
+})

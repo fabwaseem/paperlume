@@ -23,7 +23,21 @@ test("search matches names, descriptions, tags and categories", () => {
   expect(searchTemplates("checklist").map((t) => t.id)).toContain("post-checklist")
   expect(searchTemplates("typography").map((t) => t.id)).toContain("post-quote")
   expect(searchTemplates("general").length).toBe(templatesOfCategory("general").length)
-  expect(searchTemplates("restaurant").map((t) => t.id)).toEqual(["bistro", "daily-special", "menu"])
+  expect(searchTemplates("restaurant").map((t) => t.id)).toEqual([
+    "bistro",
+    "daily-special",
+    "menu",
+    "brunch-menu",
+    "pizza-night",
+    "dessert-special",
+    "happy-hour",
+    "catering",
+    "food-truck",
+    "lunch-deal",
+    "chef-special",
+    "coffee-day",
+    "todays-special",
+  ])
   expect(searchTemplates("zzz-no-such-tag")).toHaveLength(0)
 })
 
@@ -43,7 +57,21 @@ test("categories list only packs with templates", () => {
     "seasonal",
   ])
   expect(templatesOfCategory("general").length).toBe(21)
-  expect(templatesOfCategory("restaurant").map((t) => t.id)).toEqual(["bistro", "daily-special", "menu"])
+  expect(templatesOfCategory("restaurant").map((t) => t.id)).toEqual([
+    "bistro",
+    "daily-special",
+    "menu",
+    "brunch-menu",
+    "pizza-night",
+    "dessert-special",
+    "happy-hour",
+    "catering",
+    "food-truck",
+    "lunch-deal",
+    "chef-special",
+    "coffee-day",
+    "todays-special",
+  ])
   expect(templatesOfCategory("seasonal").map((t) => t.id)).toEqual([
     "black-friday",
     "halloween",

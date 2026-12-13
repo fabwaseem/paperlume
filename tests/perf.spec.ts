@@ -57,14 +57,14 @@ test("first-load JavaScript stays inside the budget", async ({ page }) => {
 async function scrollThroughTemplates(page: Page) {
   // A jump to the bottom skips the middle cards, so they never come into
   // view; walk down in small steps so every card passes the viewport.
-  // Twenty-four steps moves about two rows at a time on a 164-card list,
+  // Forty steps moves about four cards at a time on a 164-card list,
   // inside the 200px margin that starts a thumbnail rendering. The wait
   // only needs to let the observer fire; the renders drain on idle
   // afterwards, while the test polls for them.
-  for (let i = 1; i <= 24; i++) {
+  for (let i = 1; i <= 40; i++) {
     await page.locator("aside").evaluate((el, f) => {
       el.scrollTop = el.scrollHeight * f
-    }, i / 24)
+    }, i / 40)
     await page.waitForTimeout(500)
   }
 }
@@ -85,7 +85,7 @@ test("the template list only renders thumbnails near the viewport", async ({ pag
   // Scroll through the list: the rest render as they come into view.
   await scrollThroughTemplates(page)
   await expect
-    .poll(async () => (await templateThumbs(page)).filter((t) => t.done).length, { timeout: 30_000 })
+    .poll(async () => (await templateThumbs(page)).filter((t) => t.done).length, { timeout: 60_000 })
     .toBe(TEMPLATES.length)
 })
 
@@ -94,7 +94,7 @@ test("reopening the panel reuses the cached thumbnails", async ({ page }) => {
   await openTemplates(page)
   await scrollThroughTemplates(page)
   await expect
-    .poll(async () => (await templateThumbs(page)).filter((t) => t.done).length, { timeout: 30_000 })
+    .poll(async () => (await templateThumbs(page)).filter((t) => t.done).length, { timeout: 60_000 })
     .toBe(TEMPLATES.length)
   const first = await thumbByName(page)
   expect(first.size).toBe(TEMPLATES.length)

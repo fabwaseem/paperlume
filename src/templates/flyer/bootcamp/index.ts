@@ -1,0 +1,60 @@
+import { defineTemplate } from "../../types"
+import { boundText, divider, photo, pin, shape } from "../../tree"
+
+/** Bootcamp: photo top band, big type, stats and a three-step plan. */
+export default defineTemplate({
+  id: "bootcamp",
+  name: "Bootcamp",
+  kind: "flyer",
+  description: "A bold outdoor bootcamp flyer with stats and the 8-week plan",
+  style: { accent: "#dc2626", accent2: "#fca5a5", paper: "#fff7f5", ink: "#1c0a0a", headingFont: "archivo", bodyFont: "inter" },
+  sections: ["badge", "photo", "stats", "steps", "cta", "contact"],
+  category: "fitness",
+  tags: ["fitness", "bootcamp", "training", "outdoor", "workout"],
+  addedAt: "2026-12-13",
+  formats: ["flyer-4x5", "a4"],
+  sampleContent: {
+    brand: { name: "Iron Yard Bootcamp", role: "Outdoor fitness camp, Lahore", logo: "" },
+    headline: { lead: "Train hard.", accent: "Finish stronger." },
+    badge: "8 weeks · Starts 2 Feb",
+    stats: [
+      { value: "8", label: "weeks" },
+      { value: "24", label: "sessions" },
+      { value: "6", label: "coaches" },
+    ],
+    stepsTitle: "What the 8 weeks cover",
+    steps: [
+      { title: "Hill sprints", body: "Hill sprints, sled pushes and bodyweight circuits." },
+      { title: "Strength circuits", body: "Kettlebells, ropes and sandbags, scaled to you." },
+      { title: "Recovery and food", body: "Stretching, sleep and simple eating plans." },
+    ],
+    cta: { title: "Claim your spot", body: "Only 20 places per batch.", button: "Join the bootcamp" },
+    contact: { website: "ironyard.pk", email: "", phone: "+92 321 4455667" },
+  },
+  tree: [
+    photo("bootcamp-photo", { x: 0, y: 0, w: 1200, h: 560 }, "rounded"),
+    boundText("bootcamp-badge", { x: 72, y: 600, w: 1056, h: 40 }, "badge", { size: 26, weight: 800, tracking: 0.14, color: "var(--accent)" }),
+    boundText("bootcamp-lead", { x: 72, y: 656, w: 1056, h: 128 }, "headline.lead", { size: 88, weight: 800 }),
+    boundText("bootcamp-accent", { x: 72, y: 784, w: 1056, h: 128 }, "headline.accent", { size: 88, weight: 800, color: "var(--accent)" }),
+    boundText("bootcamp-s0", { x: 72, y: 940, w: 320, h: 80 }, "stats.0.value", { size: 56, weight: 800, color: "var(--accent)" }),
+    boundText("bootcamp-s0l", { x: 72, y: 1020, w: 320, h: 36 }, "stats.0.label", { size: 28 }),
+    boundText("bootcamp-s1", { x: 440, y: 940, w: 320, h: 80 }, "stats.1.value", { size: 56, weight: 800, color: "var(--accent)" }),
+    boundText("bootcamp-s1l", { x: 440, y: 1020, w: 320, h: 36 }, "stats.1.label", { size: 28 }),
+    boundText("bootcamp-s2", { x: 808, y: 940, w: 320, h: 80 }, "stats.2.value", { size: 56, weight: 800, color: "var(--accent)" }),
+    boundText("bootcamp-s2l", { x: 808, y: 1020, w: 320, h: 36 }, "stats.2.label", { size: 28 }),
+    divider("bootcamp-rule", 72, 1080, 1056),
+    boundText("bootcamp-steps-title", { x: 72, y: 1110, w: 1056, h: 44 }, "stepsTitle", { size: 32, weight: 700 }),
+    boundText("bootcamp-step-0", { x: 72, y: 1168, w: 1056, h: 40 }, "steps.0.title", { size: 28, weight: 700 }),
+    boundText("bootcamp-step-0b", { x: 72, y: 1208, w: 1056, h: 36 }, "steps.0.body", { size: 24 }),
+    boundText("bootcamp-step-1", { x: 72, y: 1252, w: 1056, h: 40 }, "steps.1.title", { size: 28, weight: 700 }),
+    boundText("bootcamp-step-1b", { x: 72, y: 1292, w: 1056, h: 36 }, "steps.1.body", { size: 24 }),
+    boundText("bootcamp-step-2", { x: 72, y: 1336, w: 1056, h: 40 }, "steps.2.title", { size: 28, weight: 700 }),
+    boundText("bootcamp-step-2b", { x: 72, y: 1376, w: 1056, h: 36 }, "steps.2.body", { size: 24 }),
+    pin(shape("bootcamp-cta-bg", { x: 72, y: 1428, w: 320, h: 60 }, "rect", { fill: "var(--accent)", radius: 30 }), { left: true, bottom: true }),
+    pin(boundText("bootcamp-cta", { x: 72, y: 1442, w: 320, h: 36 }, "cta.button", { size: 28, weight: 700, color: "var(--on-accent)", align: "center" }), {
+      left: true,
+      bottom: true,
+    }),
+    pin(boundText("bootcamp-phone", { x: 420, y: 1442, w: 500, h: 36 }, "contact.phone", { size: 28 }), { left: true, bottom: true }),
+  ],
+})

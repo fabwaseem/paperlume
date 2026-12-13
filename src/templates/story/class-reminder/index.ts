@@ -1,0 +1,57 @@
+import { defineTemplate } from "../../types"
+import { boundText, divider, photo, pin, shape } from "../../tree"
+
+/** Class Reminder: a tall story, event details first, photo and booking last. */
+export default defineTemplate({
+  id: "class-reminder",
+  name: "Class Reminder",
+  kind: "story",
+  description: "A story reminder for tomorrow's class with details and what to bring",
+  style: { accent: "#0d9488", accent2: "#99f6e4", paper: "#f0fdfa", ink: "#042f2e", headingFont: "fraunces", bodyFont: "inter" },
+  sections: ["badge", "event", "steps", "photo", "cta", "contact"],
+  category: "fitness",
+  tags: ["fitness", "yoga", "reminder", "class", "story"],
+  addedAt: "2026-12-13",
+  formats: ["ig-story", "phone"],
+  sampleContent: {
+    brand: { name: "Sukoon Yoga Studio", role: "Yoga and breathwork, Gulberg", logo: "" },
+    headline: { lead: "Don't miss", accent: "tomorrow." },
+    badge: "Tomorrow · 7 am",
+    event: { title: "Sunrise Yoga", date: "Wednesday, 18 February", time: "7:00 to 8:00 am", place: "Garden Studio, Gulberg III" },
+    stepsTitle: "Bring along",
+    steps: [
+      { title: "Your mat", body: "We have spares if you forget yours." },
+      { title: "A water bottle", body: "Filtered water is free at the studio." },
+      { title: "An open mind", body: "All levels welcome, no experience needed." },
+    ],
+    lede: "Spots are limited to 20 mats.",
+    cta: { title: "Reserve your mat", body: "Reply to this story to book.", button: "Reserve a mat" },
+    contact: { website: "sukoonyoga.pk", email: "", phone: "+92 300 9988776" },
+  },
+  tree: [
+    boundText("remind-brand", { x: 72, y: 80, w: 1056, h: 48 }, "brand.name", { size: 40, weight: 800 }),
+    boundText("remind-badge", { x: 72, y: 150, w: 1056, h: 40 }, "badge", { size: 26, weight: 800, tracking: 0.15, color: "var(--accent)" }),
+    boundText("remind-lead", { x: 72, y: 210, w: 1056, h: 140 }, "headline.lead", { size: 100, weight: 800 }),
+    boundText("remind-accent", { x: 72, y: 350, w: 1056, h: 140 }, "headline.accent", { size: 100, weight: 800, color: "var(--accent)" }),
+    boundText("remind-event", { x: 72, y: 530, w: 1056, h: 50 }, "event.title", { size: 36, weight: 700 }),
+    boundText("remind-date", { x: 72, y: 590, w: 1056, h: 44 }, "event.date", { size: 30 }),
+    boundText("remind-time", { x: 72, y: 640, w: 1056, h: 44 }, "event.time", { size: 30 }),
+    boundText("remind-place", { x: 72, y: 690, w: 1056, h: 44 }, "event.place", { size: 30 }),
+    divider("remind-rule", 72, 760, 1056),
+    boundText("remind-steps-title", { x: 72, y: 800, w: 1056, h: 50 }, "stepsTitle", { size: 36, weight: 700 }),
+    boundText("remind-step-0", { x: 72, y: 870, w: 1056, h: 48 }, "steps.0.title", { size: 34, weight: 700 }),
+    boundText("remind-step-0b", { x: 72, y: 918, w: 1056, h: 44 }, "steps.0.body", { size: 28 }),
+    boundText("remind-step-1", { x: 72, y: 950, w: 1056, h: 48 }, "steps.1.title", { size: 34, weight: 700 }),
+    boundText("remind-step-1b", { x: 72, y: 998, w: 1056, h: 44 }, "steps.1.body", { size: 28 }),
+    boundText("remind-step-2", { x: 72, y: 1030, w: 1056, h: 48 }, "steps.2.title", { size: 34, weight: 700 }),
+    boundText("remind-step-2b", { x: 72, y: 1078, w: 1056, h: 44 }, "steps.2.body", { size: 28 }),
+    photo("remind-photo", { x: 72, y: 1180, w: 1056, h: 560 }, "rounded"),
+    boundText("remind-lede", { x: 72, y: 1800, w: 1056, h: 60 }, "lede", { size: 30, weight: 700 }),
+    pin(shape("remind-cta-bg", { x: 72, y: 1960, w: 380, h: 90 }, "rect", { fill: "var(--accent)", radius: 45 }), { left: true, bottom: true }),
+    pin(boundText("remind-cta", { x: 72, y: 1982, w: 380, h: 48 }, "cta.button", { size: 34, weight: 700, color: "var(--on-accent)", align: "center" }), {
+      left: true,
+      bottom: true,
+    }),
+    pin(boundText("remind-phone", { x: 490, y: 1982, w: 500, h: 48 }, "contact.phone", { size: 30 }), { left: true, bottom: true }),
+  ],
+})

@@ -1,0 +1,61 @@
+import { defineTemplate } from "../../types"
+import { boundText, divider, photo, pin, shape } from "../../tree"
+
+/** Marathon Training: a dark stat-led flyer with the plan in three phases. */
+export default defineTemplate({
+  id: "marathon-training",
+  name: "Marathon Training",
+  kind: "flyer",
+  description: "A dark marathon flyer led by big numbers and the 16-week plan",
+  style: { accent: "#f97316", accent2: "#fed7aa", paper: "#111827", ink: "#f9fafb", headingFont: "archivo", bodyFont: "inter" },
+  sections: ["badge", "stats", "steps", "photo", "cta", "contact"],
+  category: "fitness",
+  tags: ["fitness", "marathon", "running", "training", "race"],
+  addedAt: "2026-12-13",
+  formats: ["flyer-4x5", "ig-34"],
+  sampleContent: {
+    brand: { name: "Lahore Run Club", role: "Marathon training group", logo: "" },
+    headline: { lead: "26.2 miles.", accent: "One plan." },
+    badge: "Lahore Marathon · 12 April",
+    stats: [
+      { value: "16", label: "weeks to race day" },
+      { value: "4", label: "runs every week" },
+      { value: "42K", label: "km on race day" },
+    ],
+    stepsTitle: "The plan in three phases",
+    steps: [
+      { title: "Base building", body: "Easy miles and strength, weeks 1 to 6." },
+      { title: "Speed work", body: "Intervals and tempo runs, weeks 7 to 12." },
+      { title: "Taper and race", body: "Shorter runs, then race day, weeks 13 to 16." },
+    ],
+    cta: { title: "Join the training group", body: "Saturday long runs from Jinnah Park.", button: "Join the group" },
+    contact: { website: "lahorerunclub.pk", email: "", phone: "+92 345 6789012" },
+  },
+  tree: [
+    boundText("marathon-brand", { x: 72, y: 64, w: 1056, h: 48 }, "brand.name", { size: 38, weight: 800 }),
+    boundText("marathon-badge", { x: 72, y: 128, w: 1056, h: 40 }, "badge", { size: 26, weight: 800, tracking: 0.14, color: "var(--accent-2)" }),
+    boundText("marathon-lead", { x: 72, y: 200, w: 1056, h: 140 }, "headline.lead", { size: 96, weight: 800 }),
+    boundText("marathon-accent", { x: 72, y: 340, w: 1056, h: 140 }, "headline.accent", { size: 96, weight: 800, color: "var(--accent)" }),
+    boundText("marathon-s0", { x: 72, y: 520, w: 320, h: 120 }, "stats.0.value", { size: 96, weight: 800, color: "var(--accent)" }),
+    boundText("marathon-s0l", { x: 72, y: 640, w: 320, h: 40 }, "stats.0.label", { size: 28 }),
+    boundText("marathon-s1", { x: 440, y: 520, w: 320, h: 120 }, "stats.1.value", { size: 96, weight: 800, color: "var(--accent)" }),
+    boundText("marathon-s1l", { x: 440, y: 640, w: 320, h: 40 }, "stats.1.label", { size: 28 }),
+    boundText("marathon-s2", { x: 808, y: 520, w: 320, h: 120 }, "stats.2.value", { size: 96, weight: 800, color: "var(--accent)" }),
+    boundText("marathon-s2l", { x: 808, y: 640, w: 320, h: 40 }, "stats.2.label", { size: 28 }),
+    divider("marathon-rule", 72, 700, 1056),
+    boundText("marathon-steps-title", { x: 72, y: 740, w: 1056, h: 44 }, "stepsTitle", { size: 32, weight: 700 }),
+    boundText("marathon-step-0", { x: 72, y: 800, w: 1056, h: 40 }, "steps.0.title", { size: 28, weight: 700 }),
+    boundText("marathon-step-0b", { x: 72, y: 840, w: 1056, h: 40 }, "steps.0.body", { size: 24 }),
+    boundText("marathon-step-1", { x: 72, y: 880, w: 1056, h: 40 }, "steps.1.title", { size: 28, weight: 700 }),
+    boundText("marathon-step-1b", { x: 72, y: 920, w: 1056, h: 40 }, "steps.1.body", { size: 24 }),
+    boundText("marathon-step-2", { x: 72, y: 960, w: 1056, h: 40 }, "steps.2.title", { size: 28, weight: 700 }),
+    boundText("marathon-step-2b", { x: 72, y: 1000, w: 1056, h: 40 }, "steps.2.body", { size: 24 }),
+    photo("marathon-photo", { x: 72, y: 1080, w: 1056, h: 260 }, "rounded"),
+    pin(shape("marathon-cta-bg", { x: 72, y: 1390, w: 320, h: 80 }, "rect", { fill: "var(--accent)", radius: 40 }), { left: true, bottom: true }),
+    pin(boundText("marathon-cta", { x: 72, y: 1410, w: 320, h: 44 }, "cta.button", { size: 30, weight: 700, color: "var(--on-accent)", align: "center" }), {
+      left: true,
+      bottom: true,
+    }),
+    pin(boundText("marathon-web", { x: 420, y: 1410, w: 500, h: 44 }, "contact.website", { size: 28 }), { left: true, bottom: true }),
+  ],
+})

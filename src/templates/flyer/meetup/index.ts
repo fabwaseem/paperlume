@@ -1,0 +1,56 @@
+import { defineTemplate } from "../../types"
+import { boundText, photo, pin, shape, text } from "../../tree"
+
+/** Creator Meetup: the event details in a tinted card, the evening agenda and a photo at the foot. */
+export default defineTemplate({
+  id: "meetup",
+  name: "Creator Meetup",
+  kind: "flyer",
+  description: "A meetup flyer with the event card, the evening agenda and a photo",
+  style: { accent: "#0e7490", accent2: "#cffafe", paper: "#f0f9ff", ink: "#082f49", headingFont: "urbanist", bodyFont: "inter" },
+  sections: ["badge", "event", "steps", "photo", "cta", "contact"],
+  category: "creator",
+  tags: ["meetup", "event", "creators", "community", "lahore"],
+  addedAt: "2026-12-13",
+  formats: ["flyer-4x5", "a5"],
+  sampleContent: {
+    brand: { name: "Creator Circle Lahore", role: "A monthly meetup for makers", logo: "" },
+    headline: { lead: "Creators, meet", accent: "your people." },
+    lede: "An evening of short talks, honest questions and chai, for anyone making things on the internet.",
+    badge: "Monthly meetup",
+    event: { title: "Creator Circle, December meetup", date: "Saturday 19 Dec 2026", time: "5:00 to 8:00 pm", place: "Arfa Software Technology Park, Lahore" },
+    steps: [
+      { title: "5:00 pm, Doors and chai", body: "Grab a seat and meet the room." },
+      { title: "6:00 pm, Three short talks", body: "Growth, gear and getting paid." },
+      { title: "7:00 pm, Open mic", body: "Two minutes each. Bring a project." },
+    ],
+    cta: { title: "Save your seat", body: "Free entry, seats are limited.", button: "Save your seat" },
+    contact: { website: "creatorcircle.pk", email: "", phone: "+92 321 6677889" },
+  },
+  tree: [
+    boundText("meetup-badge", { x: 72, y: 64, w: 500, h: 40 }, "badge", { size: 26, weight: 800, tracking: 0.15, color: "var(--accent)" }),
+    boundText("meetup-brand", { x: 72, y: 120, w: 700, h: 44 }, "brand.name", { size: 34, weight: 800 }),
+    boundText("meetup-lead", { x: 72, y: 180, w: 1056, h: 110 }, "headline.lead", { size: 88, weight: 800 }),
+    boundText("meetup-accent", { x: 72, y: 290, w: 1056, h: 110 }, "headline.accent", { size: 88, weight: 800, color: "var(--accent)" }),
+    boundText("meetup-lede", { x: 72, y: 420, w: 1000, h: 84 }, "lede", { size: 28 }),
+    shape("meetup-event-bg", { x: 72, y: 540, w: 1056, h: 180 }, "rect", { fill: "var(--accent-2)", radius: 24 }),
+    boundText("meetup-event", { x: 120, y: 570, w: 960, h: 48 }, "event.title", { size: 34, weight: 700 }),
+    boundText("meetup-date", { x: 120, y: 630, w: 400, h: 40 }, "event.date", { size: 28 }),
+    boundText("meetup-time", { x: 540, y: 630, w: 300, h: 40 }, "event.time", { size: 28 }),
+    boundText("meetup-place", { x: 120, y: 680, w: 960, h: 40 }, "event.place", { size: 28 }),
+    text("meetup-steps-title", { x: 72, y: 770, w: 600, h: 44 }, "The evening", { size: 34, weight: 700 }),
+    boundText("meetup-s0", { x: 72, y: 830, w: 1056, h: 44 }, "steps.0.title", { size: 30, weight: 700 }),
+    boundText("meetup-s0b", { x: 72, y: 874, w: 1056, h: 40 }, "steps.0.body", { size: 26 }),
+    boundText("meetup-s1", { x: 72, y: 950, w: 1056, h: 44 }, "steps.1.title", { size: 30, weight: 700 }),
+    boundText("meetup-s1b", { x: 72, y: 994, w: 1056, h: 40 }, "steps.1.body", { size: 26 }),
+    boundText("meetup-s2", { x: 72, y: 1070, w: 1056, h: 44 }, "steps.2.title", { size: 30, weight: 700 }),
+    boundText("meetup-s2b", { x: 72, y: 1114, w: 1056, h: 40 }, "steps.2.body", { size: 26 }),
+    photo("meetup-photo", { x: 72, y: 1190, w: 1056, h: 180 }, "rounded"),
+    pin(shape("meetup-cta-bg", { x: 72, y: 1400, w: 340, h: 72 }, "rect", { fill: "var(--accent)", radius: 36 }), { left: true, bottom: true }),
+    pin(boundText("meetup-cta", { x: 72, y: 1416, w: 340, h: 40 }, "cta.button", { size: 28, weight: 700, color: "var(--on-accent)", align: "center" }), {
+      left: true,
+      bottom: true,
+    }),
+    pin(boundText("meetup-web", { x: 440, y: 1416, w: 500, h: 40 }, "contact.website", { size: 28 }), { left: true, bottom: true }),
+  ],
+})

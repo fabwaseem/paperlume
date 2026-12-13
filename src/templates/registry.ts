@@ -63,6 +63,106 @@ import emailHeader from "./wide/email-header"
 import linkedin from "./wide/linkedin"
 import presentation from "./wide/presentation"
 import { isNewTemplate, KINDS, TEMPLATE_CATEGORIES, type Kind, type TemplateDef } from "./types"
+import brunchMenu from "./flyer/brunch-menu"
+import pizzaNight from "./flyer/pizza-night"
+import dessertSpecial from "./flyer/dessert-special"
+import happyHour from "./flyer/happy-hour"
+import catering from "./flyer/catering"
+import foodTruck from "./flyer/food-truck"
+import lunchDeal from "./post/lunch-deal"
+import chefSpecial from "./post/chef-special"
+import coffeeDay from "./post/coffee-day"
+import todaysSpecial from "./story/todays-special"
+import justListed from "./flyer/just-listed"
+import justSold from "./flyer/just-sold"
+import weekendViewing from "./flyer/weekend-viewing"
+import luxuryListing from "./flyer/luxury-listing"
+import rentalAvailable from "./flyer/rental-available"
+import condoLaunch from "./flyer/condo-launch"
+import newListing from "./post/new-listing"
+import priceDrop from "./post/price-drop"
+import homeTour from "./post/home-tour"
+import propertyBanner from "./wide/property-banner"
+import bootcamp from "./flyer/bootcamp"
+import yogaClass from "./flyer/yoga-class"
+import personalTrainer from "./flyer/personal-trainer"
+import marathonTraining from "./flyer/marathon-training"
+import swimLessons from "./flyer/swim-lessons"
+import spinClass from "./flyer/spin-class"
+import membershipDeal from "./post/membership-deal"
+import transformation from "./post/transformation"
+import workoutDay from "./post/workout-day"
+import classReminder from "./story/class-reminder"
+import comedyNight from "./flyer/comedy-night"
+import artExhibition from "./flyer/art-exhibition"
+import filmScreening from "./flyer/film-screening"
+import bookLaunch from "./flyer/book-launch"
+import charityGala from "./flyer/charity-gala"
+import farmersMarket from "./flyer/farmers-market"
+import eventCountdown from "./post/event-countdown"
+import ticketSale from "./post/ticket-sale"
+import lineupReveal from "./post/lineup-reveal"
+import eventReminder from "./story/event-reminder"
+import summerSchool from "./flyer/summer-school"
+import languageCourse from "./flyer/language-course"
+import codingBootcamp from "./flyer/coding-bootcamp"
+import examPrep from "./flyer/exam-prep"
+import scholarship from "./flyer/scholarship"
+import musicLessons from "./flyer/music-lessons"
+import enrolmentOpen from "./post/enrolment-open"
+import graduation from "./post/graduation"
+import studyTips from "./post/study-tips"
+import classAnnouncement from "./story/class-announcement"
+import clearanceSale from "./flyer/clearance-sale"
+import grandOpening from "./flyer/grand-opening"
+import weekendMarket from "./flyer/weekend-market"
+import giftGuide from "./flyer/gift-guide"
+import flashSale from "./flyer/flash-sale"
+import loyaltyProgram from "./flyer/loyalty-program"
+import productLaunch from "./post/product-launch"
+import discountCode from "./post/discount-code"
+import newArrival from "./post/new-arrival"
+import saleCountdown from "./story/sale-countdown"
+import webinarInvite from "./flyer/webinar-invite"
+import productUpdate from "./flyer/product-update"
+import pricingChange from "./flyer/pricing-change"
+import customerStory from "./flyer/customer-story"
+import changelog from "./flyer/changelog"
+import freeTrial from "./flyer/free-trial"
+import featureHighlight from "./post/feature-highlight"
+import tipWeek from "./post/tip-week"
+import milestone from "./post/milestone"
+import productBanner from "./wide/product-banner"
+import podcastEpisode from "./flyer/podcast-episode"
+import livestream from "./flyer/livestream"
+import merchDrop from "./flyer/merch-drop"
+import meetup from "./flyer/meetup"
+import collab from "./flyer/collab"
+import newsletter from "./flyer/newsletter"
+import newEpisode from "./post/new-episode"
+import behindScenes from "./post/behind-scenes"
+import qaSession from "./post/qa-session"
+import streamBanner from "./wide/stream-banner"
+import engagementParty from "./flyer/engagement-party"
+import bridalShower from "./flyer/bridal-shower"
+import rehearsalDinner from "./flyer/rehearsal-dinner"
+import reception from "./flyer/reception"
+import thankYou from "./flyer/thank-you"
+import honeymoonFund from "./flyer/honeymoon-fund"
+import weddingCountdown from "./post/wedding-countdown"
+import venueReveal from "./post/venue-reveal"
+import giftRegistry from "./post/registry"
+import weddingStory from "./story/wedding-story"
+import bloodDrive from "./flyer/blood-drive"
+import foodDrive from "./flyer/food-drive"
+import charityRun from "./flyer/charity-run"
+import galaDinner from "./flyer/gala-dinner"
+import donationDrive from "./flyer/donation-drive"
+import awarenessWeek from "./flyer/awareness-week"
+import volunteersNeeded from "./post/volunteers-needed"
+import impactReport from "./post/impact-report"
+import donationAppeal from "./post/donation-appeal"
+import fundraiserStory from "./story/fundraiser-story"
 
 /**
  * Every template, in the order the picker shows them. To add one: make a
@@ -138,6 +238,107 @@ export const TEMPLATES: TemplateDef[] = [
   thanksgiving,
   cyberMonday,
   christmas,
+  // Industry packs, continued: ten more per pack, to 150+.
+  brunchMenu,
+  pizzaNight,
+  dessertSpecial,
+  happyHour,
+  catering,
+  foodTruck,
+  lunchDeal,
+  chefSpecial,
+  coffeeDay,
+  todaysSpecial,
+  justListed,
+  justSold,
+  weekendViewing,
+  luxuryListing,
+  rentalAvailable,
+  condoLaunch,
+  newListing,
+  priceDrop,
+  homeTour,
+  propertyBanner,
+  bootcamp,
+  yogaClass,
+  personalTrainer,
+  marathonTraining,
+  swimLessons,
+  spinClass,
+  membershipDeal,
+  transformation,
+  workoutDay,
+  classReminder,
+  comedyNight,
+  artExhibition,
+  filmScreening,
+  bookLaunch,
+  charityGala,
+  farmersMarket,
+  eventCountdown,
+  ticketSale,
+  lineupReveal,
+  eventReminder,
+  summerSchool,
+  languageCourse,
+  codingBootcamp,
+  examPrep,
+  scholarship,
+  musicLessons,
+  enrolmentOpen,
+  graduation,
+  studyTips,
+  classAnnouncement,
+  clearanceSale,
+  grandOpening,
+  weekendMarket,
+  giftGuide,
+  flashSale,
+  loyaltyProgram,
+  productLaunch,
+  discountCode,
+  newArrival,
+  saleCountdown,
+  webinarInvite,
+  productUpdate,
+  pricingChange,
+  customerStory,
+  changelog,
+  freeTrial,
+  featureHighlight,
+  tipWeek,
+  milestone,
+  productBanner,
+  podcastEpisode,
+  livestream,
+  merchDrop,
+  meetup,
+  collab,
+  newsletter,
+  newEpisode,
+  behindScenes,
+  qaSession,
+  streamBanner,
+  engagementParty,
+  bridalShower,
+  rehearsalDinner,
+  reception,
+  thankYou,
+  honeymoonFund,
+  weddingCountdown,
+  venueReveal,
+  giftRegistry,
+  weddingStory,
+  bloodDrive,
+  foodDrive,
+  charityRun,
+  galaDinner,
+  donationDrive,
+  awarenessWeek,
+  volunteersNeeded,
+  impactReport,
+  donationAppeal,
+  fundraiserStory,
 ]
 
 const byId = new Map(TEMPLATES.map((t) => [t.id, t]))

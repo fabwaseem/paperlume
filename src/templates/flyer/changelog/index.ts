@@ -1,0 +1,70 @@
+import { defineTemplate } from "../../types"
+import { boundText, divider, pin, qr, shape } from "../../tree"
+
+/** Changelog: an accent header band, four shipped entries, a fixes list and a QR code. */
+export default defineTemplate({
+  id: "changelog",
+  name: "Changelog",
+  kind: "flyer",
+  description: "A monthly changelog flyer with what shipped, what was fixed and a QR code",
+  style: { accent: "#0f766e", accent2: "#5eead4", paper: "#ffffff", ink: "#134e4a", headingFont: "space-grotesk", bodyFont: "dm-sans" },
+  sections: ["badge", "steps", "areas", "cta", "qr", "contact"],
+  category: "saas",
+  tags: ["changelog", "release notes", "updates", "saas", "developer tools"],
+  addedAt: "2026-12-13",
+  formats: ["flyer-4x5", "a4"],
+  sampleContent: {
+    brand: { name: "Benchline", role: "82 developer tools in one place", logo: "" },
+    headline: { lead: "December, in", accent: "four small wins." },
+    lede: "Small fixes, shipped weekly. Here is everything that landed in Benchline this month.",
+    badge: "Changelog",
+    steps: [
+      { title: "Faster JSON formatter", body: "Large files now format in under a second." },
+      { title: "New Base64 tool", body: "Encode and decode files, not just text." },
+      { title: "Dark mode fixes", body: "Contrast fixes across 12 tool pages." },
+      { title: "MCP server update", body: "Tool descriptions are clearer for AI clients." },
+    ],
+    areasTitle: "Also shipped",
+    areas: [
+      {
+        title: "Fixes",
+        icon: "wrench",
+        items: [
+          { name: "Copy button on mobile", body: "Works on small screens now." },
+          { name: "Fewer failed loads", body: "Retry logic added to the tool index." },
+        ],
+      },
+    ],
+    cta: { title: "Try the new tools", body: "All 82 tools are free to use.", button: "Try Benchline" },
+    contact: { website: "benchline.fabwaseem.com", email: "", phone: "+92 300 1234567" },
+  },
+  tree: [
+    shape("changelog-band", { x: 0, y: 0, w: 1200, h: 380 }, "rect", { fill: "var(--accent)" }),
+    boundText("changelog-brand", { x: 72, y: 64, w: 700, h: 44 }, "brand.name", { size: 34, weight: 800, color: "#ffffff" }),
+    boundText("changelog-badge", { x: 72, y: 120, w: 400, h: 36 }, "badge", { size: 26, weight: 800, tracking: 0.15, color: "var(--accent-2)" }),
+    boundText("changelog-lead", { x: 72, y: 170, w: 1056, h: 100 }, "headline.lead", { size: 72, weight: 800, color: "#ffffff" }),
+    boundText("changelog-accent", { x: 72, y: 270, w: 1056, h: 100 }, "headline.accent", { size: 72, weight: 800, color: "var(--accent-2)" }),
+    boundText("changelog-lede", { x: 72, y: 420, w: 1000, h: 84 }, "lede", { size: 28 }),
+    boundText("changelog-s0", { x: 72, y: 540, w: 1056, h: 44 }, "steps.0.title", { size: 30, weight: 700 }),
+    boundText("changelog-s0b", { x: 72, y: 584, w: 1056, h: 40 }, "steps.0.body", { size: 26 }),
+    boundText("changelog-s1", { x: 72, y: 660, w: 1056, h: 44 }, "steps.1.title", { size: 30, weight: 700 }),
+    boundText("changelog-s1b", { x: 72, y: 704, w: 1056, h: 40 }, "steps.1.body", { size: 26 }),
+    boundText("changelog-s2", { x: 72, y: 780, w: 1056, h: 44 }, "steps.2.title", { size: 30, weight: 700 }),
+    boundText("changelog-s2b", { x: 72, y: 824, w: 1056, h: 40 }, "steps.2.body", { size: 26 }),
+    boundText("changelog-s3", { x: 72, y: 900, w: 1056, h: 44 }, "steps.3.title", { size: 30, weight: 700 }),
+    boundText("changelog-s3b", { x: 72, y: 944, w: 1056, h: 40 }, "steps.3.body", { size: 26 }),
+    divider("changelog-rule", 72, 1030, 1056),
+    boundText("changelog-areas-title", { x: 72, y: 1070, w: 1056, h: 40 }, "areasTitle", { size: 30, weight: 700, color: "var(--accent)" }),
+    boundText("changelog-a0-i0", { x: 72, y: 1116, w: 1056, h: 36 }, "areas.0.items.0.name", { size: 28, weight: 700 }),
+    boundText("changelog-a0-i0b", { x: 72, y: 1152, w: 1056, h: 40 }, "areas.0.items.0.body", { size: 26 }),
+    boundText("changelog-a0-i1", { x: 72, y: 1210, w: 1056, h: 36 }, "areas.0.items.1.name", { size: 28, weight: 700 }),
+    boundText("changelog-a0-i1b", { x: 72, y: 1246, w: 1056, h: 40 }, "areas.0.items.1.body", { size: 26 }),
+    pin(shape("changelog-cta-bg", { x: 72, y: 1340, w: 340, h: 80 }, "rect", { fill: "var(--accent)", radius: 40 }), { left: true, bottom: true }),
+    pin(boundText("changelog-cta", { x: 72, y: 1360, w: 340, h: 44 }, "cta.button", { size: 30, weight: 700, color: "var(--on-accent)", align: "center" }), {
+      left: true,
+      bottom: true,
+    }),
+    pin(boundText("changelog-web", { x: 450, y: 1362, w: 460, h: 40 }, "contact.website", { size: 28 }), { left: true, bottom: true }),
+    pin(qr("changelog-qr", { x: 960, y: 1330, w: 120, h: 120 }), { right: true, bottom: true }),
+  ],
+})
