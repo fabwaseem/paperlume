@@ -1,4 +1,4 @@
-import { uid, type Design, type IconName, type Photo } from "./design"
+import { uid, type Design, type IconName, type Photo, type TextStyleId } from "./design"
 import { getPath } from "./editor"
 import type { OpenTypeFeatures } from "./fonts"
 import type { TextEffect } from "./text-effects"
@@ -123,6 +123,8 @@ export type ElementStyle = {
   align?: "left" | "center" | "right"
   leading?: number
   tracking?: number
+  /** How the text is cased: upper, lower, title, or none. */
+  case?: "none" | "upper" | "lower" | "title"
   italic?: boolean
   underline?: boolean
   highlight?: string
@@ -145,6 +147,8 @@ export type ElementStyle = {
   otf?: OpenTypeFeatures
   /** Auto-fit, line breaks, hyphenation and lists. */
   layout?: TextLayout
+  /** The shared text style this text follows, if any. Editing a governed property unlinks it. */
+  textStyle?: TextStyleId
 }
 
 /** The element's shadow and outline as one box-shadow, or none. */

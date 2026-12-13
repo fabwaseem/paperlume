@@ -3,7 +3,23 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
-## 2026-12-13 — Stage 3, Feature 3: Text layout
+## 2026-12-13 — Stage 3, Feature 4: Text styles
+
+H1, H2, body and caption are now shared across a design: define each once in the Style panel, link any text to it from its font menu, and editing the style updates every linked text. A design that never had text styles gets sensible defaults drawn from its own fonts: headings from the heading font (H1 twice the size at weight 800, H2 1.4 times at 700), body and caption from the body font.
+
+Linking copies the style onto the text, so the text renders exactly as before with no new resolution path. A style's size is a multiplier: for template text it multiplies the template size (applied as CSS zoom, the way template sizes already work), for a free text element it is 32px times the multiplier (H1 64px, H2 45px, body 32px, caption 24px). Editing a style pushes the change to every linked text, template text and free elements alike, including elements inside groups. Editing a linked text's own type, font, size, weight, colour, spacing, leading, align or case unlinks it first, so a hand tweak is never silently overwritten later. A link also clears a value the style does not set, instead of leaving the text's old one in place, which is why linking a 48px text to Body takes it to 32px.
+
+Free text had no case property, so a style's case could not reach it. It has one now: upper, lower and title work on free text too, on the plain text, in lists and on a curved path, and the auto-fit measurer measures the cased text.
+
+- New `src/lib/text-styles.ts`: the four style ids, the defaults, the link props, and `updateTextStyle` with the push to linked text.
+- `src/lib/design.ts` and `src/lib/elements.ts`: `Style.textStyles`, and a `textStyle` link on both style types. `src/lib/element-style.ts` and the free-text toolbar unlink on a governed edit.
+- `src/components/studio/panels/StylePanel.tsx`: a Text styles section with a row per style, showing the name in its own font, expanding to font, size, weight, colour, letter spacing, line height, align and case.
+- `src/components/studio/CanvasEditor.tsx`: a Text style select at the top of the template-text style popover and in the free-text Font popover.
+- `src/components/ElementNode.tsx`: free text renders its case, including on a curve.
+- `src/lib/text-fit.ts`: the fit measurer takes the text transform, so it measures the cased text.
+- New `tests/text-styles.spec.ts` (6 tests): the defaults, the link props, the push to linked template and free text, editing H1 in the Style panel moving a linked headline, a free text linked to Body taking its size and following its font, and a hand edit unlinking a text so the style stops pushing.
+
+Verification: `tsc` clean, lint clean, `pnpm build` clean, all 6 new tests pass, and the full suite passes (175 tests, including the 126 visual baselines unchanged).
 
 Text now fits its box and breaks the way the user asks. Auto-fit, balanced and pretty line breaks, hyphenation, and bulleted and numbered lists all live in one Text layout control: a popover on the free-text toolbar, and a section in the template-text style popover.
 

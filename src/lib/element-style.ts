@@ -1,5 +1,6 @@
 import type { ElementStyle } from "./design"
 import { useStudio } from "./store"
+import { TEXT_STYLE_KEYS } from "./text-styles"
 
 /** Neutral values: setting one of these removes the property instead. */
 const NEUTRAL: Partial<Record<keyof ElementStyle, unknown>> = { size: 1, opacity: 1, rotate: 0, tracking: 0 }
@@ -13,6 +14,8 @@ export function setElementStyle(k: string, patch: Partial<ElementStyle> | null, 
       return
     }
     const next: Record<string, unknown> = { ...d.overrides[k], ...patch }
+    // Editing a property a linked text style governs unlinks the text, so a hand tweak is never overwritten later. Linking sets textStyle in the same patch, so it is not unlinked.
+    if (patch.textStyle === undefined && TEXT_STYLE_KEYS.some((key) => key in patch)) delete next.textStyle
     for (const [key, v] of Object.entries(next)) {
       if (v === undefined || v === "" || v === false || NEUTRAL[key as keyof ElementStyle] === v) delete next[key]
     }

@@ -2,11 +2,12 @@
 
 import { ArrowLeftRight, Image as ImageIcon, RotateCcw, Shuffle, Sparkles } from "lucide-react"
 import { useMemo, useState } from "react"
-import { BASE_STYLE, PALETTES, type Background, type Glow, type Style, type Texture } from "@/lib/design"
-import { FONT_CATEGORIES, FONTS, getFont, previewFamily, previewFont, type FontDef } from "@/lib/fonts"
+import { BASE_STYLE, PALETTES, type Background, type Glow, type Style, type TextStyleDef, type TextStyleId, type Texture } from "@/lib/design"
+import { FONT_CATEGORIES, FONTS, fontStack, getFont, previewFamily, previewFont, type FontDef } from "@/lib/fonts"
 import { useFontLibrary } from "@/lib/font-library"
 import { paletteFromImage } from "@/lib/palette"
 import { useCurrent, useStudio } from "@/lib/store"
+import { TEXT_STYLE_IDS, TEXT_STYLE_NAMES, textStyles, updateTextStyle } from "@/lib/text-styles"
 import { toast } from "@/lib/toast"
 import { getTemplate } from "@/templates/registry"
 import { FontUpload, GoogleFontsBrowser } from "../font-ui"
@@ -115,6 +116,10 @@ export function StylePanel() {
   const template = getTemplate(design.templateId)
   const swatches = [s.accent, s.accent2, s.paper, s.ink]
   const [extracting, setExtracting] = useState(false)
+  const [editingStyle, setEditingStyle] = useState<TextStyleId | null>(null)
+  const textStyleDefs = textStyles(s)
+  const setTextStyle = (id: TextStyleId, patch: Partial<TextStyleDef>, key: string) =>
+    update((d) => updateTextStyle(d, id, patch), `ts:${id}:${key}`)
   const photoSrc = design.content.photo.src
 
   const fromPhoto = async () => {
@@ -262,6 +267,124 @@ export function StylePanel() {
             onChange={(v) => set("tr", { tracking: v })}
           />
           <Toggle label="Uppercase headings" checked={s.uppercase} onChange={(v) => set("up", { uppercase: v })} />
+        </Section>
+
+        <Section title="Text styles">
+          <div className="grid gap-2">
+            {TEXT_STYLE_IDS.map((id) => {
+              const def = textStyleDefs[id]
+              const open = editingStyle === id
+              const weights = getFont(def.font || s.headingFont).weights.filter((w) => w >= 300)
+              return (
+                <div key={id} className="rounded-[14px] bg-card-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingStyle(open ? null : id)}
+                    aria-expanded={open}
+                    className="press flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left"
+                  >
+                    <span
+                      className="truncate text-[18px] leading-none"
+                      style={{
+                        fontFamily: fontStack(def.font || s.bodyFont),
+                        fontWeight: def.weight ?? 500,
+                        color: def.color ?? s.ink,
+                        letterSpacing: def.tracking != null ? `${def.tracking}em` : undefined,
+                        lineHeight: def.leading,
+                      }}
+                    >
+                      {TEXT_STYLE_NAMES[id]}
+                    </span>
+                    <span className="shrink-0 font-mono text-[12px] text-fg-2">
+                      {getFont(def.font || s.bodyFont).family} · {Math.round((def.size ?? 1) * 100)}%
+                    </span>
+                  </button>
+                  {open && (
+                    <div className="grid gap-3 border-t border-line px-3 py-3">
+                      <FontSelect label="Font" value={def.font ?? ""} onChange={(font) => setTextStyle(id, { font }, "font")} extra={[{ value: "", label: "Design font" }]} />
+                      <Slider
+                        label="Size"
+                        value={def.size ?? 1}
+                        min={0.5}
+                        max={3}
+                        step={0.05}
+                        defaultValue={1}
+                        format={(v) => `${Math.round(v * 100)}%`}
+                        onChange={(size) => setTextStyle(id, { size }, "size")}
+                      />
+                      <div>
+                        <Label>Weight</Label>
+                        <div className="flex flex-wrap gap-1">
+                          {[undefined, ...weights].map((w) => (
+                            <button
+                              key={String(w)}
+                              type="button"
+                              onClick={() => setTextStyle(id, { weight: w }, "weight")}
+                              className={cx(
+                                "press h-8 min-w-10 rounded-[11px] px-2 font-mono text-[12px] transition-colors",
+                                (def.weight ?? undefined) === w ? "bg-fg text-bg" : "bg-card text-fg-2 hover:text-fg",
+                              )}
+                            >
+                              {w ?? "Auto"}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <ColorField label="Colour" value={def.color ?? s.ink} swatches={swatches} onChange={(color) => setTextStyle(id, { color }, "color")} />
+                      {def.color && (
+                        <button type="button" className="press -mt-1 w-fit text-[13px] text-fg-2 underline" onClick={() => setTextStyle(id, { color: undefined }, "color")}>
+                          Use the text&apos;s own colour
+                        </button>
+                      )}
+                      <Slider
+                        label="Letter spacing"
+                        value={def.tracking ?? 0}
+                        min={-0.05}
+                        max={0.1}
+                        step={0.005}
+                        defaultValue={0}
+                        format={(v) => `${v.toFixed(3)}em`}
+                        onChange={(tracking) => setTextStyle(id, { tracking }, "tracking")}
+                      />
+                      <Slider
+                        label="Line height"
+                        value={def.leading ?? 1.4}
+                        min={0.8}
+                        max={2}
+                        step={0.05}
+                        defaultValue={1.4}
+                        format={(v) => `${v.toFixed(2)}`}
+                        onChange={(leading) => setTextStyle(id, { leading }, "leading")}
+                      />
+                      <Segmented<"left" | "center" | "right" | null>
+                        label="Align"
+                        value={def.align ?? null}
+                        onChange={(v) => setTextStyle(id, { align: v ?? undefined }, "align")}
+                        options={[
+                          { value: null, label: "As written" },
+                          { value: "left", label: "Left" },
+                          { value: "center", label: "Centre" },
+                          { value: "right", label: "Right" },
+                        ]}
+                      />
+                      <Segmented<"upper" | "title" | "lower" | null>
+                        label="Case"
+                        value={def.case && def.case !== "none" ? def.case : null}
+                        onChange={(v) => setTextStyle(id, { case: v ?? undefined }, "case")}
+                        options={[
+                          { value: null, label: "As written" },
+                          { value: "upper", label: "Upper" },
+                          { value: "title", label: "Title" },
+                          { value: "lower", label: "Lower" },
+                        ]}
+                      />
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+          <p className="text-[13px] leading-snug text-fg-2">Link a text to a style from its font menu. Editing a style here updates every text linked to it.</p>
         </Section>
 
         <Section title="Background">

@@ -54,7 +54,7 @@ import {
 } from "lucide-react"
 import { MousePointerClick } from "lucide-react"
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import type { ElementStyle } from "@/lib/design"
+import type { ElementStyle, TextStyleId } from "@/lib/design"
 import { setElementStyle } from "@/lib/element-style"
 import {
   alignElements,
@@ -84,6 +84,7 @@ import { getPath, pathLabel, setPath, useEditor } from "@/lib/editor"
 import { ensureFont, getFont } from "@/lib/fonts"
 import { useCurrent, useStudio } from "@/lib/store"
 import { hasTextEffect } from "@/lib/text-effects"
+import { TEXT_STYLE_IDS, TEXT_STYLE_NAMES, TEXT_STYLE_KEYS, freeLinkProps, templateLinkProps, textStyles } from "@/lib/text-styles"
 import { toast } from "@/lib/toast"
 import type { EditHooks } from "@/templates/kit"
 import { FontSelect } from "./panels/StylePanel"
@@ -721,8 +722,12 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
       useStudio.getState().update((d) => {
         d.elements = updateElement(d.elements, id, (e) => ({ ...e, ...patch }))
       }, label)
-    const setElStyle = (patch: Partial<FreeElementStyle>, label: string) =>
-      setElField({ style: { ...el.style, ...patch } }, label)
+    const setElStyle = (patch: Partial<FreeElementStyle>, label: string) => {
+      const style = { ...el.style, ...patch }
+      // Editing a property a linked text style governs unlinks the element, so a hand tweak is never overwritten later.
+      if (patch.textStyle === undefined && TEXT_STYLE_KEYS.some((key) => key in patch)) delete style.textStyle
+      setElField({ style }, label)
+    }
     const s = el.style ?? {}
     // Blend, blur, shadow, outline, gradient and glass, at a glance.
     const hasEffects = !!(s.blend || s.blur || s.shadow || s.outline || s.gradient || s.glass)
@@ -1204,6 +1209,19 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
         </Popover>
         <Popover open={pop === "font"} onClose={closePop("font")} anchor={fontBtn} width={320} title="Font">
           <div className="grid gap-4 p-3.5">
+            <Select
+              label="Text style"
+              value={s.textStyle ?? ""}
+              options={[
+                { value: "", label: "None" },
+                ...TEXT_STYLE_IDS.map((id) => ({ value: id, label: TEXT_STYLE_NAMES[id] })),
+              ]}
+              onChange={(v) => {
+                const id = v as TextStyleId | ""
+                if (!id) return setElStyle({ textStyle: undefined }, `el-ts:${id}`)
+                setElStyle(freeLinkProps(textStyles(design.style)[id]), `el-ts:${id}`)
+              }}
+            />
             <div onPointerDown={(e) => e.stopPropagation()}>
             <FontSelect value={s.font ?? ""} onChange={(font) => setElStyle({ font: font || undefined }, `el-font:${id}`)} extra={[{ value: "", label: "Design font" }]} width={280} label="Text font" />
             </div>
@@ -1424,6 +1442,19 @@ export function ElementStylePanel({ k, text }: { k: string; text: boolean }) {
     <div className="grid gap-4 p-3.5">
       {text && (
         <>
+          <Select
+            label="Text style"
+            value={o.textStyle ?? ""}
+            options={[
+              { value: "", label: "None" },
+              ...TEXT_STYLE_IDS.map((id) => ({ value: id, label: TEXT_STYLE_NAMES[id] })),
+            ]}
+            onChange={(v) => {
+              const id = v as TextStyleId | ""
+              if (!id) return set({ textStyle: undefined })
+              set(templateLinkProps(textStyles(s)[id]))
+            }}
+          />
           <FontSelect label="Font" value={o.font ?? ""} onChange={(font) => set({ font })} extra={[{ value: "", label: "Design font" }]} />
           <VariableAxesControls fontId={o.font || s.headingFont} value={o.variation} onChange={(variation) => set({ variation })} />
           <OpenTypeControls value={o.otf} onChange={(otf) => set({ otf })} />

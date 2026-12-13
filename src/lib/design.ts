@@ -103,6 +103,32 @@ export type Style = {
   photoRing: boolean
   /** macOS-style continuous corners on every rounded box. */
   squircle: boolean
+  /** The four shared text styles, H1, H2, body and caption. Absent until one is edited or a text is linked to it. */
+  textStyles?: Record<TextStyleId, TextStyleDef>
+}
+
+/** The four text styles every design shares. */
+export type TextStyleId = "h1" | "h2" | "body" | "caption"
+
+/** A shared text style: the type a piece of text should be, defined once and reused everywhere it is linked. */
+export type TextStyleDef = {
+  id: TextStyleId
+  name: string
+  font?: string
+  /** Multiplies the template size; for free text, 32px times this. */
+  size?: number
+  weight?: number
+  color?: string
+  /** Letter spacing in em. */
+  tracking?: number
+  /** Line height as a multiple of the font size. */
+  leading?: number
+  align?: "left" | "center" | "right"
+  case?: "none" | "upper" | "lower" | "title"
+  /** Variable font axes the user picked, e.g. { opsz: 48 }. */
+  variation?: Record<string, number>
+  /** OpenType features the user picked. */
+  otf?: OpenTypeFeatures
 }
 
 /** Per-element style, set from the canvas. Every field is optional; unset means "as the template". */
@@ -134,6 +160,8 @@ export type ElementStyle = {
   otf?: OpenTypeFeatures
   /** Auto-fit, line breaks, hyphenation and lists. Fit is for free text only. */
   layout?: TextLayout
+  /** The shared text style this text follows, if any. Editing a governed property unlinks it. */
+  textStyle?: TextStyleId
 }
 
 export type Design = {

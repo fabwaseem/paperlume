@@ -74,7 +74,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 - Curved text along a path, outlined text, a 3D/extrude effect, gradient fill, text masked with an image. (done 2026-12-13)
 - Upload your own fonts (stored locally), the full Google Fonts library, variable font axes, OpenType features (ligatures, small caps, tabular numbers). (done 2026-12-13)
 - Auto-fit text into its box, balanced line breaks, hyphenation control, bulleted and numbered lists. (done 2026-12-13)
-- Text styles (H1, H2, body, caption) shared across a design.
+- Text styles (H1, H2, body, caption) shared across a design. (done 2026-12-13)
 
 **Images**
 - Background removal in the browser (WebGPU, ONNX model, no server).

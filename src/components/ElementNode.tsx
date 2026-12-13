@@ -5,7 +5,7 @@ import type { Design, Photo as PhotoData } from "@/lib/design"
 import { elementBoxShadow, elementFill, elementName, maskRadius, resolvePhoto, resolveText, type CanvasElement } from "@/lib/elements"
 import { fontStack, otfSettings, variationSettings } from "@/lib/fonts"
 import { Icon } from "@/lib/icons"
-import { pathLabel, useEditor } from "@/lib/editor"
+import { applyCase, pathLabel, useEditor } from "@/lib/editor"
 import { curvePath, gradientVector, textFillCss } from "@/lib/text-effects"
 import { fitScale, layoutCss } from "@/lib/text-fit"
 import { PlaceholderArt, QR, TextList, type EditHooks } from "@/templates/kit"
@@ -183,6 +183,7 @@ function CurvedText({ el, value }: { el: CanvasElement; value: string }) {
     fontFeatureSettings: otfSettings(s.otf),
     fontStyle: s.italic ? ("italic" as const) : undefined,
     letterSpacing: s.tracking != null ? s.tracking * size : undefined,
+    textTransform: s.case === "upper" ? ("uppercase" as const) : s.case === "lower" ? ("lowercase" as const) : s.case === "none" ? ("none" as const) : undefined,
   }
   const fill = effect.mask ? `url(#${maskId})` : effect.gradient ? `url(#${gradId})` : (s.color ?? "var(--ink)")
   return (
@@ -223,6 +224,8 @@ function ElementText({ el, design, edit }: { el: CanvasElement; design: Design; 
   const value = resolveText(el, design)
   const key = el.binding ?? `el:${el.id}`
   const s = el.style ?? {}
+  // Title case is applied to the text itself; upper and lower go through CSS.
+  const display = applyCase(value, s.case)
   // Auto-fit measures the text in a hidden div with the same width and
   // styles, then scales the font so it fills the box without overflowing.
   // The measurement runs from the ref callback, so it re-runs whenever
@@ -240,7 +243,7 @@ function ElementText({ el, design, edit }: { el: CanvasElement; design: Design; 
         !fitMode || hasCurve
           ? 1
           : fitScale(
-              value,
+              display,
               el.w,
               el.h,
               {
@@ -250,12 +253,13 @@ function ElementText({ el, design, edit }: { el: CanvasElement; design: Design; 
                 letterSpacing: s.tracking != null ? `${s.tracking}em` : undefined,
                 lineHeight: s.leading,
                 fontStyle: s.italic ? "italic" : undefined,
+                textTransform: s.case === "upper" ? "uppercase" : s.case === "lower" ? "lowercase" : s.case === "none" ? "none" : undefined,
               },
               fitMode,
             ),
       )
     },
-    [fitMode, hasCurve, value, el.w, el.h, baseSize, s.font, s.weight, s.tracking, s.leading, s.italic, design.style.bodyFont],
+    [fitMode, hasCurve, display, el.w, el.h, baseSize, s.font, s.weight, s.tracking, s.leading, s.italic, s.case, design.style.bodyFont],
   )
   const css: CSSProperties = {
     whiteSpace: "pre-line",
@@ -272,22 +276,25 @@ function ElementText({ el, design, edit }: { el: CanvasElement; design: Design; 
     lineHeight: s.leading,
     letterSpacing: s.tracking != null ? `${s.tracking}em` : undefined,
     fontStyle: s.italic ? "italic" : undefined,
+    textTransform: s.case === "upper" ? "uppercase" : s.case === "lower" ? "lowercase" : s.case === "none" ? "none" : undefined,
     textDecoration: s.underline ? "underline" : undefined,
     backgroundColor: s.highlight,
     ...textFillCss(s.effect, s.color),
     ...layoutCss(s.layout),
   }
-  // The DOM owns the text while it is being typed into; React only writes
-  // it when the value changes from elsewhere, so the caret never jumps.
-  useLayoutEffect(() => {
-    const node = ref.current
-    if (node && node.innerText !== value && document.activeElement !== node) node.textContent = value
-  })
   // A curved line is drawn on an SVG path, which cannot be typed into:
   // double-click (or Enter on the focused path) swaps it for the plain
   // editable text, and blurring swaps it back. A single click still
   // selects and drags, as for any element.
   const [editing, setEditing] = useState(false)
+  // The DOM owns the text while it is being typed into; React only writes
+  // it when the value changes from elsewhere, so the caret never jumps.
+  // While editing the raw text shows; otherwise the cased text shows.
+  const shown = editing ? value : display
+  useLayoutEffect(() => {
+    const node = ref.current
+    if (node && node.innerText !== shown && document.activeElement !== node) node.textContent = shown
+  })
   const curved = !!s.effect?.curve && !editing
   // A list shows as a list until it is edited, the same swap as a curve.
   const listed = !!s.layout?.list && !editing && !curved
@@ -310,16 +317,16 @@ function ElementText({ el, design, edit }: { el: CanvasElement; design: Design; 
     if (curved) {
       return (
         <div data-k={key} style={{ width: "100%", height: "100%" }}>
-          <CurvedText el={el} value={value} />
+          <CurvedText el={el} value={display} />
         </div>
       )
     }
     if (listed && s.layout?.list) {
-      return <TextList k={key} style={css} value={value} list={s.layout.list} />
+      return <TextList k={key} style={css} value={display} list={s.layout.list} />
     }
     return (
       <div ref={measureRef} data-k={key} style={css}>
-        {value}
+        {display}
       </div>
     )
   }
@@ -339,12 +346,12 @@ function ElementText({ el, design, edit }: { el: CanvasElement; design: Design; 
           }
         }}
       >
-        <CurvedText el={el} value={value} />
+        <CurvedText el={el} value={display} />
       </div>
     )
   }
   if (listed && s.layout?.list) {
-    return <TextList k={key} style={css} value={value} list={s.layout.list} {...listProps} />
+    return <TextList k={key} style={css} value={display} list={s.layout.list} {...listProps} />
   }
   const write = (v: string) => {
     if (el.binding) edit.onText(el.binding, v)

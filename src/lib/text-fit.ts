@@ -42,6 +42,7 @@ export type FitMeasure = {
   letterSpacing?: string
   lineHeight?: number | string
   fontStyle?: string
+  textTransform?: string
 }
 
 let measurer: HTMLDivElement | null = null
@@ -71,6 +72,7 @@ export function fitScale(text: string, width: number, height: number, font: FitM
   el.style.letterSpacing = font.letterSpacing ?? ""
   el.style.lineHeight = font.lineHeight != null ? String(font.lineHeight) : ""
   el.style.fontStyle = font.fontStyle ?? ""
+  el.style.textTransform = font.textTransform ?? ""
   el.textContent = text
   const fits = () => el.scrollHeight <= height + 0.5 && el.scrollWidth <= width + 0.5
   const [lo, hi] = mode === "shrink" ? [0.5, 1] : mode === "grow" ? [1, 1.5] : [0.5, 1.5]
