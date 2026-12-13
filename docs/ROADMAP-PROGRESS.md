@@ -3,6 +3,18 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-13 — Stage 3, Feature 11: Apply my brand + brand lock
+
+One click puts the active kit on the design: the "Apply my brand" button in the Brand panel sets the style colours and fonts from the kit, points linked text styles at the kit fonts, and puts the kit name and primary logo on the design (or the monogram when there is no logo). A brand lock toggle on the kit keeps the design on-brand afterwards: the style panel refuses off-brand colours and fonts with a note, the reset-to-template-style button refuses while locked, and switching templates re-applies the brand right after the restyle. The apply and lock checks live in the brand store next to the kit itself.
+
+- `src/lib/brands.ts`: the kit's `locked` flag, the `applyBrand` action, and the `lockedKit` / `brandAllowsStylePatch` / `brandAllowsTextStyle` checks.
+- `src/components/studio/panels/BrandPanel.tsx`: the "Apply my brand" button and the brand lock toggle.
+- `src/components/studio/panels/StylePanel.tsx`: the guards on colour, font and text-style changes and the reset button, plus the lock note.
+- `src/components/studio/panels/TemplatesPanel.tsx`: re-applying the brand after a restyling template switch while locked.
+- New `tests/brand-apply.spec.ts` (3 tests): apply restyles the design and sets the logo, the lock blocks off-brand colours and fonts and keeps the brand on a template switch, apply without a logo shows the monogram.
+
+Verification: `tsc` clean, lint clean, `pnpm build` clean, all 3 new tests pass, and the full suite passes (218 tests, including the 126 visual baselines unchanged).
+
 ## 2026-12-13 — Stage 3, Feature 10: Multiple brand kits
 
 A brand now lives in a kit of its own: logos, colours, fonts, voice notes and handles, kept in this browser. A Brand tab (last in the tab order, so the other tabs keep their numbers) lists the kits, creates one from the current design's colours and fonts, renames and deletes them, and edits the active one. Logos upload as SVG (staying vector) or photos (kept small); the first logo is the primary one, and "Use logo colours" pulls a palette out of it. Colours, fonts, voice notes and handles (website, email, phone, Instagram, X, YouTube) all edit in place and survive a reload.

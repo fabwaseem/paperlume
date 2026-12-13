@@ -2,6 +2,7 @@
 
 import { ArrowLeftRight, Image as ImageIcon, RotateCcw, Shuffle, Sparkles } from "lucide-react"
 import { useMemo, useState } from "react"
+import { brandAllowsStylePatch, brandAllowsTextStyle, lockedKit, useActiveKit } from "@/lib/brands"
 import { BASE_STYLE, PALETTES, type Background, type Glow, type Style, type TextStyleDef, type TextStyleId, type Texture } from "@/lib/design"
 import { FONT_CATEGORIES, FONTS, fontStack, getFont, previewFamily, previewFont, type FontDef } from "@/lib/fonts"
 import { useFontLibrary } from "@/lib/font-library"
@@ -111,15 +112,28 @@ export function StylePanel() {
   const design = useCurrent()
   const update = useStudio((s) => s.update)
   const s = design.style
-  const set = (key: string, patch: Partial<Style>) => update((d) => Object.assign(d.style, patch), key)
+  const activeKit = useActiveKit()
+  const set = (key: string, patch: Partial<Style>) => {
+    // A locked brand kit keeps off-brand colours and fonts out.
+    if (!brandAllowsStylePatch(patch)) {
+      toast("Brand lock is on — that colour or font is not in the kit", { tone: "error" })
+      return
+    }
+    update((d) => Object.assign(d.style, patch), key)
+  }
   const headWeights = getFont(s.headingFont).weights.filter((w) => w >= 300)
   const template = getTemplate(design.templateId)
   const swatches = [s.accent, s.accent2, s.paper, s.ink]
   const [extracting, setExtracting] = useState(false)
   const [editingStyle, setEditingStyle] = useState<TextStyleId | null>(null)
   const textStyleDefs = textStyles(s)
-  const setTextStyle = (id: TextStyleId, patch: Partial<TextStyleDef>, key: string) =>
+  const setTextStyle = (id: TextStyleId, patch: Partial<TextStyleDef>, key: string) => {
+    if (!brandAllowsTextStyle(patch)) {
+      toast("Brand lock is on — that colour or font is not in the kit", { tone: "error" })
+      return
+    }
     update((d) => updateTextStyle(d, id, patch), `ts:${id}:${key}`)
+  }
   const photoSrc = design.content.photo.src
 
   const fromPhoto = async () => {
@@ -141,11 +155,27 @@ export function StylePanel() {
         title="Style"
         sub="Colour, type and finish. Works the same on every template."
         aside={
-          <Button size="icon-sm" variant="ghost" title={`Reset to ${template.name} style`} onClick={() => update((d) => void (d.style = { ...BASE_STYLE, ...template.style }))}>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            title={`Reset to ${template.name} style`}
+            onClick={() => {
+              if (lockedKit()) {
+                toast("Brand lock is on — the template style is off-brand", { tone: "error" })
+                return
+              }
+              update((d) => void (d.style = { ...BASE_STYLE, ...template.style }))
+            }}
+          >
             <RotateCcw size={15} />
           </Button>
         }
       />
+      {activeKit?.locked && (
+        <p className="px-5 pt-3 text-[12.5px] leading-snug text-fg-2">
+          Brand lock is on — colours and fonts follow {activeKit.name}.
+        </p>
+      )}
       <div className="px-5">
         <Section
           title="Colours"

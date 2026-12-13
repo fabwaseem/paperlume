@@ -3,6 +3,7 @@
 import { Check, Search } from "lucide-react"
 import { useMemo, useState } from "react"
 import { BASE_STYLE } from "@/lib/design"
+import { lockedKit, useBrands } from "@/lib/brands"
 import { useCurrent, useStudio } from "@/lib/store"
 import { useVersions } from "@/lib/versions"
 import { KIND_ORDER, TEMPLATES } from "@/templates/registry"
@@ -24,6 +25,12 @@ export function TemplatesPanel() {
     const t = TEMPLATES.find((x) => x.id === id)
     void useVersions.getState().save(design, `Before ${t?.name ?? "switching template"}`, true)
     applyTemplate(id, !keepStyle)
+    // A locked brand kit stays on: a restyle would put the template's own
+    // colours and fonts back, so the brand goes on again right away.
+    if (!keepStyle) {
+      const kit = lockedKit()
+      if (kit) useBrands.getState().applyBrand(kit.id)
+    }
   }
 
   // Previews show your own words in each template's look.
