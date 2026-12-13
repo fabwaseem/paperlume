@@ -14,9 +14,18 @@ export default defineTemplate({
   description: "A formal certificate of completion with a seal and signatures",
   style: { accent: "#b45309", accent2: "#fde68a", paper: "#fffdf7", ink: "#24170b", headingFont: "fraunces", bodyFont: "inter" },
   sections: ["badge", "statement", "greeting"],
-  category: "education",
-  tags: ["certificate", "award", "course", "completion", "print"],
+  category: "bulk",
+  tags: ["certificate", "award", "course", "completion", "print", "bulk"],
   addedAt: "2026-12-13",
+  bulk: {
+    fields: [
+      { path: "greeting.title", label: "Name", sample: "Ayesha Khan" },
+      { path: "badge", label: "Course", sample: "Design Foundations · 2026" },
+      { path: "statement.lead", label: "Achievement", sample: "For completing the twelve-week programme" },
+      { path: "statement.accent", label: "Distinction", sample: "with distinction" },
+      { path: "__name", label: "File name", sample: "ayesha-khan" },
+    ],
+  },
   sampleContent: {
     brand: { name: "Northline Academy", role: "School of design", logo: "" },
     headline: { lead: "Certificate", accent: "of completion" },

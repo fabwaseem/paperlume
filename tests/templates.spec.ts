@@ -44,6 +44,7 @@ test("search matches names, descriptions, tags and categories", () => {
 test("categories list only packs with templates", () => {
   expect(categoriesInUse().map((c) => c.id)).toEqual([
     "general",
+    "bulk",
     "restaurant",
     "real-estate",
     "fitness",

@@ -38,7 +38,10 @@ import wideThumbnail from "./wide/thumbnail"
 import workshop from "./wide/workshop"
 import businessCard from "./card/business-card"
 import certificate from "./card/certificate"
+import eventTicket from "./card/event-ticket"
 import invitation from "./card/invitation"
+import nameBadge from "./card/name-badge"
+import priceTag from "./card/price-tag"
 import stickerSheet from "./card/sticker-sheet"
 import blackFriday from "./flyer/black-friday"
 import christmas from "./flyer/christmas"
@@ -214,6 +217,9 @@ export const TEMPLATES: TemplateDef[] = [
   businessCard,
   invitation,
   certificate,
+  nameBadge,
+  priceTag,
+  eventTicket,
   stickerSheet,
   menu,
   pinterestPin,

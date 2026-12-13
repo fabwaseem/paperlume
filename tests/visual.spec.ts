@@ -6,7 +6,7 @@ import { TEMPLATES, templatesOf } from "@/templates/registry"
 /**
  * Visual regression: every template at every size its kind allows, through
  * the real editor (switch template, switch size, photograph the canvas).
- * 618 combinations in total (each template at the sizes it is built for).
+ * 623 combinations in total (each template at the sizes it is built for).
  *
  * Google Fonts are blocked here on purpose: the sandbox has no route to
  * them, and a baseline made with fallback type must match a run made with
@@ -77,6 +77,6 @@ for (const kind of Object.keys(KINDS) as Kind[]) {
 
 test("the catalogue is fully covered", () => {
   const combos = TEMPLATES.reduce((n, t) => n + templateFormats(t).length, 0)
-  expect(TEMPLATES.length).toBe(164)
-  expect(combos).toBe(618)
+  expect(TEMPLATES.length).toBe(167)
+  expect(combos).toBe(623)
 })

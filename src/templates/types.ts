@@ -29,7 +29,7 @@ export const KINDS: Record<Kind, { label: string; short: string; blurb: string; 
     label: "Cards & invites",
     short: "Cards",
     blurb: "Business cards, invites, certificates, sheets",
-    formats: ["business-card", "business-card-portrait", "invitation-5x7", "a6", "label-address", "label-round", "certificate", "sticker-sheet"],
+    formats: ["business-card", "business-card-portrait", "invitation-5x7", "a6", "label-address", "label-round", "certificate", "sticker-sheet", "name-badge", "price-tag", "event-ticket"],
     defaultFormat: "business-card",
   },
 }
@@ -104,12 +104,19 @@ export type TemplateDef = {
   sampleContent?: Partial<Content>
   /** Height ÷ width range the layout is built for. Defaults to its kind's. */
   aspect?: [number, number]
+  /**
+   * First-class bulk template (Stage 6): the sheet columns one row
+   * fills, in order. The Bulk panel offers a sample sheet with these
+   * headers and maps them straight to their fields.
+   */
+  bulk?: { fields: { path: string; label: string; sample: string }[] }
 }
 
 /** Industry packs and shelves in the picker, in the order they show. */
 export const TEMPLATE_CATEGORIES: { id: string; label: string; blurb: string }[] = [
   { id: "my", label: "My templates", blurb: "Designs you saved as templates" },
   { id: "general", label: "General", blurb: "Everyday layouts" },
+  { id: "bulk", label: "Bulk & print", blurb: "Certificates, badges, tags, tickets: one design, hundreds of rows" },
   { id: "restaurant", label: "Restaurant", blurb: "Menus, specials, cafés" },
   { id: "real-estate", label: "Real estate", blurb: "Listings and open houses" },
   { id: "fitness", label: "Fitness", blurb: "Gyms, classes, trainers" },

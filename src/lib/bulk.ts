@@ -433,6 +433,12 @@ export type BulkMapping = Record<number, string>
  * one column; the first claim wins and the rest stay unmapped for the
  * person to place.
  */
+/** The sample sheet a bulk template hands out: its field labels as headers, one example row. */
+export function sampleSheetCsv(fields: { label: string; sample: string }[]): string {
+  const cell = (v: string) => (/[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v)
+  return `${fields.map((f) => cell(f.label)).join(",")}\n${fields.map((f) => cell(f.sample)).join(",")}\n`
+}
+
 export function autoMap(headers: string[], targets: BulkTarget[] = BULK_TARGETS): BulkMapping {
   const byLabel = new Map(targets.map((t) => [squashKey(t.label), t.id]))
   const known = new Set(targets.map((t) => t.id))

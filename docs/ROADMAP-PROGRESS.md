@@ -3,6 +3,18 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 6, Feature 4: certificates, badges, price tags and tickets as bulk templates
+
+A new Bulk & print shelf in the template picker holds the four designs people make by the hundred. The certificate moved there from Education and now declares its sheet columns; three templates are new, each at its real print size: a name badge (90 × 60 mm, photo in a circle, pass-type pill, QR check-in), a price tag (70 × 100 mm, photo, offer pill, big price, QR to the product page) and an event ticket (210 × 90 mm with a tear-off stub carrying the seat and QR entry). Every bulk template declares the columns one row fills, in order, with an example value each. The Bulk panel offers a sample sheet for the current template, a CSV with exactly those headers, and when a sheet comes in, columns matching the template's own labels map straight to their fields before the usual header spellings run. The catalogue is now 167 templates at 623 sizes.
+
+- `src/lib/formats.ts`: name-badge, price-tag and event-ticket print sizes; `src/templates/types.ts`: the card kind gains them, `TemplateDef.bulk` declares a template's sheet columns, and the bulk category joins the picker shelves.
+- `src/templates/card/name-badge`, `price-tag`, `event-ticket`: new tree templates with bulk fields and sample words; `certificate` gains bulk fields and moves to the bulk shelf.
+- `src/lib/bulk.ts`: `sampleSheetCsv`. `src/components/studio/panels/BulkPanel.tsx`: the sample-sheet download and template-first mapping; row counts now say "1 row", not "1 rows".
+- Five new visual baselines, inspected by eye; catalogue counts updated in `tests/visual.spec.ts`, the category list in `tests/templates.spec.ts`, and the template-list scroll walk in `tests/perf.spec.ts`.
+- `tests/bulk-templates.spec.ts`: 4 tests. The shelf's contents and field validity, the new sizes, the sample sheet round trip, and a UI round trip: pick the badge from the Bulk & print shelf, download its sample sheet, feed it back, every column on its field.
+
+Verification: type check clean, lint clean, production build clean, targeted specs green, full suite green (349 tests, including the 623 visual baselines). The first full run caught the price tag's QR label sitting 36 units past the page edge; the box was pulled inside, the card baselines regenerated and inspected, and the suite rerun green.
+
 ## 2026-12-14 — Stage 6, Feature 3: variables in text and conditional sections
 
 Write {name} anywhere in a design's words and each bulk row fills it from the column of that name, mapped or not; {date}, {today} and {row} are built in, and a column of the same name wins over a built-in. Conditional sections show what a row earns: {#if vip}VIP lounge{#else}General entry{/if}, nestable, with a plain no (empty, false, no, 0, off) counting as not filled. A variable with no column stays as written, so a typo shows in the preview instead of vanishing, and the panel lists every variable the design uses with the column it reads or a "not in your sheet" warning. A mapped column can also hide what it fills when its cell is empty: the bound elements and their whole section switch off for that row.

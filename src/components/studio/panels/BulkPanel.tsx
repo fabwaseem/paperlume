@@ -12,6 +12,7 @@ import {
   parseCsv,
   parseXlsx,
   prepareSheetImages,
+  sampleSheetCsv,
   type BulkMapping,
   type ImageProblem,
   type SheetData,
@@ -23,6 +24,7 @@ import { imageToDataUrl } from "@/lib/images"
 import { BUILT_IN_VARIABLES, designVariables, rowValues, squashKey } from "@/lib/variables"
 import { useCurrent, useStudio } from "@/lib/store"
 import { toast } from "@/lib/toast"
+import { getTemplate } from "@/templates/registry"
 import { withOffscreen } from "../offscreen"
 import { Thumb } from "../Thumb"
 import { Button, cx, fieldCls, Label, NumberField, Section, Segmented, Select, PanelHeader, Toggle } from "../ui"
@@ -113,9 +115,19 @@ export function BulkPanel() {
 
   const take = (data: SheetData) => {
     setSheet(data)
-    setMapping(autoMap(data.headers))
+    // A bulk template's own columns map first, by their exact labels;
+    // everything else falls to the usual header spellings.
+    const start = autoMap(data.headers)
+    const fields = getTemplate(design.templateId).bulk?.fields
+    if (fields) {
+      data.headers.forEach((header, i) => {
+        const field = fields.find((f) => squashKey(f.label) === squashKey(header))
+        if (field) start[i] = field.path
+      })
+    }
+    setMapping(start)
     setHideWhenEmpty([])
-    toast(`${data.rows.length} rows from ${data.source}. Columns mapped where the headers gave them away.`, { tone: "success" })
+    toast(`${data.rows.length} ${data.rows.length === 1 ? "row" : "rows"} from ${data.source}. Columns mapped where the headers gave them away.`, { tone: "success" })
   }
 
   const fail = (e: unknown) => toast(e instanceof Error ? e.message : "That sheet could not be read.", { tone: "error", duration: 8000 })
@@ -224,7 +236,7 @@ export function BulkPanel() {
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13.5px] font-[750]">{sheet.source}</span>
               <span className="block text-[12px] text-fg-3">
-                {sheet.rows.length} rows · {sheet.headers.length} columns
+                {sheet.rows.length} {sheet.rows.length === 1 ? "row" : "rows"} · {sheet.headers.length} columns
               </span>
             </span>
             <Button size="icon-sm" variant="ghost" onClick={clear} aria-label="Remove sheet" title="Remove sheet">
@@ -338,6 +350,21 @@ export function BulkPanel() {
                 >
                   Try sample data
                 </Button>
+                {getTemplate(design.templateId).bulk && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      const template = getTemplate(design.templateId)
+                      download(
+                        new Blob([sampleSheetCsv(template.bulk!.fields)], { type: "text/csv" }),
+                        `${template.id}-sample-sheet.csv`,
+                      )
+                    }}
+                  >
+                    <Download className="size-3.5" aria-hidden /> Sample sheet for this template
+                  </Button>
+                )}
               </div>
             )}
           </>
