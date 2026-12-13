@@ -87,7 +87,7 @@ test("apply my brand restyles the design and sets the logo", async ({ page }) =>
 
   // The style follows the kit, and the logo sits in the template's logo slot.
   await page.getByRole("navigation", { name: "Panels" }).getByRole("button", { name: "Style", exact: true }).click()
-  await expect(page.getByRole("button", { name: "#e11d74" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "#e11d74", exact: true })).toBeVisible()
   const logo = canvas(page).locator("img[width]")
   await expect(logo).toBeVisible()
   await expect(logo).toHaveAttribute("src", /^data:image\//)
@@ -104,11 +104,11 @@ test("brand lock blocks off-brand colours and fonts, and keeps the brand on a te
   // An off-brand colour is refused, and the kit colour stays.
   await page.getByRole("navigation", { name: "Panels" }).getByRole("button", { name: "Style", exact: true }).click()
   await expect(page.getByText("Brand lock is on — colours and fonts follow Acme.")).toBeVisible()
-  await page.getByRole("button", { name: "#e11d74" }).click()
+  await page.getByRole("button", { name: "#e11d74", exact: true }).click()
   await page.getByLabel("Hex colour").fill("#000000")
   await page.keyboard.press("Escape")
   await expect(page.getByText("Brand lock is on — that colour or font is not in the kit")).toBeVisible()
-  await expect(page.getByRole("button", { name: "#e11d74" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "#e11d74", exact: true })).toBeVisible()
 
   // An off-brand font is refused too.
   const headings = page.getByRole("button", { name: "Headings", exact: true })
@@ -123,7 +123,7 @@ test("brand lock blocks off-brand colours and fonts, and keeps the brand on a te
   await page.getByRole("navigation", { name: "Panels" }).getByRole("button", { name: "Templates", exact: true }).click()
   await page.locator("aside").getByRole("button", { name: /^Bento/ }).first().click()
   await page.getByRole("navigation", { name: "Panels" }).getByRole("button", { name: "Style", exact: true }).click()
-  await expect(page.getByRole("button", { name: "#e11d74" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "#e11d74", exact: true })).toBeVisible()
 })
 
 test("apply my brand without a logo shows the monogram", async ({ page }) => {

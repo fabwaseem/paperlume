@@ -13,6 +13,7 @@ import { toast } from "@/lib/toast"
 import { getTemplate } from "@/templates/registry"
 import { FontUpload, GoogleFontsBrowser } from "../font-ui"
 import { Button, ColorField, cx, Eyebrow, Label, PanelHeader, Section, Segmented, Select, Slider, Toggle } from "../ui"
+import { ColourTools } from "./ColourTools"
 
 const PAIRINGS = [
   { name: "Modern", heading: "urbanist", body: "urbanist" },
@@ -228,6 +229,8 @@ export function StylePanel() {
             <ColorField label="Ink" value={s.ink} swatches={swatches} onChange={(v) => set("ink", { ink: v })} />
           </div>
         </Section>
+
+        <ColourTools style={s} onApply={(patch, key) => set(key, patch)} />
 
         <Section title="Typography">
           <div>

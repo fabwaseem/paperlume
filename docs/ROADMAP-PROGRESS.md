@@ -3,6 +3,19 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-13 — Stage 3, Feature 12: Colour tools
+
+A "Colour tools" section in the Style panel, built from the accent. Harmonies (complementary, triadic, analogous, split, mono) show as swatches; picking one sets the accent, and "Use these colours" puts the first two on accent and second accent. Contrast rows show the WCAG ratio for text on paper and accent on paper with an AA/AAA verdict, and a "Fix contrast" button nudges a failing colour until it passes AA. Palettes import three ways: paste a Coolors link, CSS, or a list of hex colours, or upload an Adobe .ase file (RGB, CMYK and gray swatches read; LAB swatches are skipped). The eyedropper already lived in the colour picker (the browser's EyeDropper API) and is covered by a test now. Every change goes through the style panel's apply, so the brand lock still keeps off-brand colours out.
+
+- New `src/lib/colour-tools.ts`: hex/RGB/HSL helpers, harmony sets, WCAG ratio and verdict, the contrast fix, and the palette parsers for text and .ase.
+- New `src/components/studio/panels/ColourTools.tsx`: the section (harmonies, contrast rows, palette import).
+- `src/components/studio/panels/StylePanel.tsx`: the section wired in after Colours.
+- New `tests/colour-tools.spec.ts` (5 tests): harmonies restyle the design, a failing contrast pair is fixed to pass AA, Coolors import, CSS and .ase import, and the eyedropper is offered in the picker.
+- New `tests/fixtures/palette.ase`: a three-colour Adobe swatch file for the import test.
+- `tests/brand-apply.spec.ts`: the accent assertions now match exactly, because the new harmony swatches share the same hex names. The harmony picker is a dropdown, not a five-way segmented control, after the segmented version overflowed the panel on desktop and phone widths.
+
+Verification: `tsc` clean, lint clean, `pnpm build` clean, all 5 new tests pass, and the full suite passes (223 tests, including the 126 visual baselines unchanged).
+
 ## 2026-12-13 — Stage 3, Feature 11: Apply my brand + brand lock
 
 One click puts the active kit on the design: the "Apply my brand" button in the Brand panel sets the style colours and fonts from the kit, points linked text styles at the kit fonts, and puts the kit name and primary logo on the design (or the monogram when there is no logo). A brand lock toggle on the kit keeps the design on-brand afterwards: the style panel refuses off-brand colours and fonts with a note, the reset-to-template-style button refuses while locked, and switching templates re-applies the brand right after the restyle. The apply and lock checks live in the brand store next to the kit itself.
