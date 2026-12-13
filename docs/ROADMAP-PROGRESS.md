@@ -3,7 +3,24 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
-## 2026-12-13 — Stage 3, Feature 4: Text styles
+## 2026-12-13 — Stage 3, Feature 5: Background removal
+
+A photo's background can now be removed on the device, from the Photo panel or from a free image element's toolbar. Nothing is uploaded.
+
+The model is U2NetP, 4,574,861 bytes, fetched from the public rembg GitHub release (https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx) on first use and cached in IndexedDB, so later uses work offline. It never ships in the repo or the main bundle: onnxruntime-web 1.22.0 is lazy-loaded as its own chunk, and its WASM files load from the jsDelivr CDN. Inference prefers WebGPU and falls back to WASM when WebGPU is unavailable, so a machine without a GPU still gets a cutout, just slower. The Hugging Face copy of the same model was not usable from here (its resolve endpoint answers 401), which is why the release asset is the source.
+
+The model takes a 320x320 RGB image, normalized with the ImageNet mean and std, and returns a 320x320 mask; the mask is resized bilinearly to the photo's own size and applied as the alpha channel, and the result is a PNG data URL. The cutout replaces the photo (and resets its framing, the way an upload does). For a free image element it cuts the element's own photo, or the design photo when the element shows that. When the model cannot be fetched or started, the panel shows the error in plain words and the photo is left untouched.
+
+Verified against the real model, not just the code: in Node, the model loads, takes input "input.1" (1x3x320x320) and returns a 1x1x320x320 mask, and on a photo with a clear subject the mask covers the subject (19% foreground, matching the subject's area) and is empty on a flat colour field. In the browser, a one-off run cut a test subject out end to end: the photo became a PNG, the background corners fully transparent and the subject fully opaque. That run is not in the suite, because it needs the model and the runtime WASM from the network.
+
+- New `src/lib/bg-remove.ts`: the model record, the lazy session with the WebGPU to WASM fallback, the IndexedDB cache, `toModelInput`, `maskToAlpha` and `removeBackground`.
+- `src/lib/db.ts`: `dbGetBytes` and `dbPutBytes`, so binary values can be cached beside the string keys.
+- `src/components/studio/panels/PhotoPanel.tsx`: a Remove background button with the download and cutout stages shown while it runs, and a note that the 4.4 MB model downloads the first time.
+- `src/components/studio/CanvasEditor.tsx`: a Remove background button on the free image element toolbar.
+- New `tests/bg-remove.spec.ts` (4 tests): the input normalization, the mask upscale and clamp, the button being disabled without a photo, and a missing model failing in the open with the photo untouched.
+- `package.json` / `pnpm-lock.yaml`: onnxruntime-web 1.22.0.
+
+Verification: `tsc` clean, lint clean, `pnpm build` clean, all 4 new tests pass, and the full suite passes (179 tests, including the 126 visual baselines unchanged).
 
 H1, H2, body and caption are now shared across a design: define each once in the Style panel, link any text to it from its font menu, and editing the style updates every linked text. A design that never had text styles gets sensible defaults drawn from its own fonts: headings from the heading font (H1 twice the size at weight 800, H2 1.4 times at 700), body and caption from the body font.
 

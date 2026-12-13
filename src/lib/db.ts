@@ -52,6 +52,18 @@ export async function dbPut(key: string, value: string): Promise<void> {
   await request(db.transaction(STORE, "readwrite").objectStore(STORE).put(value, key))
 }
 
+/** The stored bytes for a key, or null when there is none. */
+export async function dbGetBytes(key: string): Promise<ArrayBuffer | null> {
+  const db = await openDb()
+  const value = await request(db.transaction(STORE, "readonly").objectStore(STORE).get(key))
+  return value instanceof ArrayBuffer ? value : null
+}
+
+export async function dbPutBytes(key: string, value: ArrayBuffer): Promise<void> {
+  const db = await openDb()
+  await request(db.transaction(STORE, "readwrite").objectStore(STORE).put(value, key))
+}
+
 export async function dbDelete(key: string): Promise<void> {
   const db = await openDb()
   await request(db.transaction(STORE, "readwrite").objectStore(STORE).delete(key))

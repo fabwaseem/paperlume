@@ -1,7 +1,8 @@
 "use client"
 
-import { Circle, ClipboardPaste, FlipHorizontal, ImageUp, Loader2, RotateCcw, Shuffle, Sparkles, Trash2 } from "lucide-react"
+import { Circle, ClipboardPaste, FlipHorizontal, ImageUp, Loader2, RotateCcw, Scissors, Shuffle, Sparkles, Trash2 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
+import { removeBackground } from "@/lib/bg-remove"
 import { freshPhoto, type Photo, type PhotoShape, type Style } from "@/lib/design"
 import { imageToDataUrl, randomPhoto } from "@/lib/images"
 import { useCurrent, useStudio } from "@/lib/store"
@@ -25,6 +26,7 @@ export function PhotoPanel() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
+  const [cutStage, setCutStage] = useState<string | null>(null)
 
   const set = (key: string, patch: Partial<Photo>) => update((d) => Object.assign(d.content.photo, patch), key)
   const setStyle = (key: string, patch: Partial<Style>) => update((d) => Object.assign(d.style, patch), key)
@@ -65,6 +67,23 @@ export function PhotoPanel() {
     window.addEventListener("paste", onPaste)
     return () => window.removeEventListener("paste", onPaste)
   })
+
+  // Cuts the subject out of the photo, on this device. The first run downloads the cutout model.
+  const removeBg = async () => {
+    if (!p.src || busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      const src = await removeBackground(p.src, (pr) => setCutStage(pr.stage === "model" ? "Downloading the cutout model…" : "Cutting out the subject…"))
+      set("photo.src", { src, x: 50, y: 35, zoom: 1 })
+      toast("Background removed", { tone: "success" })
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn’t remove the background")
+    } finally {
+      setBusy(false)
+      setCutStage(null)
+    }
+  }
 
   return (
     <div>
@@ -140,6 +159,10 @@ export function PhotoPanel() {
             <Trash2 size={15} /> Remove
           </Button>
         </div>
+        <Button className="mt-2 w-full" onClick={() => void removeBg()} disabled={!p.src || busy}>
+          <Scissors size={15} /> {cutStage ?? "Remove background"}
+        </Button>
+        <p className="mt-2 text-[12px] leading-snug text-fg-3">Runs on your device, nothing is uploaded. The 4.4 MB cutout model downloads the first time, then it works offline.</p>
         {error && <p className="mt-2 text-[12.5px] text-red-500">{error}</p>}
         <input
           ref={input}

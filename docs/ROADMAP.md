@@ -77,7 +77,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 - Text styles (H1, H2, body, caption) shared across a design. (done 2026-12-13)
 
 **Images**
-- Background removal in the browser (WebGPU, ONNX model, no server).
+- Background removal in the browser (WebGPU, ONNX model, no server). (done 2026-12-13)
 - Adjustments: curves, levels, HSL, white balance, vignette, sharpen and blur; LUT and preset filters; duotone.
 - Shadows and outlines that follow a cutout, an object eraser, upscaling (local model).
 - Stock photo search through the Unsplash and Pexels APIs (free with attribution).

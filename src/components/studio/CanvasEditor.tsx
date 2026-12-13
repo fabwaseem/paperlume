@@ -39,6 +39,7 @@ import {
   Plus,
   RotateCcw,
   Rows3,
+  Scissors,
   SendToBack,
   Shapes,
   SlidersHorizontal,
@@ -54,6 +55,7 @@ import {
 } from "lucide-react"
 import { MousePointerClick } from "lucide-react"
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { removeBackground } from "@/lib/bg-remove"
 import type { ElementStyle, TextStyleId } from "@/lib/design"
 import { setElementStyle } from "@/lib/element-style"
 import {
@@ -72,6 +74,7 @@ import {
   nudgeElements,
   removeElement,
   reorderElements,
+  resolvePhoto,
   ungroupElement,
   updateElement,
   type AlignEdge,
@@ -386,6 +389,7 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
   const [pop, setPop] = useState<null | "style" | "color" | "more" | "icon" | "emoji" | "shape" | "frame" | "effects" | "constraints" | "textfx" | "font" | "layout">(null)
   const [menu, setMenu] = useState<{ x: number; y: number; key: string } | null>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
+  const [cuttingBg, setCuttingBg] = useState(false)
   useSelectionMark(multi)
 
   /** The selected top-level free elements, in tree order. */
@@ -875,6 +879,28 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
               <Divider />
               <ToolButton label="Crop" onClick={() => setCropping(`el:${id}`)}>
                 <Crop size={15} />
+              </ToolButton>
+              <ToolButton
+                label={cuttingBg ? "Removing background…" : "Remove background"}
+                disabled={cuttingBg || !resolvePhoto(el, design).src}
+                onClick={() => {
+                  const src = resolvePhoto(el, design).src
+                  if (!src || cuttingBg) return
+                  setCuttingBg(true)
+                  void removeBackground(src)
+                    .then((cut) => {
+                      if (el.photo) {
+                        useStudio.getState().update((d) => Object.assign(d.content.photo, { src: cut }), `el-bg:${id}`)
+                      } else {
+                        setElField({ src: cut }, `el-bg:${id}`)
+                      }
+                      toast("Background removed", { tone: "success" })
+                    })
+                    .catch((e: unknown) => toast(e instanceof Error ? e.message : "Couldn’t remove the background", { tone: "error" }))
+                    .finally(() => setCuttingBg(false))
+                }}
+              >
+                <Scissors size={15} />
               </ToolButton>
               <ToolButton ref={frameBtn} label="Frame" onClick={() => !justClosed(frameBtn.current) && setPop(pop === "frame" ? null : "frame")}>
                 <Frame size={15} />
