@@ -3,6 +3,18 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 6, Feature 1: bulk create from a spreadsheet
+
+One design becomes many, one per spreadsheet row. The new Bulk panel takes a CSV or Excel file (dropped, chosen, or pasted as rows), or a Google Sheets link: the link is turned into the sheet's CSV export address and read in the browser, so a sheet shared by link works with no key, no sign-in and no server, and a private sheet refuses in plain words with the fix named. Columns map to the design's own fields (headline, name, course badge, date, QR link, contacts, numbers, a file-name column), auto-mapped where the header gives it away and changeable per column. Every row previews as a thumbnail before anything exports, and the export is one PDF with a page per row at the exact print size, or a ZIP of PNG, JPG or WebP images named from the sheet.
+
+- `src/lib/bulk.ts`: `parseCsv` (delimiter sniffing, quoted fields, any line ending, blank and repeated headers tidied), `parseXlsx` (the workbook unzipped with fflate; first sheet through the workbook relationships; shared strings, inline text, numbers, booleans, and dates read from the number formats, so a date cell arrives as 2026-12-13, not a serial), `googleSheetsCsvUrl` and `fetchGoogleSheet`, `BULK_TARGETS`, `autoMap`, `applyRow` and `rowDesigns`. A mapped QR link switches the QR section on. The parked pages of a multi-page design keep their own words; a row fills the page being edited.
+- `src/lib/exporter.ts`: `renderDesignsPdf`, many designs as one PDF, a page for every page of every design.
+- `src/components/studio/panels/BulkPanel.tsx`: the panel (sheet in, map columns, preview every row, export), with sample data to try it in one click. It loads on demand like Smart help, so the first-load budget holds.
+- `src/components/studio/Studio.tsx`: the Bulk tab. Twelve tabs outgrow a short window, so the rail now scrolls instead of pushing the canvas down (that shift put the selection toolbar out of the viewport and timed out two multi-select tests), and the phone tab bar scrolls sideways with full-size targets.
+- `tests/bulk.spec.ts`: 10 tests. CSV and XLSX parsing (the workbook fixture is built in the test), Google link conversion, auto-mapping, row application, and two UI round trips: sample data to a four-page PDF, and a CSV upload remapped and exported as a ZIP whose entries are checked.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 10/10, full suite green (331 tests, including the 618 visual baselines).
+
 ## 2026-12-13 — Stage 5, Feature 1: AI provider interface and settings
 
 Smart help starts with the plumbing, not a feature: a provider interface and a settings panel where the user enters their own key for an OpenAI-compatible API, stored in this browser only, never sent anywhere else and never hardcoded. A built-in demo provider runs free with no key and no server, with deterministic canned answers, so every keyed feature can be tried end to end before a key exists. Every AI action shows its cost before it runs (the demo is free; a keyed call is estimated from published per-token rates and labelled an estimate), and every panel section states where the words go: the demo runs in this browser, a keyed provider sends only the design's own words to the provider the user chose.

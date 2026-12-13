@@ -1,0 +1,463 @@
+import { uid, type Design } from "./design"
+import { setPath } from "./editor"
+
+/**
+ * Bulk create (Stage 6): one design becomes many, one per spreadsheet
+ * row. The sheet comes from a CSV or XLSX file, or a Google Sheets link
+ * the person can already open; everything is read in this browser and
+ * nothing is uploaded. Columns map to the design's own fields, so a
+ * certificate's name, course and date fill from the sheet, and every
+ * row previews before anything exports.
+ */
+
+export type SheetData = {
+  /** Column names from the first row, made unique and never blank. */
+  headers: string[]
+  /** One string array per data row, padded to the header count. */
+  rows: string[][]
+  /** Where it came from, for the panel to say: a file name, "Google Sheets", "Pasted text". */
+  source: string
+}
+
+/** Headers made safe to show and key by: blanks named, repeats numbered. */
+function tidyHeaders(raw: string[]): string[] {
+  const seen = new Map<string, number>()
+  return raw.map((h, i) => {
+    const base = h.trim() || `Column ${i + 1}`
+    const n = (seen.get(base.toLowerCase()) ?? 0) + 1
+    seen.set(base.toLowerCase(), n)
+    return n === 1 ? base : `${base} ${n}`
+  })
+}
+
+function toSheet(grid: string[][], source: string): SheetData {
+  const width = Math.max(0, ...grid.map((r) => r.length))
+  const padded = grid.map((r) => Array.from({ length: width }, (_, i) => (r[i] ?? "").trim()))
+  const [head, ...rest] = padded
+  if (!head || width === 0) throw new Error("That sheet looks empty. It needs a header row and at least one row under it.")
+  const rows = rest.filter((r) => r.some((c) => c !== ""))
+  if (rows.length === 0) throw new Error("That sheet has headers but no rows under them.")
+  return { headers: tidyHeaders(head), rows, source }
+}
+
+/** The delimiter a CSV most likely uses, from its first line. */
+function sniffDelimiter(text: string): string {
+  const line = text.split(/\r\n|\r|\n/, 1)[0] ?? ""
+  let best = ","
+  let bestCount = -1
+  for (const d of [",", ";", "\t", "|"]) {
+    let count = 0
+    let quoted = false
+    for (const ch of line) {
+      if (ch === '"') quoted = !quoted
+      else if (ch === d && !quoted) count++
+    }
+    if (count > bestCount) {
+      best = d
+      bestCount = count
+    }
+  }
+  return best
+}
+
+/** Parses CSV (or TSV, or semicolon) text: quoted fields, escaped quotes, any line ending. */
+export function parseCsv(text: string, source = "CSV"): SheetData {
+  const clean = text.replace(/^\uFEFF/, "")
+  const delim = sniffDelimiter(clean)
+  const grid: string[][] = []
+  let row: string[] = []
+  let cell = ""
+  let quoted = false
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i]
+    if (quoted) {
+      if (ch === '"') {
+        if (clean[i + 1] === '"') {
+          cell += '"'
+          i++
+        } else quoted = false
+      } else cell += ch
+    } else if (ch === '"' && cell === "") {
+      quoted = true
+    } else if (ch === delim) {
+      row.push(cell)
+      cell = ""
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && clean[i + 1] === "\n") i++
+      row.push(cell)
+      cell = ""
+      grid.push(row)
+      row = []
+    } else cell += ch
+  }
+  if (cell !== "" || row.length > 0) {
+    row.push(cell)
+    grid.push(row)
+  }
+  return toSheet(grid, source)
+}
+
+/* ───────────────────────── XLSX ─────────────────────────
+ * An .xlsx is a zip of XML. The reader below takes the first sheet:
+ * shared strings, inline strings, numbers, booleans and dates (a date
+ * is a number with a date format, so the styles decide). No library:
+ * fflate already unzips, and the XML shapes here are small and stable.
+ */
+
+const decodeXml = (s: string) =>
+  s
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+
+/** The text of every <t> in a fragment, joined (rich text splits a cell into runs). */
+const xmlText = (frag: string) =>
+  [...frag.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => decodeXml(m[1])).join("")
+
+const attr = (tag: string, name: string) => {
+  const m = new RegExp(`\\b${name}="([^"]*)"`).exec(tag)
+  return m ? decodeXml(m[1]) : undefined
+}
+
+/** Built-in Excel number formats that are dates or times. */
+const DATE_FORMAT_IDS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 45, 46, 47, 50, 57])
+
+/** A custom format code that reads as a date: y, d, or m next to a separator, outside quotes. */
+function formatIsDate(code: string): boolean {
+  const bare = code.replace(/"[^"]*"/g, "").replace(/\[[^\]]*\]/g, "")
+  return /[yd]/i.test(bare) || /(^|[^a-z])m{1,4}[-/]/i.test(bare) || /[-/]m{1,4}([^a-z]|$)/i.test(bare) || /h{1,2}:m/i.test(bare)
+}
+
+/** Which style indexes hold dates, from xl/styles.xml. */
+function dateStyles(stylesXml: string | undefined): Set<number> {
+  const out = new Set<number>()
+  if (!stylesXml) return out
+  const custom = new Map<number, string>()
+  for (const m of stylesXml.matchAll(/<numFmt\b[^>]*>/g)) {
+    const id = Number(attr(m[0], "numFmtId"))
+    const code = attr(m[0], "formatCode")
+    if (Number.isFinite(id) && code) custom.set(id, code)
+  }
+  const xfs = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(stylesXml)?.[1] ?? ""
+  ;[...xfs.matchAll(/<xf\b[^>]*>/g)].forEach((m, i) => {
+    const id = Number(attr(m[0], "numFmtId") ?? 0)
+    if (DATE_FORMAT_IDS.has(id) || (custom.has(id) && formatIsDate(custom.get(id)!))) out.add(i)
+  })
+  return out
+}
+
+/** An Excel serial date as text: 2026-12-13, with the time when there is one. */
+function serialToText(serial: number): string {
+  // Excel counts from 1899-12-30, which absorbs its 1900 leap-year bug
+  // for every date after February 1900.
+  const ms = Math.round((serial - 25569) * 86_400_000)
+  const d = new Date(ms)
+  if (Number.isNaN(d.getTime())) return String(serial)
+  const date = d.toISOString().slice(0, 10)
+  const time = d.toISOString().slice(11, 16)
+  return time === "00:00" ? date : `${date} ${time}`
+}
+
+/** A number cell as text, without a trailing .0 the sheet never showed. */
+function numberToText(raw: string): string {
+  const n = Number(raw)
+  if (!Number.isFinite(n)) return raw
+  return Number.isInteger(n) && Math.abs(n) < 1e15 ? String(n) : String(Math.round(n * 1e10) / 1e10)
+}
+
+/** Reads the first sheet of an .xlsx file. */
+export async function parseXlsx(bytes: Uint8Array, source = "Excel file"): Promise<SheetData> {
+  const { unzipSync, strFromU8 } = await import("fflate")
+  let files: Record<string, Uint8Array>
+  try {
+    files = unzipSync(bytes)
+  } catch {
+    throw new Error("That file could not be read as an Excel workbook. Save it as .xlsx or CSV and try again.")
+  }
+  const read = (name: string) => (files[name] ? strFromU8(files[name]) : undefined)
+
+  // The first sheet, through the workbook's relationships.
+  let sheetPath = "xl/worksheets/sheet1.xml"
+  const workbook = read("xl/workbook.xml")
+  const rels = read("xl/_rels/workbook.xml.rels")
+  if (workbook && rels) {
+    const first = /<sheet\b[^>]*>/.exec(workbook)?.[0]
+    const rid = first && (attr(first, "r:id") ?? attr(first, "id"))
+    if (rid) {
+      for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) {
+        if (attr(m[0], "Id") === rid) {
+          const target = (attr(m[0], "Target") ?? "").replace(/^\//, "")
+          sheetPath = target.startsWith("xl/") ? target : `xl/${target}`
+        }
+      }
+    }
+  }
+  const sheetXml = read(sheetPath)
+  if (!sheetXml) throw new Error("That workbook has no readable sheet. Save it as .xlsx or CSV and try again.")
+
+  const shared: string[] = []
+  const sharedXml = read("xl/sharedStrings.xml")
+  if (sharedXml) for (const m of sharedXml.matchAll(/<si>([\s\S]*?)<\/si>/g)) shared.push(xmlText(m[1]))
+  const dates = dateStyles(read("xl/styles.xml"))
+
+  const colOf = (ref: string) => {
+    let n = 0
+    for (const ch of ref) {
+      if (ch < "A" || ch > "Z") break
+      n = n * 26 + (ch.charCodeAt(0) - 64)
+    }
+    return n - 1
+  }
+
+  const grid: string[][] = []
+  for (const rowMatch of sheetXml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+    const cells: string[] = []
+    let nextCol = 0
+    for (const cellMatch of rowMatch[1].matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>|<c\b([^>]*)\/>/g)) {
+      const tag = cellMatch[1] ?? cellMatch[3] ?? ""
+      const inner = cellMatch[2] ?? ""
+      const ref = attr(tag, "r")
+      const col = ref ? colOf(ref) : nextCol
+      nextCol = col + 1
+      const type = attr(tag, "t") ?? "n"
+      const style = Number(attr(tag, "s") ?? -1)
+      const v = /<v>([\s\S]*?)<\/v>/.exec(inner)?.[1]
+      let text = ""
+      if (type === "s" && v != null) text = shared[Number(v)] ?? ""
+      else if (type === "inlineStr") text = xmlText(inner)
+      else if (type === "str") text = v != null ? decodeXml(v) : ""
+      else if (type === "b") text = v === "1" ? "TRUE" : v === "0" ? "FALSE" : ""
+      else if (type === "e") text = ""
+      else if (v != null) text = dates.has(style) ? serialToText(Number(v)) : numberToText(v)
+      cells[col] = text
+    }
+    grid.push(cells)
+  }
+  return toSheet(grid, source)
+}
+
+/* ───────────────────── Google Sheets ───────────────────── */
+
+/**
+ * The CSV export address for a Google Sheets link, or null when the
+ * link is not one. Works for a sheet shared by link, and for one
+ * published to the web. No key and no sign-in: the link the person
+ * pastes is the permission, and a private sheet simply refuses.
+ */
+export function googleSheetsCsvUrl(input: string): string | null {
+  const text = input.trim()
+  const published = /docs\.google\.com\/spreadsheets\/d\/e\/([\w-]+)/.exec(text)
+  if (published) {
+    const gid = /[?&#]gid=(\d+)/.exec(text)?.[1]
+    return `https://docs.google.com/spreadsheets/d/e/${published[1]}/pub?output=csv${gid ? `&gid=${gid}` : ""}`
+  }
+  const normal = /docs\.google\.com\/spreadsheets\/d\/([\w-]+)/.exec(text)
+  if (!normal) return null
+  const gid = /[?&#]gid=(\d+)/.exec(text)?.[1]
+  return `https://docs.google.com/spreadsheets/d/${normal[1]}/export?format=csv${gid ? `&gid=${gid}` : ""}`
+}
+
+/** Fetches a Google Sheet as CSV through its export link. */
+export async function fetchGoogleSheet(input: string): Promise<SheetData> {
+  const url = googleSheetsCsvUrl(input)
+  if (!url) throw new Error("That does not look like a Google Sheets link. Paste the link from Share, or download the sheet as CSV.")
+  let res: Response
+  try {
+    res = await fetch(url)
+  } catch {
+    throw new Error("The sheet could not be reached. Check the connection, or download it as CSV and add the file.")
+  }
+  const body = await res.text()
+  if (!res.ok || /^\s*<!doctype html/i.test(body)) {
+    throw new Error("Google would not share that sheet. Set its sharing to “Anyone with the link”, or download it as CSV and add the file.")
+  }
+  return parseCsv(body, "Google Sheets")
+}
+
+/* ───────────────────── Mapping columns ───────────────────── */
+
+/** A place a column can land: a content path, or a bulk-only target. */
+export type BulkTarget = { id: string; label: string; group: string }
+
+/** The design fields a column can fill. Photo and QR targets join in their own features. */
+export const BULK_TARGETS: BulkTarget[] = [
+  { id: "headline.lead", label: "Headline", group: "Main words" },
+  { id: "headline.accent", label: "Headline accent", group: "Main words" },
+  { id: "lede", label: "Intro", group: "Main words" },
+  { id: "badge", label: "Badge", group: "Main words" },
+  { id: "greeting.title", label: "Greeting / name", group: "Main words" },
+  { id: "greeting.subtitle", label: "Greeting line", group: "Main words" },
+  { id: "statement.lead", label: "Statement", group: "Main words" },
+  { id: "statement.accent", label: "Statement ending", group: "Main words" },
+  { id: "cta.title", label: "Call to action", group: "Main words" },
+  { id: "cta.body", label: "Call-to-action text", group: "Main words" },
+  { id: "cta.button", label: "Button", group: "Main words" },
+  { id: "promise", label: "Promise line", group: "Main words" },
+  { id: "areasTitle", label: "Services title", group: "Main words" },
+  { id: "stepsTitle", label: "Steps title", group: "Main words" },
+  { id: "moreLine", label: "Footnote", group: "Main words" },
+  { id: "brand.name", label: "Brand name", group: "Brand" },
+  { id: "brand.role", label: "Tagline", group: "Brand" },
+  { id: "event.title", label: "Event title", group: "Event" },
+  { id: "event.date", label: "Date", group: "Event" },
+  { id: "event.time", label: "Time", group: "Event" },
+  { id: "event.place", label: "Place", group: "Event" },
+  { id: "contact.website", label: "Website", group: "Contact" },
+  { id: "contact.email", label: "Email", group: "Contact" },
+  { id: "contact.phone", label: "Phone", group: "Contact" },
+  { id: "qr.url", label: "QR link", group: "Contact" },
+  { id: "qr.label", label: "QR caption", group: "Contact" },
+  { id: "socials.instagram", label: "Instagram", group: "Contact" },
+  { id: "socials.linkedin", label: "LinkedIn", group: "Contact" },
+  { id: "socials.x", label: "X", group: "Contact" },
+  { id: "socials.github", label: "GitHub", group: "Contact" },
+  { id: "socials.youtube", label: "YouTube", group: "Contact" },
+  { id: "stats.0.value", label: "Number 1", group: "Numbers & steps" },
+  { id: "stats.0.label", label: "Number 1 label", group: "Numbers & steps" },
+  { id: "stats.1.value", label: "Number 2", group: "Numbers & steps" },
+  { id: "stats.1.label", label: "Number 2 label", group: "Numbers & steps" },
+  { id: "stats.2.value", label: "Number 3", group: "Numbers & steps" },
+  { id: "stats.2.label", label: "Number 3 label", group: "Numbers & steps" },
+  { id: "steps.0.title", label: "Step 1", group: "Numbers & steps" },
+  { id: "steps.0.body", label: "Step 1 text", group: "Numbers & steps" },
+  { id: "steps.1.title", label: "Step 2", group: "Numbers & steps" },
+  { id: "steps.1.body", label: "Step 2 text", group: "Numbers & steps" },
+  { id: "__name", label: "File name", group: "File" },
+]
+
+/** Header spellings that land on a target without being asked. Keys are squashed: lowercase, letters and digits only. */
+const SYNONYMS: Record<string, string> = {
+  name: "greeting.title",
+  fullname: "greeting.title",
+  recipient: "greeting.title",
+  attendee: "greeting.title",
+  guest: "greeting.title",
+  person: "greeting.title",
+  student: "greeting.title",
+  customer: "greeting.title",
+  member: "greeting.title",
+  subtitle: "greeting.subtitle",
+  role: "greeting.subtitle",
+  job: "greeting.subtitle",
+  jobtitle: "greeting.subtitle",
+  position: "greeting.subtitle",
+  title: "headline.lead",
+  headline: "headline.lead",
+  heading: "headline.lead",
+  product: "headline.lead",
+  item: "headline.lead",
+  accent: "headline.accent",
+  description: "lede",
+  intro: "lede",
+  details: "lede",
+  about: "lede",
+  body: "lede",
+  text: "lede",
+  badge: "badge",
+  category: "badge",
+  type: "badge",
+  course: "badge",
+  programme: "badge",
+  program: "badge",
+  award: "badge",
+  seat: "badge",
+  ticket: "badge",
+  brand: "brand.name",
+  company: "brand.name",
+  organisation: "brand.name",
+  organization: "brand.name",
+  school: "brand.name",
+  academy: "brand.name",
+  business: "brand.name",
+  issuer: "brand.name",
+  tagline: "brand.role",
+  date: "event.date",
+  time: "event.time",
+  place: "event.place",
+  venue: "event.place",
+  location: "event.place",
+  city: "event.place",
+  event: "event.title",
+  eventtitle: "event.title",
+  email: "contact.email",
+  phone: "contact.phone",
+  mobile: "contact.phone",
+  tel: "contact.phone",
+  whatsapp: "contact.phone",
+  website: "contact.website",
+  site: "contact.website",
+  url: "contact.website",
+  link: "contact.website",
+  web: "contact.website",
+  qr: "qr.url",
+  qrlink: "qr.url",
+  qrurl: "qr.url",
+  checkin: "qr.url",
+  qrcaption: "qr.label",
+  instagram: "socials.instagram",
+  linkedin: "socials.linkedin",
+  price: "stats.0.value",
+  amount: "stats.0.value",
+  cost: "stats.0.value",
+  value: "stats.0.value",
+  button: "cta.button",
+  cta: "cta.button",
+  filename: "__name",
+  file: "__name",
+}
+
+const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "")
+
+/** Column index → target id. An absent entry means the column is ignored. */
+export type BulkMapping = Record<number, string>
+
+/**
+ * The mapping a sheet starts with: a column lands where its header
+ * says, by synonym or by matching a target's label. Each target takes
+ * one column; the first claim wins and the rest stay unmapped for the
+ * person to place.
+ */
+export function autoMap(headers: string[], targets: BulkTarget[] = BULK_TARGETS): BulkMapping {
+  const byLabel = new Map(targets.map((t) => [squash(t.label), t.id]))
+  const known = new Set(targets.map((t) => t.id))
+  const mapping: BulkMapping = {}
+  const used = new Set<string>()
+  headers.forEach((header, i) => {
+    const key = squash(header)
+    const target = byLabel.get(key) ?? SYNONYMS[key]
+    if (target && known.has(target) && !used.has(target)) {
+      mapping[i] = target
+      used.add(target)
+    }
+  })
+  return mapping
+}
+
+/**
+ * One row as a design: the open design with the mapped columns written
+ * into its fields. A mapped QR link switches the QR section on. The
+ * parked pages of a multi-page design keep their own words; the row
+ * fills the page being edited.
+ */
+export function applyRow(design: Design, row: string[], mapping: BulkMapping): Design {
+  const d = structuredClone(design)
+  d.id = uid()
+  for (const [col, target] of Object.entries(mapping)) {
+    const value = row[Number(col)] ?? ""
+    if (target === "__name") {
+      if (value) d.name = value
+    } else {
+      setPath(d.content, target, value)
+      if (target === "qr.url" && value) d.hidden = d.hidden.filter((h) => h !== "qr")
+    }
+  }
+  return d
+}
+
+/** Every row as a design, in sheet order. */
+export const rowDesigns = (design: Design, sheet: SheetData, mapping: BulkMapping): Design[] =>
+  sheet.rows.map((row) => applyRow(design, row, mapping))

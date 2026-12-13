@@ -22,6 +22,7 @@ import {
   Shapes,
   Sparkles,
   Sun,
+  Table2,
   Type,
   Undo2,
   Upload,
@@ -55,6 +56,11 @@ const AiPanel = dynamic(() => import("./panels/AiPanel").then((m) => m.AiPanel),
   ssr: false,
   loading: () => <p className="p-4 text-[13px] text-fg-2">Loading Smart help…</p>,
 })
+/** Bulk create loads on demand too: the sheet readers and exporters are only needed when the tab opens. */
+const BulkPanel = dynamic(() => import("./panels/BulkPanel").then((m) => m.BulkPanel), {
+  ssr: false,
+  loading: () => <p className="p-4 text-[13px] text-fg-2">Loading Bulk create…</p>,
+})
 import { AssetsPanel } from "./panels/AssetsPanel"
 import { BrandPanel } from "./panels/BrandPanel"
 import { DesignsPanel } from "./panels/DesignsPanel"
@@ -81,6 +87,7 @@ const TABS = [
   { id: "add", label: "Add", short: "Add", icon: Shapes, Panel: AddPanel },
   { id: "brand", label: "Brand", short: "Brand", icon: BadgeCheck, Panel: BrandPanel },
   { id: "ai", label: "Smart help", short: "AI", icon: Sparkles, Panel: AiPanel },
+  { id: "bulk", label: "Bulk", short: "Bulk", icon: Table2, Panel: BulkPanel },
 ] as const
 
 type TabId = (typeof TABS)[number]["id"]
@@ -455,8 +462,9 @@ function Workspace() {
       )}
 
       <main className="flex min-h-0 flex-1 max-md:flex-col">
-        {/* Rail: side on tablet and desktop. */}
-        <nav className="hidden w-[78px] flex-none flex-col items-center gap-1 border-r border-hair bg-bg py-3 md:flex" aria-label="Panels">
+        {/* Rail: side on tablet and desktop. Twelve tabs outgrow a short
+            window, so the rail scrolls instead of pushing the canvas. */}
+        <nav className="scroll-thin hidden w-[78px] flex-none flex-col items-center gap-1 overflow-y-auto border-r border-hair bg-bg py-3 md:flex" aria-label="Panels">
           {TABS.map((t, i) => {
             const on = tab === t.id
             return (
@@ -529,8 +537,9 @@ function Workspace() {
           </section>
         )}
 
-        {/* Phone: bottom tab bar. */}
-        <nav className="safe-b relative z-20 flex flex-none border-t border-hair bg-bg/90 px-1.5 backdrop-blur-xl md:hidden" aria-label="Panels">
+        {/* Phone: bottom tab bar. Twelve tabs do not fit a phone's width,
+            so the bar scrolls sideways with full-size targets. */}
+        <nav className="safe-b scroll-thin relative z-20 flex flex-none overflow-x-auto border-t border-hair bg-bg/90 px-1.5 backdrop-blur-xl md:hidden" aria-label="Panels">
           {TABS.map((t) => {
             const on = tab === t.id && sheet !== "closed"
             return (
@@ -539,7 +548,7 @@ function Workspace() {
                 type="button"
                 onClick={() => pickTab(t.id)}
                 aria-current={on}
-                className="press flex h-[62px] flex-1 flex-col items-center justify-center gap-1 text-[10.5px] font-[650]"
+                className="press flex h-[62px] w-[60px] flex-none flex-col items-center justify-center gap-1 text-[10.5px] font-[650]"
               >
                 <span
                   className={cx(

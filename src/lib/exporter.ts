@@ -278,6 +278,42 @@ export async function renderPages(design: Design, type: "png" | "jpg" | "webp", 
   return out
 }
 
+/**
+ * Many designs as one PDF: a page for every page of every design, in
+ * order, at the exact print size. Bulk create's certificates and batch
+ * export's print runs land here. Every design shares the first one's
+ * size, which is true of a bulk run by construction.
+ */
+export async function renderDesignsPdf(designs: Design[], width: number, quality = 0.92, onProgress?: (p: number) => void) {
+  if (designs.length === 0) throw new Error("There is nothing to export yet.")
+  const { jsPDF } = await import("jspdf")
+  const { withOffscreen } = await import("@/components/studio/offscreen")
+  const mm = sizeMm(formatOf(designs[0]))
+  const orientation = mm.h >= mm.w ? "portrait" : "landscape"
+  const pdf = new jsPDF({ unit: "mm", format: [mm.w, mm.h], orientation, compress: true })
+  const total = designs.reduce((n, d) => n + pageCount(d), 0)
+  let done = 0
+  for (const design of designs) {
+    for (let i = 0; i < pageCount(design); i++) {
+      const page = pageDesign(design, i)
+      const blob = await withOffscreen(page, (n) =>
+        render(n, page, { type: "jpg", width, quality, filename: "", background: page.style.paper }, "jpg"),
+      )
+      if (done > 0) pdf.addPage([mm.w, mm.h], orientation)
+      pdf.addImage(new Uint8Array(await blob.arrayBuffer()), "JPEG", 0, 0, mm.w, mm.h, undefined, "FAST")
+      done++
+      onProgress?.(done / total)
+    }
+  }
+  const aiNote = designs.some(designHasAIImages) ? ` ${AI_PDF_NOTE}` : ""
+  pdf.setProperties({
+    title: designs.length === 1 ? designs[0].name : `${designs[0].name} and ${designs.length - 1} more`,
+    subject: `${designs.length} designs from Paperlume.${aiNote}`,
+    creator: "Paperlume",
+  })
+  return pdf.output("blob")
+}
+
 /** Cuts a wide image into equal slides, left to right: a carousel panorama's seamless slides. */
 export async function sliceImage(blob: Blob, slides: number): Promise<Blob[]> {
   const bmp = await createImageBitmap(blob)
