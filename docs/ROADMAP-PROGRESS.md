@@ -12,6 +12,15 @@ Smart help starts with the plumbing, not a feature: a provider interface and a s
 
 Verification: type check clean, lint clean, production build clean, targeted spec 10/10, full suite green (321 tests, including the 618 visual baselines).
 
+## 2026-12-13 — Stage 5, Feature 2: auto-layout suggestions
+
+The design is checked in this browser, free: text that runs off the page, elements that overlap, edges that nearly line up, uneven gaps, and a lopsided layout. Each suggestion carries its own fix, and applying one is a normal edit, so it is one undo step.
+
+- `src/lib/auto-layout.ts`: `findLayoutSuggestions`, at most six, over top-level visible unlocked elements, using the shared align/distribute helpers.
+- `tests/auto-layout.spec.ts`: 7 unit tests and one UI round trip seeding a design with misaligned elements.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 8/8, full suite green (321 tests, including the 618 visual baselines).
+
 ## 2026-12-13 — Stage 4, Feature 2: industry packs to 150+ templates
 
 One hundred more templates, ten per pack, so the catalogue is now 164 in all: restaurant (brunch, pizza night, desserts, happy hour, catering, food truck, lunch deal, chef's special, coffee, today's special), real estate (just listed, just sold, weekend viewing, luxury, rental, condo launch, new listing, price drop, home tour, property banner), fitness (bootcamp, yoga, personal trainer, marathon, swim, spin, membership deal, transformation, workout of the day, class reminder), events (comedy night, art exhibition, film screening, book launch, charity gala, farmers market, countdown, ticket sale, lineup reveal, event reminder), education (summer school, language course, coding bootcamp, exam prep, scholarship, music lessons, enrolment open, graduation, study tips, class announcement), retail (clearance, grand opening, weekend market, gift guide, flash sale, loyalty program, product launch, discount code, new arrival, sale countdown), SaaS (webinar invite, product update, pricing change, customer story, changelog, free trial, feature highlight, tip of the week, milestone, product banner), creator (podcast episode, livestream, merch drop, meetup, collab call, newsletter, new episode, behind the scenes, Q&A, stream banner), wedding (engagement party, bridal shower, rehearsal dinner, reception, thank you, honeymoon fund, wedding countdown, venue reveal, gift registry, wedding story) and nonprofit (blood drive, food drive, charity run, gala dinner, donation drive, awareness week, volunteers needed, impact report, donation appeal, fundraiser story). Every one is a hand-laid-out tree with its own palette and copy, in the Lahore flavour of the earlier packs.
