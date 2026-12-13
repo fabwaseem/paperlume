@@ -46,7 +46,7 @@ async function assertKnobInsideTrack(page: Page, rootSel: string) {
 test("the Style panel fits its width on desktop", async ({ page }) => {
   await page.goto("/")
   await waitForStudio(page)
-  await page.getByTitle("Style (4)").click()
+  await page.getByTitle("Style (5)").click()
   await expect(page.locator("aside").getByText("Pairings")).toBeVisible()
   await assertNoHorizontalOverflow(page, "aside")
   // The pairings are a wrapping grid now, not a scrolling row: the

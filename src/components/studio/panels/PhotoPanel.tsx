@@ -4,9 +4,9 @@ import { ArrowUpFromLine, Circle, ClipboardPaste, Eraser, FlipHorizontal, ImageU
 import { useEffect, useRef, useState } from "react"
 import { removeBackground } from "@/lib/bg-remove"
 import { displayPhotoSrc, freshPhoto, type Photo, type PhotoShape, type Style } from "@/lib/design"
-import { scheduleBake } from "@/lib/adjust"
 import { eraseRegion } from "@/lib/erase"
 import { imageToDataUrl, randomPhoto } from "@/lib/images"
+import { reBakePhoto } from "@/lib/photo-bake"
 import { getStockKey, searchStock, setStockKey, STOCK_SOURCES, type StockPhoto, type StockSource } from "@/lib/stock"
 import { upscaleImage } from "@/lib/upscale"
 import { useCurrent, useStudio } from "@/lib/store"
@@ -61,10 +61,7 @@ export function PhotoPanel() {
   }
 
   // Re-bakes the adjustments for a new photo, or clears the baked image when there is no photo.
-  const bakePhoto = (src: string) => {
-    if (!src) return set("photo.adjusted", { adjustedSrc: undefined })
-    scheduleBake(`photo-${design.id}`, src, p.adjust ?? {}, p.cutoutFx, (url) => set("photo.adjusted", { adjustedSrc: url }))
-  }
+  const bakePhoto = (src: string) => reBakePhoto(design.id, src, p.adjust, p.cutoutFx)
 
   const load = async (fn: () => Promise<string>) => {
     setBusy(true)

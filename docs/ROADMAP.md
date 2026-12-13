@@ -81,7 +81,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 - Adjustments: curves, levels, HSL, white balance, vignette, sharpen and blur; LUT and preset filters; duotone. (done 2026-12-13)
 - Shadows and outlines that follow a cutout, an object eraser, upscaling (local model). (done 2026-12-13)
 - Stock photo search through the Unsplash and Pexels APIs (free with attribution). (done 2026-12-13)
-- An asset library: uploads, recently used, favourites, folders.
+- An asset library: uploads, recently used, favourites, folders. (done 2026-12-13)
 
 **Brand kit**
 - Multiple brand kits: logos, colours, fonts, voice notes, handles and contact details.

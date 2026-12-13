@@ -3,6 +3,19 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-13 — Stage 3, Feature 9: Asset library
+
+Uploaded images now live in an asset library in this browser, reusable across designs. An Assets tab holds uploads (downscaled to 1800px on the long side), search, All / Recently used / Favourites filters, and folders with create, rename-by-moving and delete (deleting a folder keeps its images). Clicking an image makes it the design's photo; its menu also inserts it as a free image element, moves it to a folder, or deletes it from the library. Using an image marks it used, so Recently used fills in on its own.
+
+- New `src/lib/assets.ts`: the library store (add, remove, favourite, folders, mark-used), persisted in IndexedDB.
+- New `src/components/studio/panels/AssetsPanel.tsx`: the panel (upload, search, filters, folder chips, grid, menu).
+- New `src/lib/photo-bake.ts`: the shared re-bake of a design photo's adjustments, used wherever the photo is replaced; `PhotoPanel` now uses it instead of its own copy.
+- `src/components/studio/Studio.tsx`: the Assets tab, placed after Photo so the existing tab order is unchanged.
+- New `tests/assets.spec.ts` (6 tests): empty library, upload, use as the photo, favourite and recent, folder move, insert as an element, delete.
+- The new tab shifted the numbered tab titles (Style 4 to 5, Size 5 to 6), so `tests/preflight.spec.ts`, `tests/sidebar.spec.ts` and `tests/visual.spec.ts` were updated to the new titles; that was the only fallout, and the visual baselines are unchanged.
+
+Verification: `tsc` clean, lint clean, `pnpm build` clean, all 6 new tests pass, and the full suite passes (211 tests, including the 126 visual baselines unchanged).
+
 ## 2026-12-13 — Fix: approve the protobufjs build script
 
 The Vercel deployment failed during install: pnpm 12 refused to run the protobufjs install script (a transitive dependency of onnxruntime-web, added for background removal) because it was not approved, so the install exited before the app build. `pnpm-workspace.yaml` now allows the protobufjs build script. A clean install runs the script and completes, and the build and lint are clean.

@@ -42,7 +42,7 @@ async function pickTemplate(page: Page, name: string) {
 }
 
 async function pickFormat(page: Page, label: string) {
-  await page.getByTitle("Size (5)").click()
+  await page.getByTitle("Size (6)").click()
   const card = page.locator("aside").getByRole("button", { name: new RegExp(`^${escapeRegExp(label)}`) }).first()
   await card.click()
   await expect(card).toHaveAttribute("aria-pressed", "true", { timeout: 5000 })

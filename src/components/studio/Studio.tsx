@@ -5,6 +5,7 @@ import {
   Ellipsis,
   FolderOpen,
   Image as ImageIcon,
+  Images,
   Keyboard,
   Layers,
   LayoutTemplate,
@@ -30,6 +31,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 import { useEditor } from "@/lib/editor"
 import { warmFonts } from "@/lib/fonts"
 import { useFontLibrary } from "@/lib/font-library"
+import { useAssets } from "@/lib/assets"
 import { onIdle } from "@/lib/idle"
 import { useInstall, useOnline, useServiceWorker } from "@/lib/pwa"
 import { useCurrent, useSaveState, useStudio } from "@/lib/store"
@@ -43,6 +45,7 @@ import { CrashLog } from "./CrashLog"
 import { DocTitle } from "./DocTitle"
 import { ExportDialog } from "./ExportDialog"
 import { AddPanel } from "./panels/AddPanel"
+import { AssetsPanel } from "./panels/AssetsPanel"
 import { DesignsPanel } from "./panels/DesignsPanel"
 import { LayersPanel } from "./panels/LayersPanel"
 import { PhotoPanel } from "./panels/PhotoPanel"
@@ -58,6 +61,7 @@ const TABS = [
   { id: "templates", label: "Templates", short: "Layouts", icon: LayoutTemplate, Panel: TemplatesPanel },
   { id: "text", label: "Content", short: "Text", icon: Type, Panel: TextPanel },
   { id: "photo", label: "Photo", short: "Photo", icon: ImageIcon, Panel: PhotoPanel },
+  { id: "assets", label: "Assets", short: "Assets", icon: Images, Panel: AssetsPanel },
   { id: "style", label: "Style", short: "Style", icon: Palette, Panel: StylePanel },
   { id: "size", label: "Size", short: "Size", icon: Ruler, Panel: SizePanel },
   { id: "designs", label: "Designs", short: "Files", icon: FolderOpen, Panel: DesignsPanel },
@@ -91,6 +95,8 @@ export function Studio() {
     onIdle(() => warmFonts(TEMPLATES.flatMap((t) => [t.style.headingFont, t.style.bodyFont])))
     // Uploads and Google fonts the user picked before, so designs using them render right away.
     void useFontLibrary.getState().load()
+    // The asset library, so its images are there when the panel opens.
+    void useAssets.getState().load()
   }, [])
   useServiceWorker()
   useEffect(() => {
