@@ -91,6 +91,7 @@ import { TEXT_STYLE_IDS, TEXT_STYLE_NAMES, TEXT_STYLE_KEYS, freeLinkProps, templ
 import { toast } from "@/lib/toast"
 import type { EditHooks } from "@/templates/kit"
 import { FontSelect } from "./panels/StylePanel"
+import { AdjustControls } from "./adjust-ui"
 import { CropOverlay } from "./CropOverlay"
 import { EmojiPicker, IconPicker, ShapePicker } from "./element-pickers"
 import { TextEffectsControls, withTextEffect } from "./text-effects-ui"
@@ -386,7 +387,8 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
   const textfxBtn = useRef<HTMLButtonElement>(null)
   const fontBtn = useRef<HTMLButtonElement>(null)
   const layoutBtn = useRef<HTMLButtonElement>(null)
-  const [pop, setPop] = useState<null | "style" | "color" | "more" | "icon" | "emoji" | "shape" | "frame" | "effects" | "constraints" | "textfx" | "font" | "layout">(null)
+  const adjustBtn = useRef<HTMLButtonElement>(null)
+  const [pop, setPop] = useState<null | "style" | "color" | "more" | "icon" | "emoji" | "shape" | "frame" | "effects" | "constraints" | "textfx" | "font" | "layout" | "adjust">(null)
   const [menu, setMenu] = useState<{ x: number; y: number; key: string } | null>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [cuttingBg, setCuttingBg] = useState(false)
@@ -905,6 +907,9 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
               <ToolButton ref={frameBtn} label="Frame" onClick={() => !justClosed(frameBtn.current) && setPop(pop === "frame" ? null : "frame")}>
                 <Frame size={15} />
               </ToolButton>
+              <ToolButton ref={adjustBtn} label="Adjust" on={!!el.adjust} onClick={() => !justClosed(adjustBtn.current) && setPop(pop === "adjust" ? null : "adjust")}>
+                <SlidersHorizontal size={15} />
+              </ToolButton>
             </>
           )}
           <ToolButton ref={effectsBtn} label="Effects" on={hasEffects} onClick={() => !justClosed(effectsBtn.current) && setPop(pop === "effects" ? null : "effects")}>
@@ -1257,6 +1262,17 @@ export function SelectionToolbar({ phone, onOpenPanel }: { phone: boolean; onOpe
         </Popover>
         <Popover open={pop === "layout"} onClose={closePop("layout")} anchor={layoutBtn} width={320} title="Text layout">
           <TextLayoutControls value={s.layout} allowFit onChange={(layout) => setElStyle({ layout }, `el-layout:${id}`)} />
+        </Popover>
+        <Popover open={pop === "adjust"} onClose={closePop("adjust")} anchor={adjustBtn} width={340} title="Adjust">
+          <div className="p-3.5">
+            <AdjustControls
+              value={el.adjust}
+              src={resolvePhoto(el, design).src}
+              bakeKey={`el-${id}`}
+              onChange={(adjust) => setElField({ adjust }, `el-adjust:${id}`)}
+              onBaked={(url) => setElField({ adjustedSrc: url }, `el-adjust:${id}`)}
+            />
+          </div>
         </Popover>
       </>
     )

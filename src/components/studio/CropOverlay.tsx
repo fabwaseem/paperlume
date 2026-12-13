@@ -3,6 +3,7 @@
 import { Check, RotateCcw } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { findElement, maskRadius, resolvePhoto, updateElement, type CanvasElement } from "@/lib/elements"
+import { displayPhotoSrc } from "@/lib/design"
 import { useEditor } from "@/lib/editor"
 import { useCurrent, useStudio } from "@/lib/store"
 import { PlaceholderArt } from "@/templates/kit"
@@ -124,7 +125,7 @@ export function CropOverlay({ target, rect }: { target: string; rect: DOMRect })
         {p.src ? (
           // eslint-disable-next-line @next/next/no-img-element -- exported with the DOM; next/image would route through a loader
           <img
-            src={p.src}
+            src={displayPhotoSrc(p)}
             alt=""
             draggable={false}
             style={{

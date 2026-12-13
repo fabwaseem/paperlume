@@ -1,4 +1,5 @@
-import { uid, type Design, type IconName, type Photo, type TextStyleId } from "./design"
+import type { AdjustParams } from "./adjust"
+import { uid, displayPhotoSrc, type Design, type IconName, type Photo, type TextStyleId } from "./design"
 import { getPath } from "./editor"
 import type { OpenTypeFeatures } from "./fonts"
 import type { TextEffect } from "./text-effects"
@@ -198,6 +199,10 @@ export type CanvasElement = {
   photo?: boolean
   /** This image's own crop: focal point in percent and zoom. Unset means the design photo's. */
   crop?: { x: number; y: number; zoom: number }
+  /** This image's own adjustments, baked into adjustedSrc. Unset means the image as it is. */
+  adjust?: AdjustParams
+  /** The image with its adjustments baked in, a PNG data URL. */
+  adjustedSrc?: string
   /** The frame this image is masked to. Unset is the image as it is. */
   mask?: ImageMask
   shape?: "rect" | "ellipse" | "triangle" | "star" | "diamond" | "arch" | "blob"
@@ -268,8 +273,8 @@ export function resolveText(el: CanvasElement, design: Design): string {
 
 /** The photo an image element shows: the design's photo, or its own source. An element with its own crop uses that focal point and zoom instead of the design photo's. */
 export function resolvePhoto(el: CanvasElement, design: Design): Photo & { src: string } {
-  if (el.photo) return design.content.photo
-  return { ...design.content.photo, src: el.src ?? "", ...(el.crop ?? {}) }
+  if (el.photo) return { ...design.content.photo, src: displayPhotoSrc(design.content.photo) }
+  return { ...design.content.photo, adjust: el.adjust, adjustedSrc: el.adjustedSrc, src: el.adjustedSrc ?? el.src ?? "", ...(el.crop ?? {}) }
 }
 
 /** Finds an element anywhere in the tree, or null. */

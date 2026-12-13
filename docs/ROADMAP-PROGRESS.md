@@ -3,7 +3,23 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
-## 2026-12-13 — Stage 3, Feature 5: Background removal
+## 2026-12-13 — Stage 3, Feature 6: Adjustments
+
+A photo can now be graded like in a photo editor: curves, levels, HSL, white balance, vignette, sharpen and blur, LUTs and duotone, plus eight named presets. The controls live in an Adjust section in the Photo panel and in an Adjust popover on a free image element's toolbar, and the same panel serves both.
+
+The parameters are stored on the photo and the result is baked to a PNG data URL, so the original is never lost and the render path stays a plain img: the template, the panel preview, the crop overlay and free image elements all show the baked image when there is one. Baking is debounced 200ms after the last change, so dragging a slider does not bake on every step, and a newer bake always wins over a stale one. A slider left at its default is dropped, so it never counts as an adjustment and never triggers a bake. A new photo, a removed background or a cleared photo re-bakes or clears the baked image with it.
+
+The pipeline is pure and runs in passes that skip themselves when they have nothing to do: levels, the curve and white balance fold into one lookup per channel; HSL (global hue, saturation and lightness, plus saturation per colour family) follows; then a 3D LUT, then duotone, then the vignette; sharpen and blur run last on their own copy. Curves are edited on a grid: click to add a point, drag to move it, double-click to remove it, per channel (RGB, red, green, blue). A LUT is loaded from a .cube file, up to 32x32x32, and stored with the design as plain numbers.
+
+- New `src/lib/adjust.ts`: the parameters, the presets, the curve lookup, the HSL conversion, the .cube parser and trilinear lookup, the pipeline, the bake, and the debounced `scheduleBake`.
+- New `src/components/studio/adjust-ui.tsx`: `AdjustControls` with the presets, the tone, colour, finish and LUT sections, and the curve editor.
+- `src/lib/design.ts` and `src/lib/elements.ts`: `adjust` and `adjustedSrc` on the photo and on a free image element, and `displayPhotoSrc` for what to show. `resolvePhoto` returns the baked image.
+- `src/components/studio/panels/PhotoPanel.tsx`: the Adjust section, and the re-bake when the photo changes.
+- `src/components/studio/CanvasEditor.tsx`: an Adjust button and popover on the free image element toolbar.
+- `src/templates/kit.tsx` and `src/components/studio/CropOverlay.tsx`: show the baked image.
+- New `tests/adjust.spec.ts` (10 tests): the curve lookup, the neutral-value pruning, the .cube parser, the HSL round-trip, levels, desaturation and duotone, the vignette, sharpen and blur leaving a uniform image alone, the no-photo note, and a preset baking the photo with Reset returning the original.
+
+Verification: `tsc` clean, lint clean, `pnpm build` clean, all 10 new tests pass, and the full suite passes (189 tests, including the 126 visual baselines unchanged).
 
 A photo's background can now be removed on the device, from the Photo panel or from a free image element's toolbar. Nothing is uploaded.
 

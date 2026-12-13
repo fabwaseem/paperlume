@@ -3,11 +3,13 @@
 import { Circle, ClipboardPaste, FlipHorizontal, ImageUp, Loader2, RotateCcw, Scissors, Shuffle, Sparkles, Trash2 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { removeBackground } from "@/lib/bg-remove"
-import { freshPhoto, type Photo, type PhotoShape, type Style } from "@/lib/design"
+import { displayPhotoSrc, freshPhoto, type Photo, type PhotoShape, type Style } from "@/lib/design"
+import { scheduleBake } from "@/lib/adjust"
 import { imageToDataUrl, randomPhoto } from "@/lib/images"
 import { useCurrent, useStudio } from "@/lib/store"
 import { toast } from "@/lib/toast"
 import { Button, cx, Label, PanelHeader, Section, Segmented, Slider, Toggle } from "../ui"
+import { AdjustControls } from "../adjust-ui"
 
 const FILTERS: { name: string; v: Pick<Photo, "grayscale" | "brightness" | "contrast" | "saturate"> }[] = [
   { name: "Original", v: { grayscale: 0, brightness: 1, contrast: 1, saturate: 1 } },
@@ -42,12 +44,19 @@ export function PhotoPanel() {
     })
   }
 
+  // Re-bakes the adjustments for a new photo, or clears the baked image when there is no photo.
+  const bakePhoto = (src: string) => {
+    if (!src) return set("photo.adjusted", { adjustedSrc: undefined })
+    scheduleBake(`photo-${design.id}`, src, p.adjust ?? {}, (url) => set("photo.adjusted", { adjustedSrc: url }))
+  }
+
   const load = async (fn: () => Promise<string>) => {
     setBusy(true)
     setError(null)
     try {
       const src = await fn()
       set("photo.src", { src, x: 50, y: 35, zoom: 1 })
+      bakePhoto(src)
       toast("Photo updated", { tone: "success" })
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn’t load that image")
@@ -76,6 +85,7 @@ export function PhotoPanel() {
     try {
       const src = await removeBackground(p.src, (pr) => setCutStage(pr.stage === "model" ? "Downloading the cutout model…" : "Cutting out the subject…"))
       set("photo.src", { src, x: 50, y: 35, zoom: 1 })
+      bakePhoto(src)
       toast("Background removed", { tone: "success" })
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn’t remove the background")
@@ -118,7 +128,7 @@ export function PhotoPanel() {
         >
           {p.src ? (
             // eslint-disable-next-line @next/next/no-img-element -- local data URL preview
-            <img src={p.src} alt="" className="absolute inset-0 size-full object-cover" style={{ objectPosition: `${p.x}% ${p.y}%` }} />
+            <img src={displayPhotoSrc(p)} alt="" className="absolute inset-0 size-full object-cover" style={{ objectPosition: `${p.x}% ${p.y}%` }} />
           ) : (
             <div className="grid justify-items-center gap-1 text-center text-fg-3">
               <Sparkles size={22} />
@@ -152,10 +162,10 @@ export function PhotoPanel() {
           <Button onClick={() => load(() => randomPhoto())}>
             <Shuffle size={15} /> Random photo
           </Button>
-          <Button onClick={() => set("photo.seed", { src: "", seed: Math.floor(Math.random() * 1e5) })}>
+          <Button onClick={() => set("photo.seed", { src: "", seed: Math.floor(Math.random() * 1e5), adjustedSrc: undefined })}>
             <Sparkles size={15} /> New art
           </Button>
-          <Button onClick={() => set("photo.src", { src: "" })} disabled={!p.src}>
+          <Button onClick={() => set("photo.src", { src: "", adjustedSrc: undefined })} disabled={!p.src}>
             <Trash2 size={15} /> Remove
           </Button>
         </div>
@@ -239,6 +249,20 @@ export function PhotoPanel() {
             <Button size="sm" variant="ghost" onClick={() => set("photo.reset", { ...freshPhoto(p.seed), src: p.src })}>
               <RotateCcw size={14} /> Reset photo
             </Button>
+          </Section>
+
+          <Section title="Adjust">
+            {p.src ? (
+              <AdjustControls
+                value={p.adjust}
+                src={p.src}
+                bakeKey={`photo-${design.id}`}
+                onChange={(adjust) => set("photo.adjust", { adjust })}
+                onBaked={(url) => set("photo.adjusted", { adjustedSrc: url })}
+              />
+            ) : (
+              <p className="text-[13px] leading-snug text-fg-2">Add a photo to adjust it: curves, levels, colour, vignette, sharpen and blur, LUTs and duotone.</p>
+            )}
           </Section>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import type { CustomSize } from "./formats"
+import type { AdjustParams } from "./adjust"
 import type { CanvasElement } from "./elements"
 import type { OpenTypeFeatures } from "./fonts"
 import type { TextEffect } from "./text-effects"
@@ -42,7 +43,14 @@ export type Photo = {
   brightness: number
   contrast: number
   saturate: number
+  /** Curves, levels, HSL and the rest, baked into adjustedSrc. Unset means the photo as it is. */
+  adjust?: AdjustParams
+  /** The photo with its adjustments baked in, a PNG data URL. */
+  adjustedSrc?: string
 }
+
+/** The image to show for a photo: the baked adjustments when there are any, else the original. */
+export const displayPhotoSrc = (p: Photo) => p.adjustedSrc ?? p.src
 
 export type Area = { title: string; icon: IconName; items: { name: string; body: string }[] }
 

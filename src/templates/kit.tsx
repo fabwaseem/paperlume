@@ -17,6 +17,7 @@ import {
 } from "react"
 import { encode } from "uqr"
 import type { Design, Photo as PhotoData } from "@/lib/design"
+import { displayPhotoSrc } from "@/lib/design"
 import { applyCase, elementCss, getPath, pathLabel } from "@/lib/editor"
 import { listLines, type TextLayout } from "@/lib/text-fit"
 import type { SectionKey } from "./types"
@@ -173,7 +174,7 @@ export function Photo({ className, style, alt = "" }: { className?: string; styl
       {p.src ? (
         // eslint-disable-next-line @next/next/no-img-element -- exported with the DOM; next/image would route through a loader
         <img
-          src={p.src}
+          src={displayPhotoSrc(p)}
           alt={alt}
           draggable={false}
           style={{
