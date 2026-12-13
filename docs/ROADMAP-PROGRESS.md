@@ -3,6 +3,12 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-13 — Visual baselines regenerated for the 52-template catalogue
+
+The Linux baselines for the 14 new templates and the new sizes are now generated in this environment: 127 new shots, 394 combinations in all, and none of the old baselines changed. Every new template and size was checked by eye before committing: business card, certificate, invitation, sticker sheet, menu, logo mark, the four seasonal templates, presentation, LinkedIn banner, email header and the Pinterest pin, plus older templates at the new menu and logo sizes. All show their own words with nothing clipped and nothing blank; the photo placeholders are the usual silhouettes. One pattern worth knowing: flyer templates at the tall menu size leave a gap of empty space between the content and the bottom-pinned footer, the same for old and new templates, so the shots record the current layout as it is.
+
+Verification: `tsc` clean, lint clean, `pnpm build` clean, full suite green (270 tests, including the 394 visual baselines).
+
 ## 2026-12-13 — Stage 4, the rest: new kinds, My templates, sheets, pages, linked sizes
 
 Everything left in Stage 4 except the template count, which stays ongoing at 52.
@@ -19,7 +25,7 @@ Everything left in Stage 4 except the template count, which stays ongoing at 52.
 
 Verification: `tsc` clean, lint clean, `pnpm build` clean. New `tests/stage4.spec.ts` (34 tests: formats, seasonal months, template bounds, imposition and cut marks, page and linked-size logic, My templates, and browser flows including a real two-page PDF, a Sheet PDF and a panorama ZIP). The full non-visual suite passes (264 tests, run on Windows with the installed Chrome).
 
-**Not verified: the visual baselines.** `tests/visual.spec.ts` now covers 52 templates and 394 combinations, and needs new Linux baselines for the 14 new templates and the 5 new sizes on existing ones. They were not regenerated because the existing baselines come from a different Linux environment and Windows renders differ. All 394 combinations render without error; the layouts were checked by eye before the last pin and size changes, which were not re-rendered. Regenerate with `playwright test tests/visual.spec.ts --update-snapshots` in the original environment and look at the new shots before committing them.
+**Visual baselines, now verified:** the Linux baselines are regenerated (see the entry above): 127 new shots for the 14 new templates and the new sizes, 394 combinations in all, each new shot checked by eye before committing.
 
 ## 2026-12-13 — Stage 4, Feature 2, first batch: industry packs, 20 templates
 
