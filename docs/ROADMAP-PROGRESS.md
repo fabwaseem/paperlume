@@ -3,6 +3,10 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-13 — Fix: approve the protobufjs build script
+
+The Vercel deployment failed during install: pnpm 12 refused to run the protobufjs install script (a transitive dependency of onnxruntime-web, added for background removal) because it was not approved, so the install exited before the app build. `pnpm-workspace.yaml` now allows the protobufjs build script. A clean install runs the script and completes, and the build and lint are clean.
+
 ## 2026-12-13 — Stage 3, Feature 8: Stock photo search
 
 Stock photos can now be searched from Unsplash and Pexels, free with attribution, from a Stock photos section in the Photo panel.
