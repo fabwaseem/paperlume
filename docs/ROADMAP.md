@@ -113,7 +113,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 
 *Goal: AI that saves real time, run so the user stays in control of cost and privacy.*
 
-**Runs in the browser, free:** background removal (stage 3), upscaling, smart crop to faces, colour palette from a photo (done), auto-layout suggestions, spell check. (done 2026-12-13: auto-layout suggestions)
+**Runs in the browser, free:** background removal (stage 3), upscaling, smart crop to faces, colour palette from a photo (done), auto-layout suggestions, spell check. (done 2026-12-13: auto-layout suggestions and spell check)
 
 **Uses the user's own API key, or a hosted credit plan from stage 9:** (done 2026-12-13: provider interface and settings in the Smart help panel; the demo provider runs free, no key)
 - Write and rewrite: headlines, captions, calls to action, tone shift, shorten or expand, brand voice from the brand kit.
