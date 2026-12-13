@@ -7,6 +7,7 @@ import { displayPhotoSrc, freshPhoto, type Photo, type PhotoShape, type Style } 
 import { scheduleBake } from "@/lib/adjust"
 import { eraseRegion } from "@/lib/erase"
 import { imageToDataUrl, randomPhoto } from "@/lib/images"
+import { getStockKey, searchStock, setStockKey, STOCK_SOURCES, type StockPhoto, type StockSource } from "@/lib/stock"
 import { upscaleImage } from "@/lib/upscale"
 import { useCurrent, useStudio } from "@/lib/store"
 import { toast } from "@/lib/toast"
@@ -37,6 +38,13 @@ export function PhotoPanel() {
   const [hasMask, setHasMask] = useState(false)
   const eraseCanvas = useRef<HTMLCanvasElement>(null)
   const painting = useRef(false)
+  const [stockSource, setStockSource] = useState<StockSource>("unsplash")
+  const [stockKey, setStockKeyState] = useState<string | null>(() => getStockKey("unsplash"))
+  const [keyInput, setKeyInput] = useState("")
+  const [stockQuery, setStockQuery] = useState("")
+  const [stockResults, setStockResults] = useState<StockPhoto[]>([])
+  const [stockSearching, setStockSearching] = useState(false)
+  const [stockError, setStockError] = useState<string | null>(null)
 
   const set = (key: string, patch: Partial<Photo>) => update((d) => Object.assign(d.content.photo, patch), key)
   const setStyle = (key: string, patch: Partial<Style>) => update((d) => Object.assign(d.style, patch), key)
@@ -63,7 +71,7 @@ export function PhotoPanel() {
     setError(null)
     try {
       const src = await fn()
-      set("photo.src", { src, x: 50, y: 35, zoom: 1 })
+      set("photo.src", { src, x: 50, y: 35, zoom: 1, attribution: undefined })
       bakePhoto(src)
       toast("Photo updated", { tone: "success" })
     } catch (e) {
@@ -144,6 +152,40 @@ export function PhotoPanel() {
       setErasing(false)
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn’t erase that")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Searches stock photos with the user's own key for the provider.
+  const searchStockPhotos = async () => {
+    if (!stockQuery.trim() || !stockKey) return
+    setStockSearching(true)
+    setStockError(null)
+    try {
+      const photos = await searchStock(stockSource, stockQuery.trim(), stockKey)
+      setStockResults(photos)
+      if (!photos.length) setStockError("Nothing found for that search.")
+    } catch (e) {
+      setStockError(e instanceof Error ? e.message : "Couldn’t search")
+    } finally {
+      setStockSearching(false)
+    }
+  }
+
+  // Downloads a stock photo as the design's photo, and keeps its credit.
+  const pickStock = async (photo: StockPhoto) => {
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await fetch(photo.full)
+      if (!res.ok) throw new Error("Couldn’t fetch that photo")
+      const src = await imageToDataUrl(await res.blob())
+      set("photo.src", { src, x: 50, y: 35, zoom: 1, attribution: photo.attribution })
+      bakePhoto(src)
+      toast("Photo added", { tone: "success" })
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn’t add that photo")
     } finally {
       setBusy(false)
     }
@@ -257,6 +299,14 @@ export function PhotoPanel() {
           {p.src ? "Drag on the photo to set its focus." : "Drop or paste an image here, or:"}
           <ClipboardPaste size={12} className="hidden md:block" />
         </p>
+        {p.attribution && (
+          <p className="mt-1 text-[12px] text-fg-3">
+            {p.attribution}
+            <button type="button" className="press ml-2 underline" onClick={() => set("photo.attribution", { attribution: undefined })}>
+              Clear credit
+            </button>
+          </p>
+        )}
         <div className="mt-2 grid grid-cols-2 gap-2">
           <Button variant="primary" onClick={() => input.current?.click()}>
             <ImageUp size={15} /> Upload
@@ -264,10 +314,10 @@ export function PhotoPanel() {
           <Button onClick={() => load(() => randomPhoto())}>
             <Shuffle size={15} /> Random photo
           </Button>
-          <Button onClick={() => set("photo.seed", { src: "", seed: Math.floor(Math.random() * 1e5), adjustedSrc: undefined })}>
+          <Button onClick={() => set("photo.seed", { src: "", seed: Math.floor(Math.random() * 1e5), adjustedSrc: undefined, attribution: undefined })}>
             <Sparkles size={15} /> New art
           </Button>
-          <Button onClick={() => set("photo.src", { src: "", adjustedSrc: undefined })} disabled={!p.src}>
+          <Button onClick={() => set("photo.src", { src: "", adjustedSrc: undefined, attribution: undefined })} disabled={!p.src}>
             <Trash2 size={15} /> Remove
           </Button>
         </div>
@@ -399,6 +449,99 @@ export function PhotoPanel() {
               />
             ) : (
               <p className="text-[13px] leading-snug text-fg-2">Add a photo to adjust it: curves, levels, colour, vignette, sharpen and blur, LUTs and duotone.</p>
+            )}
+          </Section>
+
+          <Section title="Stock photos">
+            <Segmented<StockSource>
+              value={stockSource}
+              onChange={(v) => {
+                setStockSource(v)
+                setStockKeyState(getStockKey(v))
+                setStockResults([])
+                setStockError(null)
+              }}
+              options={STOCK_SOURCES.map((s) => ({ value: s.id, label: s.name }))}
+            />
+            {!stockKey ? (
+              <div className="grid gap-2">
+                <p className="text-[13px] leading-snug text-fg-2">
+                  Search {STOCK_SOURCES.find((s) => s.id === stockSource)?.name} with your own free API key. The key stays in this browser and is only sent to{" "}
+                  {STOCK_SOURCES.find((s) => s.id === stockSource)?.name}.
+                </p>
+                <input
+                  type="password"
+                  value={keyInput}
+                  onChange={(e) => setKeyInput(e.target.value)}
+                  placeholder={`${STOCK_SOURCES.find((s) => s.id === stockSource)?.name} API key`}
+                  aria-label={`${STOCK_SOURCES.find((s) => s.id === stockSource)?.name} API key`}
+                  className="h-11 w-full rounded-[12px] border border-line bg-card px-3 text-[14px] outline-none placeholder:text-fg-3 focus:border-fg/35"
+                />
+                <Button
+                  size="sm"
+                  disabled={!keyInput.trim()}
+                  onClick={() => {
+                    setStockKey(stockSource, keyInput.trim())
+                    setStockKeyState(keyInput.trim())
+                    setKeyInput("")
+                  }}
+                >
+                  Save key
+                </Button>
+                <p className="text-[12px] leading-snug text-fg-3">
+                  Get a free key at {STOCK_SOURCES.find((s) => s.id === stockSource)?.keyUrl}. No key is stored anywhere else.
+                </p>
+              </div>
+            ) : (
+              <div className="grid gap-2">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={stockQuery}
+                    onChange={(e) => setStockQuery(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && void searchStockPhotos()}
+                    placeholder="Search photos…"
+                    aria-label="Search stock photos"
+                    className="h-11 min-w-0 flex-1 rounded-[12px] border border-line bg-card px-3 text-[14px] outline-none placeholder:text-fg-3 focus:border-fg/35"
+                  />
+                  <Button size="sm" onClick={() => void searchStockPhotos()} disabled={!stockQuery.trim() || stockSearching}>
+                    Search
+                  </Button>
+                </div>
+                <button
+                  type="button"
+                  className="press w-fit text-[13px] text-fg-2 underline"
+                  onClick={() => {
+                    setStockKey(stockSource, "")
+                    setStockKeyState(null)
+                    setStockResults([])
+                  }}
+                >
+                  Change key
+                </button>
+                {stockSearching && <p className="text-[13px] text-fg-2">Searching…</p>}
+                {stockError && <p className="text-[12.5px] text-red-500">{stockError}</p>}
+                {stockResults.length > 0 && (
+                  <>
+                    <div className="grid grid-cols-2 gap-2">
+                      {stockResults.map((photo) => (
+                        <button
+                          key={photo.id}
+                          type="button"
+                          onClick={() => void pickStock(photo)}
+                          className="press group overflow-hidden rounded-[14px] border border-line bg-card-2 text-left"
+                          title={photo.attribution}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element -- remote stock thumbnail */}
+                          <img src={photo.thumb} alt={photo.alt} className="aspect-[4/3] w-full object-cover" loading="lazy" />
+                          <span className="block truncate px-2 py-1.5 text-[12px] text-fg-2">{photo.photographer}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[12px] leading-snug text-fg-3">Picking a photo adds it to the design and saves its credit with it.</p>
+                  </>
+                )}
+              </div>
             )}
           </Section>
         </div>

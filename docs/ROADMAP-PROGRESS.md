@@ -3,7 +3,20 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
-## 2026-12-13 — Stage 3, Feature 7: Cutout shadows and outlines, object eraser, upscaling
+## 2026-12-13 — Stage 3, Feature 8: Stock photo search
+
+Stock photos can now be searched from Unsplash and Pexels, free with attribution, from a Stock photos section in the Photo panel.
+
+There is no key in the app and none is invented: the user enters their own free API key for the provider, which is stored in this browser only (localStorage) and sent only to that provider. Without a key the section explains where to get one (Unsplash developers, Pexels API) and asks for it; with a key it offers a search field and a grid of results with the photographer's name. Picking a photo downloads it as the design's photo and saves its credit line with it ("Photo by Jane Doe on Unsplash"), shown under the preview with a way to clear it. A new upload, random photo or new art clears the credit, since it is a different photo; cutting out, upscaling or erasing keeps it, since it is the same photo changed. A rejected key says so plainly.
+
+- New `src/lib/stock.ts`: the providers, the key store, the search calls and the result parsers.
+- `src/lib/design.ts`: `attribution` on the photo.
+- `src/components/studio/panels/PhotoPanel.tsx`: the Stock photos section, the key prompt and the search, picking a photo, the credit line, and clearing the credit when the photo is replaced.
+- New `tests/stock.spec.ts` (7 tests): both result parsers, the key prompt, an Unsplash search with results and picking one setting the photo with its credit, a saved key surviving a reload, a Pexels search under its own key, and a rejected key saying so plainly. The APIs and the images are mocked, so no real key is ever used.
+
+Verification: `tsc` clean, lint clean, `pnpm build` clean, all 7 new tests pass, and the full suite passes (205 tests, including the 126 visual baselines unchanged).
+
+Note for the user: stock search needs a free Unsplash or Pexels API key to use. Get one at unsplash.com/developers or pexels.com/api and enter it in the Photo panel's Stock photos section.
 
 Three image tools, all on the device. A shadow and an outline that follow the subject's shape, an object eraser, and a 4x upscale from a small local model.
 

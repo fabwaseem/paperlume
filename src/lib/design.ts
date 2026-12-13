@@ -49,6 +49,8 @@ export type Photo = {
   cutoutFx?: CutoutFx
   /** The photo with its adjustments baked in, a PNG data URL. */
   adjustedSrc?: string
+  /** The credit line for a stock photo, e.g. "Photo by Jane Doe on Unsplash". */
+  attribution?: string
 }
 
 /** The image to show for a photo: the baked adjustments when there are any, else the original. */
