@@ -40,6 +40,15 @@ Headlines, captions and calls to action, in the brand kit's voice when it has on
 
 Verification: type check clean, lint clean, production build clean, targeted spec green, full suite green (321 tests, including the 618 visual baselines).
 
+## 2026-12-13 — Stage 5, Feature 5: translate a design
+
+The whole design in another language, Urdu first, then seventeen more. The translation comes back next to the original, with a warning when a field grew by more than a quarter, and a check after applying that measures the live canvas for text that overflows its box.
+
+- `src/lib/ai-translate.ts`: `TRANSLATE_LANGUAGES`, `translateDesignFields`, the longer-by flags, and `findOverflowingText` over the live `[data-k]` elements.
+- `tests/ai-translate.spec.ts`: unit tests and a UI round trip (Spanish demo translation, side by side, apply, overflow check).
+
+Verification: type check clean, lint clean, production build clean, targeted spec green, full suite green (321 tests, including the 618 visual baselines).
+
 ## 2026-12-13 — Stage 4, Feature 2: industry packs to 150+ templates
 
 One hundred more templates, ten per pack, so the catalogue is now 164 in all: restaurant (brunch, pizza night, desserts, happy hour, catering, food truck, lunch deal, chef's special, coffee, today's special), real estate (just listed, just sold, weekend viewing, luxury, rental, condo launch, new listing, price drop, home tour, property banner), fitness (bootcamp, yoga, personal trainer, marathon, swim, spin, membership deal, transformation, workout of the day, class reminder), events (comedy night, art exhibition, film screening, book launch, charity gala, farmers market, countdown, ticket sale, lineup reveal, event reminder), education (summer school, language course, coding bootcamp, exam prep, scholarship, music lessons, enrolment open, graduation, study tips, class announcement), retail (clearance, grand opening, weekend market, gift guide, flash sale, loyalty program, product launch, discount code, new arrival, sale countdown), SaaS (webinar invite, product update, pricing change, customer story, changelog, free trial, feature highlight, tip of the week, milestone, product banner), creator (podcast episode, livestream, merch drop, meetup, collab call, newsletter, new episode, behind the scenes, Q&A, stream banner), wedding (engagement party, bridal shower, rehearsal dinner, reception, thank you, honeymoon fund, wedding countdown, venue reveal, gift registry, wedding story) and nonprofit (blood drive, food drive, charity run, gala dinner, donation drive, awareness week, volunteers needed, impact report, donation appeal, fundraiser story). Every one is a hand-laid-out tree with its own palette and copy, in the Lahore flavour of the earlier packs.
