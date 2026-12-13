@@ -1,25 +1,30 @@
 "use client"
 
-import { Download, FileSpreadsheet, Link2, Loader2, Upload, X } from "lucide-react"
-import { useMemo, useRef, useState, type DragEvent } from "react"
+import { Download, FileSpreadsheet, Images, Link2, Loader2, Upload, X } from "lucide-react"
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react"
 import {
   applyRow,
   autoMap,
   BULK_TARGETS,
+  designHasQr,
   fetchGoogleSheet,
+  imageColumns,
   parseCsv,
   parseXlsx,
+  prepareSheetImages,
   type BulkMapping,
+  type ImageProblem,
   type SheetData,
 } from "@/lib/bulk"
 import type { Design } from "@/lib/design"
 import { download, fileNameFor, renderBlob, renderDesignsPdf, zip } from "@/lib/exporter"
 import { formatOf, nativeWidth } from "@/lib/formats"
+import { imageToDataUrl } from "@/lib/images"
 import { useCurrent, useStudio } from "@/lib/store"
 import { toast } from "@/lib/toast"
 import { withOffscreen } from "../offscreen"
 import { Thumb } from "../Thumb"
-import { Button, cx, fieldCls, Label, NumberField, Section, Segmented, Select, PanelHeader } from "../ui"
+import { Button, cx, fieldCls, Label, NumberField, Section, Segmented, Select, PanelHeader, Toggle } from "../ui"
 
 /**
  * Bulk create (Stage 6): one design becomes many, one per spreadsheet
@@ -50,11 +55,49 @@ export function BulkPanel() {
   const format = formatOf(design)
   const [width, setWidth] = useState(() => (format.unit === "px" ? Math.min(format.w * 2, 4000) : nativeWidth(format, 300)))
   const [busy, setBusy] = useState<{ label: string; progress: number } | null>(null)
+  const [fitText, setFitText] = useState(true)
+  /** Image files added for file-name cells, by lowercase name. */
+  const [imageFiles, setImageFiles] = useState<Map<string, string>>(new Map())
+  /** The sheet with image cells resolved to data URLs, kept with the inputs it was made from. */
+  const [prepared, setPrepared] = useState<{
+    from: { sheet: SheetData; mapping: BulkMapping; files: Map<string, string> }
+    sheet: SheetData
+    problems: ImageProblem[]
+  } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const imageInput = useRef<HTMLInputElement>(null)
 
+  const needsImages = imageColumns(mapping).length > 0
+  const qrMapped = Object.values(mapping).includes("qr.url")
+
+  // Image cells resolve whenever the sheet, the mapping or the added
+  // files change: URLs fetched once, file names matched, failures
+  // reported per row instead of failing the run.
+  useEffect(() => {
+    if (!sheet || !needsImages) return
+    let live = true
+    const from = { sheet, mapping, files: imageFiles }
+    prepareSheetImages(sheet, mapping, imageFiles)
+      .then((out) => {
+        if (live) setPrepared({ from, ...out })
+      })
+      .catch(() => {
+        if (live) setPrepared({ from, sheet, problems: [] })
+      })
+    return () => {
+      live = false
+    }
+  }, [sheet, mapping, imageFiles, needsImages])
+
+  const preparedCurrent =
+    prepared && sheet && prepared.from.sheet === sheet && prepared.from.mapping === mapping && prepared.from.files === imageFiles
+      ? prepared
+      : null
+  const preparing = !!sheet && needsImages && !preparedCurrent
+  const effectiveSheet = preparedCurrent?.sheet ?? sheet
   const designs = useMemo(
-    () => (sheet ? sheet.rows.map((row) => applyRow(design, row, mapping)) : []),
-    [design, sheet, mapping],
+    () => (effectiveSheet ? effectiveSheet.rows.map((row) => applyRow(design, row, mapping, { fitText })) : []),
+    [design, effectiveSheet, mapping, fitText],
   )
   const mappedCount = Object.keys(mapping).length
 
@@ -80,6 +123,18 @@ export function BulkPanel() {
     setDragging(false)
     const file = e.dataTransfer.files[0]
     if (file) void takeFile(file)
+  }
+
+  const takeImages = async (files: FileList) => {
+    const next = new Map(imageFiles)
+    for (const file of files) {
+      try {
+        next.set(file.name.toLowerCase(), await imageToDataUrl(file))
+      } catch {
+        toast(`“${file.name}” could not be read as an image.`, { tone: "error" })
+      }
+    }
+    setImageFiles(next)
   }
 
   const takeLink = async () => {
@@ -283,6 +338,12 @@ export function BulkPanel() {
           <p className="-mt-1 text-[12.5px] leading-[1.5] text-fg-3">
             Each column lands on a field of this design. Columns left ignored stay out of every row.
           </p>
+          <Toggle
+            label="Fit long text automatically"
+            hint="A long name or title shrinks to its box instead of spilling"
+            checked={fitText}
+            onChange={setFitText}
+          />
           {sheet.headers.map((header, i) => (
             <div key={`${header}-${i}`}>
               <Select
@@ -303,11 +364,65 @@ export function BulkPanel() {
               </p>
             </div>
           ))}
+
+          {needsImages && (
+            <div className="grid gap-2 rounded-[18px] bg-card-2/60 p-3.5">
+              <p className="flex items-center gap-2 text-[13px] font-[750]">
+                <Images size={15} /> Images in the sheet
+              </p>
+              <p className="text-[12px] leading-[1.5] text-fg-2">
+                A cell can hold an image link, fetched as it is, or a file name. Add the files here and each row picks its own by name.
+              </p>
+              <div>
+                <Button variant="soft" size="sm" onClick={() => imageInput.current?.click()}>
+                  Add image files
+                </Button>
+                <input
+                  ref={imageInput}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  aria-label="Image files"
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files?.length) void takeImages(e.target.files)
+                    e.target.value = ""
+                  }}
+                />
+              </div>
+              {imageFiles.size > 0 && (
+                <p className="text-[12px] text-fg-3">
+                  {imageFiles.size} {imageFiles.size === 1 ? "file" : "files"} added: {[...imageFiles.keys()].join(", ")}
+                </p>
+              )}
+              {preparing && (
+                <p className="flex items-center gap-2 text-[12px] text-fg-2">
+                  <Loader2 size={13} className="animate-spin" /> Fetching row images…
+                </p>
+              )}
+            </div>
+          )}
+
+          {qrMapped && !designHasQr(design) && (
+            <p className="rounded-[18px] bg-amber-500/10 p-3.5 text-[12.5px] leading-[1.5] text-amber-700 dark:text-amber-300">
+              A QR link is mapped, but this design has no QR code to put it in. Add one from the Add panel, and every row gets its own code.
+            </p>
+          )}
         </Section>
       )}
 
       {sheet && (
         <Section title="Preview" count={designs.length}>
+          {preparedCurrent && preparedCurrent.problems.length > 0 && (
+            <div className="grid gap-1 rounded-[18px] bg-amber-500/10 p-3.5 text-[12.5px] leading-[1.5] text-amber-700 dark:text-amber-300">
+              {preparedCurrent.problems.slice(0, 4).map((p, i) => (
+                <p key={i}>
+                  Row {p.row}: {p.header} “{p.value}” {p.reason}.
+                </p>
+              ))}
+              {preparedCurrent.problems.length > 4 && <p>…and {preparedCurrent.problems.length - 4} more like these.</p>}
+            </div>
+          )}
           {mappedCount === 0 ? (
             <p className="rounded-[18px] bg-card-2/60 p-3.5 text-[12.5px] leading-[1.5] text-fg-2">
               No column is mapped yet, so every row would look the same. Map at least one column above.
@@ -343,7 +458,7 @@ export function BulkPanel() {
             ]}
           />
           <NumberField label="Width" value={width} min={200} max={12000} step={10} suffix="px wide" onChange={setWidth} />
-          <Button variant="volt" size="lg" className="w-full" onClick={() => void exportAll()} disabled={!!busy || mappedCount === 0}>
+          <Button variant="volt" size="lg" className="w-full" onClick={() => void exportAll()} disabled={!!busy || preparing || mappedCount === 0}>
             {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
             {busy ? `${busy.label} ${busy.progress > 0 ? `${Math.round(busy.progress * 100)}%` : ""}` : `Export ${designs.length} ${designs.length === 1 ? "design" : "designs"}`}
           </Button>

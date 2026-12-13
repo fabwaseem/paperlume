@@ -1,5 +1,7 @@
 import { uid, type Design } from "./design"
 import { setPath } from "./editor"
+import type { CanvasElement } from "./elements"
+import { getTemplate } from "@/templates/registry"
 
 /**
  * Bulk create (Stage 6): one design becomes many, one per spreadsheet
@@ -283,8 +285,10 @@ export async function fetchGoogleSheet(input: string): Promise<SheetData> {
 /** A place a column can land: a content path, or a bulk-only target. */
 export type BulkTarget = { id: string; label: string; group: string }
 
-/** The design fields a column can fill. Photo and QR targets join in their own features. */
+/** The design fields a column can fill. */
 export const BULK_TARGETS: BulkTarget[] = [
+  { id: "__photo", label: "Photo (URL or file name)", group: "Photo & logo" },
+  { id: "brand.logo", label: "Logo (URL or file name)", group: "Photo & logo" },
   { id: "headline.lead", label: "Headline", group: "Main words" },
   { id: "headline.accent", label: "Headline accent", group: "Main words" },
   { id: "lede", label: "Intro", group: "Main words" },
@@ -406,6 +410,13 @@ const SYNONYMS: Record<string, string> = {
   value: "stats.0.value",
   button: "cta.button",
   cta: "cta.button",
+  photo: "__photo",
+  image: "__photo",
+  picture: "__photo",
+  avatar: "__photo",
+  headshot: "__photo",
+  portrait: "__photo",
+  logo: "brand.logo",
   filename: "__name",
   file: "__name",
 }
@@ -437,27 +448,131 @@ export function autoMap(headers: string[], targets: BulkTarget[] = BULK_TARGETS)
   return mapping
 }
 
+export type BulkOptions = {
+  /** Shrink mapped text that outgrows its box, instead of letting it spill. Default on in the panel. */
+  fitText?: boolean
+}
+
 /**
  * One row as a design: the open design with the mapped columns written
- * into its fields. A mapped QR link switches the QR section on. The
- * parked pages of a multi-page design keep their own words; the row
- * fills the page being edited.
+ * into its fields. A mapped QR link switches the QR section on, so each
+ * row carries its own code. A photo column sets the design's photo
+ * (prepareSheetImages turns URLs and file names into data URLs first).
+ * With fitText, text bound to a mapped field shrinks to its box when a
+ * long value lands in it. The parked pages of a multi-page design keep
+ * their own words; the row fills the page being edited.
  */
-export function applyRow(design: Design, row: string[], mapping: BulkMapping): Design {
+export function applyRow(design: Design, row: string[], mapping: BulkMapping, opts: BulkOptions = {}): Design {
   const d = structuredClone(design)
   d.id = uid()
+  const mappedPaths = new Set<string>()
   for (const [col, target] of Object.entries(mapping)) {
     const value = row[Number(col)] ?? ""
     if (target === "__name") {
       if (value) d.name = value
+    } else if (target === "__photo") {
+      if (value) d.content.photo = { ...d.content.photo, src: value, adjustedSrc: undefined, aiGenerated: undefined }
     } else {
       setPath(d.content, target, value)
+      mappedPaths.add(target)
       if (target === "qr.url" && value) d.hidden = d.hidden.filter((h) => h !== "qr")
     }
+  }
+  if (opts.fitText && mappedPaths.size > 0) {
+    const walk = (els: CanvasElement[]) => {
+      for (const el of els) {
+        if (el.type === "text" && el.binding && mappedPaths.has(el.binding)) {
+          el.style = { ...el.style, layout: { ...el.style?.layout, fit: el.style?.layout?.fit ?? "shrink" } }
+        }
+        if (el.children) walk(el.children)
+      }
+    }
+    walk(d.elements)
   }
   return d
 }
 
 /** Every row as a design, in sheet order. */
-export const rowDesigns = (design: Design, sheet: SheetData, mapping: BulkMapping): Design[] =>
-  sheet.rows.map((row) => applyRow(design, row, mapping))
+export const rowDesigns = (design: Design, sheet: SheetData, mapping: BulkMapping, opts: BulkOptions = {}): Design[] =>
+  sheet.rows.map((row) => applyRow(design, row, mapping, opts))
+
+/** True when the design can show a QR code: a QR element, or a template with a QR section. */
+export function designHasQr(design: Design): boolean {
+  const walk = (els: CanvasElement[]): boolean => els.some((el) => el.type === "qr" || (el.children ? walk(el.children) : false))
+  return walk(design.elements) || getTemplate(design.templateId).sections.includes("qr")
+}
+
+/* ───────────────────── Images in the sheet ───────────────────── */
+
+/** Targets whose cells hold an image: a URL, a data URL, or a file name to match against added files. */
+export const IMAGE_TARGETS = new Set(["__photo", "brand.logo"])
+
+/** Columns mapped to an image target. */
+export const imageColumns = (mapping: BulkMapping): number[] =>
+  Object.entries(mapping)
+    .filter(([, target]) => IMAGE_TARGETS.has(target))
+    .map(([col]) => Number(col))
+
+export type ImageProblem = { row: number; header: string; value: string; reason: string }
+
+/** Fetches an image URL into a data URL, downscaled like an upload. */
+async function fetchImageDataUrl(url: string): Promise<string> {
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`the server answered ${res.status}`)
+  const blob = await res.blob()
+  if (!blob.type.startsWith("image/")) throw new Error("that link is not an image")
+  const { imageToDataUrl } = await import("./images")
+  return imageToDataUrl(blob)
+}
+
+/**
+ * Turns image cells into data URLs the design can hold: a URL is
+ * fetched (once per address, however many rows use it), a file name is
+ * matched against the image files the person added, and a data URL
+ * passes through. A cell that cannot be resolved becomes empty, so the
+ * placeholder stays, and is reported with its row so nothing fails
+ * silently. The sheet itself is not changed; a prepared copy comes back.
+ */
+export async function prepareSheetImages(
+  sheet: SheetData,
+  mapping: BulkMapping,
+  files: Map<string, string>,
+  fetchImage: (url: string) => Promise<string> = fetchImageDataUrl,
+): Promise<{ sheet: SheetData; problems: ImageProblem[] }> {
+  const cols = imageColumns(mapping)
+  if (cols.length === 0) return { sheet, problems: [] }
+  const problems: ImageProblem[] = []
+  const cache = new Map<string, Promise<string>>()
+  const rows: string[][] = []
+  for (const [r, row] of sheet.rows.entries()) {
+    const next = [...row]
+    for (const col of cols) {
+      const value = (row[col] ?? "").trim()
+      if (!value || value.startsWith("data:")) continue
+      if (/^https?:\/\//i.test(value)) {
+        try {
+          if (!cache.has(value)) cache.set(value, fetchImage(value))
+          next[col] = await cache.get(value)!
+        } catch (e) {
+          next[col] = ""
+          problems.push({
+            row: r + 1,
+            header: sheet.headers[col],
+            value,
+            reason: `could not be fetched (${e instanceof Error ? e.message : "network error"}); the placeholder stays`,
+          })
+        }
+      } else {
+        const name = value.split(/[\\/]/).pop()!.toLowerCase()
+        const found = files.get(name)
+        if (found) next[col] = found
+        else {
+          next[col] = ""
+          problems.push({ row: r + 1, header: sheet.headers[col], value, reason: "was not among the added image files; the placeholder stays" })
+        }
+      }
+    }
+    rows.push(next)
+  }
+  return { sheet: { ...sheet, rows }, problems }
+}

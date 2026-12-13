@@ -3,6 +3,16 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 6, Feature 2: row images, a QR code per row, long text fitted
+
+A photo or logo column now holds an image link or a file name. Links are fetched once per address and stored as data URLs, downscaled like an upload; file names match against image files added in the panel, so a folder of headshots lands on the right rows. A cell that cannot be resolved (a dead link, a file that was not added) keeps the placeholder and is reported with its row number in the preview, never silently. A mapped QR link gives every row its own code, and when the design has no QR code to put it in, the panel says so and names the fix. Long values shrink to their box: text bound to a mapped field gets the auto-fit shrink layout, behind a toggle that starts on.
+
+- `src/lib/bulk.ts`: `__photo` and `brand.logo` targets with header synonyms (photo, headshot, logo…), `prepareSheetImages` (URL fetch with a per-address cache, file-name matching, data URLs passed through, per-row problems), `designHasQr`, and `applyRow` options: the photo lands on the design's photo, and `fitText` sets the shrink layout on text bound to mapped fields.
+- `src/components/studio/panels/BulkPanel.tsx`: the fit toggle, the images block (add files, what was added, fetching state), the no-QR warning, and the per-row image problems in the preview. Export waits while images resolve.
+- `tests/bulk-images.spec.ts`: 7 tests. Auto-mapping, resolution by name and URL with failures reported, the fetch cache, photo and fit application, QR detection, and two UI round trips: a file name matched and a missing one reported, and the no-QR warning on the certificate template.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 7/7, full suite green (338 tests, including the 618 visual baselines).
+
 ## 2026-12-14 — Stage 6, Feature 1: bulk create from a spreadsheet
 
 One design becomes many, one per spreadsheet row. The new Bulk panel takes a CSV or Excel file (dropped, chosen, or pasted as rows), or a Google Sheets link: the link is turned into the sheet's CSV export address and read in the browser, so a sheet shared by link works with no key, no sign-in and no server, and a private sheet refuses in plain words with the fix named. Columns map to the design's own fields (headline, name, course badge, date, QR link, contacts, numbers, a file-name column), auto-mapped where the header gives it away and changeable per column. Every row previews as a thumbnail before anything exports, and the export is one PDF with a page per row at the exact print size, or a ZIP of PNG, JPG or WebP images named from the sheet.

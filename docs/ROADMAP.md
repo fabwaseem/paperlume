@@ -134,7 +134,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 | Feature | Effort |
 |---|---|
 | Bulk create from CSV, XLSX or Google Sheets: map columns to fields, preview every row, export a ZIP or one PDF (done 2026-12-14) | L |
-| Images by URL or filename in the sheet; a QR code per row; fit long text automatically | M |
+| Images by URL or filename in the sheet; a QR code per row; fit long text automatically (done 2026-12-14) | M |
 | Variables in text (`{name}`, `{date}`) and conditional sections | M |
 | Certificates, name badges, price tags and event tickets as first-class bulk templates | M |
 | Batch export: all designs, all sizes, chosen formats, a naming pattern | S |
