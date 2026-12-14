@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 9, Feature 1: schedule and post, with a content calendar
+
+A new Publish tab opens the stage. The open design's caption is drafted from its own words, the seven platforms are one tap each, and the best posting times for the picked platforms sit beside the date field, one tap to use. Scheduling puts the post on a content calendar grouped by day; the queue lives in IndexedDB, so it survives reloads. Caption limits are named before a post is refused anywhere: a caption over X's 280 characters says so in the panel.
+
+Posting runs on the person's own developer app and token for each platform, entered in the panel and kept in this browser only, the same pattern as the AI, stock-photo and cloud-drive keys. The request for each platform is built against its own API and the platform's answer is reported as it comes, including a refusal. Without a token, posting is a local demo that marks the post posted in this browser and says exactly that; nothing pretends a post reached a platform it did not. A browser queue only runs while the app is open, so due posts send when the panel opens or on "Post now", and the panel says so. Hosted scheduling that runs while the person is away is part of Pro and awaits the user's own server and platform app approvals, which only he can obtain.
+
+- `src/lib/schedule.ts`: the platforms with best hours and caption limits, `nextBestSlot`, the caption draft, the queue store in IndexedDB, token storage, per-platform post requests, and sending with honest outcomes. `src/components/studio/panels/PublishPanel.tsx`: the Schedule, Content calendar and Platform tokens sections. `src/components/studio/Studio.tsx`: the Publish tab, loaded on demand, last in the rail so existing tab numbers keep their meaning.
+- `tests/schedule.spec.ts`: 6 tests. Platform data, best slots, caption drafting and limits, due posts and calendar grouping, token-carrying requests, and through the real panel: schedule, see it queued on the calendar, post now with the demo labelled as a demo, reload and find the queue still there.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 6/6, full suite green (406 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-14 — Stage 8, Feature 7: printer links and sending to cloud drives
 
 The Share tab gains Send it out, and with it Stage 8 closes. A printer link opens a download page carrying the design: the print-ready PDF with 3 mm bleed and crop marks at the exact print size, plus a PNG, so a printer needs no account and no attachment has to survive an inbox.

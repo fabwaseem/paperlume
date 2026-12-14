@@ -22,6 +22,7 @@ import {
   Save,
   Shapes,
   Share2,
+  Megaphone,
   Sparkles,
   Sun,
   Table2,
@@ -73,6 +74,11 @@ const SharePanel = dynamic(() => import("./panels/SharePanel").then((m) => m.Sha
   ssr: false,
   loading: () => <p className="p-4 text-[13px] text-fg-2">Loading Share…</p>,
 })
+/** Publish loads on demand too: scheduling, previews, print and plans are only needed when the tab opens. */
+const PublishPanel = dynamic(() => import("./panels/PublishPanel").then((m) => m.PublishPanel), {
+  ssr: false,
+  loading: () => <p className="p-4 text-[13px] text-fg-2">Loading Publish…</p>,
+})
 /** A share link renders the shared design instead of the editor; it loads only when the address carries one. */
 const SharedView = dynamic(() => import("./SharedView").then((m) => m.SharedView), { ssr: false })
 /** Comment pins load with the Share tab; they are chrome, never part of the design. */
@@ -108,6 +114,7 @@ const TABS = [
   { id: "bulk", label: "Bulk", short: "Bulk", icon: Table2, Panel: BulkPanel },
   { id: "motion", label: "Motion", short: "Motion", icon: Clapperboard, Panel: MotionPanel },
   { id: "share", label: "Share", short: "Share", icon: Share2, Panel: SharePanel },
+  { id: "publish", label: "Publish", short: "Publish", icon: Megaphone, Panel: PublishPanel },
 ] as const
 
 type TabId = (typeof TABS)[number]["id"]
