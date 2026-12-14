@@ -3,6 +3,18 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 8, Feature 3: comments, mentions and review
+
+The Share tab gains Comments. Add a comment, click the design where it belongs, and a numbered pin lands there; pins track zoom, scroll and letterboxing, and only the open page's pins show. A thread carries replies, @mentions picked out of the text, resolve and reopen, and delete. Under the threads sits the review flow: request a review, then approve or request changes with an optional note, who and when recorded and shown in plain words.
+
+Threads are stored per design in this browser. Signed in, they also sync through the cloud provider, merging thread by thread with the newest activity winning; the demo keeps its copy in a separate record and a user's server gets `GET`/`PUT /comments/<designId>` on the same contract as sync. Signed out, the panel says threads stay in this browser. A share-link visitor's comments join once there is a server to carry them; nothing pretends otherwise.
+
+- `src/lib/comments.ts`: thread and review types, mention parsing, the merge, and the store (load, add, reply, resolve, delete, review) persisting locally and through the provider when signed in. `src/lib/cloud.ts`: the provider gains comment pull/push, demo and server alike.
+- `src/components/studio/CommentPins.tsx`: the pins over the canvas, loaded with the Share tab. `src/components/studio/panels/SharePanel.tsx`: the Comments section with pin placement, threads and the review flow.
+- `tests/comments.spec.ts`: 3 tests. Mention parsing, thread merging by newest activity in either order, and through the real UI: placing a pin by clicking the canvas, posting with a mention, the pin showing, replying, resolving, then request review and approve.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 3/3, full suite green (389 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-14 — Stage 8, Feature 2: share links and embeds
 
 The Share tab gains Share links: a view-only link, a "make a copy" link, a link to the current template, and an embed code for websites. There is no server to host a shared design, so the link carries it: the design JSON is deflated into the address hash, which never reaches a server, so links work from any static hosting and show exactly what was shared even after the original changes. A view link opens read-only with every page of the design and a Make a copy button; a copy link opens the design in the editor as the visitor's own unsaved design; a template link starts a fresh design from that template; the embed code is an iframe around the design alone. A damaged or cut-short link says so plainly and offers the editor instead of a blank page.

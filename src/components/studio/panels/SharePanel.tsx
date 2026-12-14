@@ -1,6 +1,6 @@
 "use client"
 
-import { CloudUpload, Code2, Copy, Eye, Fingerprint, LayoutTemplate, Link2, LogOut, Mail, RefreshCw } from "lucide-react"
+import { Check, CloudUpload, Code2, Copy, Eye, Fingerprint, LayoutTemplate, Link2, LogOut, Mail, MessageCircle, Pin, RefreshCw, RotateCcw, Trash2, X } from "lucide-react"
 import { useEffect, useState } from "react"
 import {
   authorName,
@@ -16,6 +16,9 @@ import {
   type CloudSettings,
 } from "@/lib/cloud"
 import { embedCode, LONG_LINK_CHARS, shareLink, templateLink } from "@/lib/share"
+import { useComments } from "@/lib/comments"
+import { getSession as cloudSession } from "@/lib/cloud"
+import { pageIndexOf } from "@/lib/pages"
 import { useCurrent } from "@/lib/store"
 import { ago } from "@/lib/time"
 import { toast } from "@/lib/toast"
@@ -35,6 +38,7 @@ export function SharePanel() {
       />
       <div className="px-5">
         <LinksSection />
+        <CommentsSection />
         <AccountSection />
       </div>
     </div>
@@ -270,6 +274,175 @@ function LinksSection() {
         </div>
       )}
       {embed && <TextField label="Embed code" value={embed} onChange={setEmbed} multiline />}
+    </Section>
+  )
+}
+
+function CommentsSection() {
+  const design = useCurrent()
+  const { threads, review, activeId } = useComments()
+  const [placing, setPlacing] = useState(false)
+  const [pin, setPin] = useState<{ page: number; x: number; y: number } | null>(null)
+  const [body, setBody] = useState("")
+  const [replies, setReplies] = useState<Record<string, string>>({})
+  const [note, setNote] = useState("")
+
+  useEffect(() => {
+    void useComments.getState().load(design.id)
+  }, [design.id])
+
+  // Placing a pin: the next click on the design sets it. Clicks in the
+  // panel are ignored, so the button that started placing cannot place.
+  useEffect(() => {
+    if (!placing) return
+    const onClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement
+      if (target.closest("aside")) return
+      const fit = document.querySelector(".desk .pl-fit")?.getBoundingClientRect()
+      if (!fit) return
+      const x = ((e.clientX - fit.left) / fit.width) * 100
+      const y = ((e.clientY - fit.top) / fit.height) * 100
+      if (x < 0 || x > 100 || y < 0 || y > 100) return
+      e.preventDefault()
+      e.stopPropagation()
+      setPin({ page: pageIndexOf(design), x, y })
+      setPlacing(false)
+    }
+    const t = setTimeout(() => window.addEventListener("click", onClick, true), 0)
+    return () => {
+      clearTimeout(t)
+      window.removeEventListener("click", onClick, true)
+    }
+  }, [placing, design])
+
+  const open = threads.filter((t) => !t.resolved).length
+  const reviewLine =
+    review.status === "requested"
+      ? `Review requested by ${review.by}${review.at ? ` ${ago(review.at)}` : ""}.`
+      : review.status === "approved"
+        ? `Approved by ${review.by}${review.at ? ` ${ago(review.at)}` : ""}.`
+        : review.status === "changes"
+          ? `Changes requested by ${review.by}${review.at ? ` ${ago(review.at)}` : ""}.`
+          : "No review yet."
+
+  return (
+    <Section title="Comments" icon={<MessageCircle size={15} />} count={open || undefined}>
+      <p className="text-[12.5px] leading-[1.5] text-fg-3">
+        Pin a comment to a spot on the design. Mention someone with @name.
+        {cloudSession() ? " Threads sync through your account." : " Signed out, threads stay in this browser."}
+      </p>
+
+      {pin ? (
+        <div className="grid gap-2">
+          <TextField label="Comment" value={body} onChange={setBody} multiline placeholder="What should change here? @name to mention" />
+          <div className="flex gap-2">
+            <Button
+              variant="primary"
+              className="flex-1 justify-center"
+              disabled={!body.trim()}
+              onClick={() => {
+                void useComments.getState().add(pin, body)
+                setBody("")
+                setPin(null)
+              }}
+            >
+              <Pin size={15} /> Post comment
+            </Button>
+            <Button onClick={() => setPin(null)} aria-label="Cancel comment">
+              <X size={15} />
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <Button className="justify-center" onClick={() => setPlacing(!placing)}>
+          <Pin size={15} /> {placing ? "Click the design to place the pin…" : "Add a comment"}
+        </Button>
+      )}
+      {placing && <p className="text-[12px] text-fg-3">Click the design where the comment belongs.</p>}
+
+      {threads.length === 0 ? (
+        <p className="text-[12.5px] text-fg-3">No comments on this design yet.</p>
+      ) : (
+        <ul className="grid gap-3">
+          {threads.map((t, i) => (
+            <li
+              key={t.id}
+              className={`grid gap-1.5 rounded-[16px] border p-3 ${activeId === t.id ? "border-fg/40" : "border-hair"} ${t.resolved ? "opacity-60" : ""}`}
+            >
+              <button type="button" className="text-left" onClick={() => useComments.getState().setActive(t.id)}>
+                <span className="text-[12px] font-[700]">
+                  {i + 1}. {t.author}
+                </span>{" "}
+                <span className="text-[11.5px] text-fg-3">
+                  {ago(t.at)}
+                  {t.page > 0 ? ` · page ${t.page + 1}` : ""}
+                  {t.resolved ? " · resolved" : ""}
+                </span>
+                <span className="block text-[13px] leading-[1.45]">{t.body}</span>
+                {t.mentions.length > 0 && (
+                  <span className="mt-0.5 block text-[11.5px] text-fg-3">Mentions {t.mentions.map((m) => `@${m}`).join(", ")}</span>
+                )}
+              </button>
+              {t.replies.map((r) => (
+                <p key={r.id} className="border-l-2 border-hair pl-2.5 text-[12.5px] leading-[1.45]">
+                  <span className="font-[700]">{r.author}</span> <span className="text-fg-3">{ago(r.at)}</span>
+                  <span className="block">{r.body}</span>
+                </p>
+              ))}
+              <div className="flex gap-1.5">
+                <input
+                  aria-label="Reply"
+                  value={replies[t.id] ?? ""}
+                  onChange={(e) => setReplies({ ...replies, [t.id]: e.target.value })}
+                  placeholder="Reply…"
+                  className="h-9 min-w-0 flex-1 rounded-[11px] border border-hair bg-card-2/60 px-2.5 text-[13px] outline-none focus:border-fg/35"
+                />
+                <Button
+                  size="sm"
+                  disabled={!(replies[t.id] ?? "").trim()}
+                  onClick={() => {
+                    void useComments.getState().reply(t.id, replies[t.id])
+                    setReplies({ ...replies, [t.id]: "" })
+                  }}
+                >
+                  Reply
+                </Button>
+              </div>
+              <div className="flex gap-1.5">
+                {t.resolved ? (
+                  <Button size="sm" onClick={() => void useComments.getState().setResolved(t.id, false)}>
+                    <RotateCcw size={13} /> Reopen
+                  </Button>
+                ) : (
+                  <Button size="sm" onClick={() => void useComments.getState().setResolved(t.id, true)}>
+                    <Check size={13} /> Resolve
+                  </Button>
+                )}
+                <Button size="sm" onClick={() => void useComments.getState().remove(t.id)} aria-label="Delete comment">
+                  <Trash2 size={13} /> Delete
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="grid gap-2 border-t border-hair pt-3">
+        <p className="text-[13px] font-[650]">{reviewLine}</p>
+        {review.note && <p className="text-[12.5px] text-fg-3">“{review.note}”</p>}
+        <TextField label="Review note" value={note} onChange={setNote} placeholder="Optional, travels with the decision" />
+        <div className="flex flex-wrap gap-1.5">
+          <Button size="sm" onClick={() => void useComments.getState().setReview("requested", note)}>
+            Request review
+          </Button>
+          <Button size="sm" variant="primary" onClick={() => void useComments.getState().setReview("approved", note)}>
+            <Check size={13} /> Approve
+          </Button>
+          <Button size="sm" onClick={() => void useComments.getState().setReview("changes", note)}>
+            Request changes
+          </Button>
+        </div>
+      </div>
     </Section>
   )
 }

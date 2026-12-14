@@ -75,6 +75,8 @@ const SharePanel = dynamic(() => import("./panels/SharePanel").then((m) => m.Sha
 })
 /** A share link renders the shared design instead of the editor; it loads only when the address carries one. */
 const SharedView = dynamic(() => import("./SharedView").then((m) => m.SharedView), { ssr: false })
+/** Comment pins load with the Share tab; they are chrome, never part of the design. */
+const CommentPins = dynamic(() => import("./CommentPins").then((m) => m.CommentPins), { ssr: false })
 import { AssetsPanel } from "./panels/AssetsPanel"
 import { BrandPanel } from "./panels/BrandPanel"
 import { DesignsPanel } from "./panels/DesignsPanel"
@@ -611,6 +613,7 @@ function Workspace() {
         </div>
       </Modal>
 
+      {tab === "share" && <CommentPins onPick={() => setTab("share")} />}
       <ExportDialog open={exporting} design={design} canvas={canvas} onClose={() => setExporting(false)} />
       <Toaster />
     </div>

@@ -25,6 +25,9 @@
  *     GET  {endpoint}/sync                     (Bearer token)
  *       -> { records: SyncRecord[] }
  *     PUT  {endpoint}/sync                     { records }
+ *     GET  {endpoint}/comments/<designId>      (Bearer token)
+ *       -> { threads: CommentThread[], review: ReviewState }
+ *     PUT  {endpoint}/comments/<designId>      { threads, review }
  *
  *   A magic-link email should link back to this app with
  *   `#/auth/<token>` in the address; the Share panel completes sign-in
@@ -44,6 +47,7 @@
 import { normalize, uid, type Design } from "./design"
 import { dbGet, dbPut } from "./db"
 import { readLibrary, useLibrary, writeLibrary } from "./library"
+import type { CommentThread, ReviewState } from "./comments"
 
 export type CloudProviderId = "demo" | "server"
 
@@ -214,6 +218,16 @@ export interface CloudProvider {
   signOut(): Promise<void>
   pull(session: CloudSession): Promise<SyncRecord[]>
   push(session: CloudSession, records: SyncRecord[]): Promise<void>
+  pullComments(
+    session: CloudSession,
+    designId: string,
+  ): Promise<{ threads: CommentThread[]; review: ReviewState } | null>
+  pushComments(
+    session: CloudSession,
+    designId: string,
+    threads: CommentThread[],
+    review: ReviewState,
+  ): Promise<void>
 }
 
 const DEMO_RECORDS_KEY = "cloud-demo-records"
@@ -338,6 +352,20 @@ export const demoCloudProvider: CloudProvider = {
   async push(_session, records) {
     await dbPut(DEMO_RECORDS_KEY, JSON.stringify(records))
   },
+
+  async pullComments(_session, designId) {
+    const raw = await dbGet(`cloud-demo-comments:${designId}`).catch(() => null)
+    if (!raw) return null
+    try {
+      return JSON.parse(raw) as { threads: CommentThread[]; review: ReviewState }
+    } catch {
+      return null
+    }
+  },
+
+  async pushComments(_session, designId, threads, review) {
+    await dbPut(`cloud-demo-comments:${designId}`, JSON.stringify({ threads, review }))
+  },
 }
 
 async function serverJson<T>(endpoint: string, path: string, init: RequestInit): Promise<T> {
@@ -410,6 +438,18 @@ export function serverCloudProvider(endpoint: string): CloudProvider {
 
     async push(session, records) {
       await serverJson(base, "/sync", { method: "PUT", headers: auth(session), body: JSON.stringify({ records }) })
+    },
+
+    async pullComments(session, designId) {
+      return serverJson(base, `/comments/${encodeURIComponent(designId)}`, { headers: auth(session) })
+    },
+
+    async pushComments(session, designId, threads, review) {
+      await serverJson(base, `/comments/${encodeURIComponent(designId)}`, {
+        method: "PUT",
+        headers: auth(session),
+        body: JSON.stringify({ threads, review }),
+      })
     },
   }
 }
