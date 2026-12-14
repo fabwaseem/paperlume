@@ -79,7 +79,7 @@ test("translating shows the side-by-side, applies, and checks the fit", async ({
   await expect(page.getByLabel("Headline", { exact: true })).toBeVisible()
   await page.getByRole("navigation", { name: "Panels" }).getByRole("button", { name: "Smart help", exact: true }).click()
   await page.getByRole("button", { name: "Translate", exact: true }).click()
-  await page.getByLabel("Language").click()
+  await page.getByRole("button", { name: "Language" }).click()
   await page.getByRole("option", { name: "Spanish" }).click()
   await page.getByRole("button", { name: "Translate the design", exact: true }).click()
   await expect(page.getByText("→ [es] Fresh bakes every morning.")).toBeVisible()
