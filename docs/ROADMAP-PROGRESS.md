@@ -3,6 +3,18 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 6, Feature 6: A/B variants, and the stage closes
+
+The Bulk panel's last section is A/B variants. Variant B is the same design with a different headline, palette or photo, previewed side by side with A as it changes. Use B makes it the design in one undo step, Save B puts it in the saved designs as "… (B)", and Export both zips the two as named PNGs. Making a variant never touches the original, and Use B and Save B stay disabled until B actually differs.
+
+- `src/lib/variants.ts`: `makeVariant` (a fresh copy carrying only the changes asked for) and `variantDiffers`.
+- `src/components/studio/panels/BulkPanel.tsx`: the A/B variants section: side-by-side previews, B headline and accent fields, the palette swatches with a keep-colours option, a B photo picker, and the three actions.
+- `tests/variants.spec.ts`: 3 tests. The variant carrying only its changes with A untouched, a UI round trip (new headline and palette, Use B, undo back to A), and Export both zipping A and B under their names.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 3/3, full suite green (357 tests, including the 623 visual baselines).
+
+Stage 6 is complete: bulk create from CSV, XLSX and Google Sheets; row images, per-row QR codes and fitted long text; variables and conditional sections; the Bulk & print shelf; batch export; and A/B variants. One design now becomes hundreds of variations, all in the browser. Next is Stage 7, Motion.
+
 ## 2026-12-14 — Stage 6, Feature 5: batch export
 
 The Bulk panel gains a Batch export section: tick the designs (this one and any saved), pick the sizes (current size, the template's sizes, or the design's linked sizes with their own overrides), tick the formats (PNG, JPG, WebP, SVG, PDF), and name the files with a pattern: {design}, {size}, {format} and {n} fill in per file, the first file's name shows as an example, and two files that would share a name get -2, -3 so nothing in the ZIP overwrites another. The section counts the files before anything renders and reports progress as it goes. A PDF holds every page of its design; a raster or SVG holds the open page.

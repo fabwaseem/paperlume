@@ -138,7 +138,9 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 | Variables in text (`{name}`, `{date}`) and conditional sections (done 2026-12-14) | M |
 | Certificates, name badges, price tags and event tickets as first-class bulk templates (done 2026-12-14) | M |
 | Batch export: all designs, all sizes, chosen formats, a naming pattern (done 2026-12-14) | S |
-| A/B variants: duplicate with a different headline, palette or photo, compared side by side | S |
+| A/B variants: duplicate with a different headline, palette or photo, compared side by side (done 2026-12-14) | S |
+
+**Stage 6 complete (2026-12-14).**
 
 ---
 

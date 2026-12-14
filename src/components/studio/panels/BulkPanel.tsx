@@ -1,6 +1,6 @@
 "use client"
 
-import { Download, FileSpreadsheet, Images, Layers, Link2, Loader2, Upload, X } from "lucide-react"
+import { Columns2, Download, FileSpreadsheet, Images, Layers, Link2, Loader2, Upload, X } from "lucide-react"
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react"
 import {
   applyRow,
@@ -17,12 +17,13 @@ import {
   type ImageProblem,
   type SheetData,
 } from "@/lib/bulk"
-import type { Design } from "@/lib/design"
+import { PALETTES, type Design } from "@/lib/design"
 import { BATCH_FORMATS, batchPlan, designForBatchSize, type BatchFormat, type BatchSizes } from "@/lib/batch"
 import { download, fileNameFor, renderBlob, renderDesignFile, renderDesignsPdf, zip } from "@/lib/exporter"
 import { formatOf, nativeWidth } from "@/lib/formats"
 import { imageToDataUrl } from "@/lib/images"
-import { useLibrary } from "@/lib/library"
+import { readLibrary, useLibrary, writeLibrary } from "@/lib/library"
+import { makeVariant, variantDiffers, type Palette } from "@/lib/variants"
 import { BUILT_IN_VARIABLES, designVariables, rowValues, squashKey } from "@/lib/variables"
 import { useCurrent, useStudio } from "@/lib/store"
 import { toast } from "@/lib/toast"
@@ -104,6 +105,67 @@ export function BulkPanel() {
       toast(e instanceof Error ? e.message : "The batch could not be exported.", { tone: "error", duration: 8000 })
     } finally {
       setBatchBusy(null)
+    }
+  }
+
+  // A/B variants: B is this design with a different headline, palette
+  // or photo, compared side by side before either is used.
+  const [variantLead, setVariantLead] = useState<string | null>(null)
+  const [variantAccent, setVariantAccent] = useState<string | null>(null)
+  const [variantPalette, setVariantPalette] = useState<Palette | null>(null)
+  const [variantPhoto, setVariantPhoto] = useState<string | null>(null)
+  const [variantBusy, setVariantBusy] = useState(false)
+  const variantPhotoInput = useRef<HTMLInputElement>(null)
+  const variantChanges = {
+    headlineLead: variantLead ?? undefined,
+    headlineAccent: variantAccent ?? undefined,
+    palette: variantPalette ?? undefined,
+    photoSrc: variantPhoto ?? undefined,
+  }
+  const variantB = useMemo(
+    () =>
+      makeVariant(design, {
+        headlineLead: variantLead ?? undefined,
+        headlineAccent: variantAccent ?? undefined,
+        palette: variantPalette ?? undefined,
+        photoSrc: variantPhoto ?? undefined,
+      }),
+    [design, variantLead, variantAccent, variantPalette, variantPhoto],
+  )
+  const variantChanged = variantDiffers(design, variantChanges)
+
+  const useVariantB = () => {
+    useStudio.getState().update((d) => {
+      d.content.headline = structuredClone(variantB.content.headline)
+      d.content.photo = structuredClone(variantB.content.photo)
+      d.style = structuredClone(variantB.style)
+    })
+    toast("Variant B is now the design. Undo brings A back.", { tone: "success" })
+  }
+
+  const saveVariantB = async () => {
+    const lib = await readLibrary().catch(() => null)
+    if (!lib) return toast("Couldn't read your saved designs.", { tone: "error" })
+    const saved = { ...variantB, name: `${design.name} (B)` }
+    await writeLibrary({ designs: [saved, ...lib.designs], currentId: lib.currentId })
+    await useLibrary.getState().load()
+    toast(`Saved “${saved.name}” to your designs.`, { tone: "success" })
+  }
+
+  const exportBoth = async () => {
+    if (variantBusy) return
+    setVariantBusy(true)
+    try {
+      const files: Record<string, Blob> = {
+        [`${fileNameFor(design.name)}-a.png`]: await renderDesignFile(design, "png", width),
+        [`${fileNameFor(design.name)}-b.png`]: await renderDesignFile(variantB, "png", width),
+      }
+      download(await zip(files), `${fileNameFor(design.name)}-ab.zip`)
+      toast("Both variants exported in one ZIP.", { tone: "success" })
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "The variants could not be exported.", { tone: "error", duration: 8000 })
+    } finally {
+      setVariantBusy(false)
     }
   }
 
@@ -650,6 +712,113 @@ export function BulkPanel() {
             ? `Rendering ${batchBusy.done} of ${batchBusy.total}…`
             : `Export batch (${batchFiles.length} ${batchFiles.length === 1 ? "file" : "files"})`}
         </Button>
+      </Section>
+
+      <Section title="A/B variants" icon={<Columns2 size={15} />}>
+        <p className="text-[12.5px] leading-[1.5] text-fg-2">
+          Try a different headline, palette or photo as variant B, compare it with A, then use it, save it, or export both.
+        </p>
+        <div className="grid grid-cols-2 gap-3">
+          <figure className="min-w-0">
+            <div className="overflow-hidden rounded-[14px] ring-1 ring-hair">
+              <Thumb design={design} width={132} />
+            </div>
+            <figcaption className="mt-1.5 text-[11.5px] font-[700] text-fg-2">A · current</figcaption>
+          </figure>
+          <figure className="min-w-0">
+            <div className="overflow-hidden rounded-[14px] ring-1 ring-hair">
+              <Thumb design={variantB} width={132} />
+            </div>
+            <figcaption className="mt-1.5 text-[11.5px] font-[700] text-fg-2">B · variant</figcaption>
+          </figure>
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="variant-lead">B headline</Label>
+          <input
+            id="variant-lead"
+            value={variantLead ?? design.content.headline.lead}
+            onChange={(e) => setVariantLead(e.target.value)}
+            className={fieldCls}
+            aria-label="Variant B headline"
+          />
+          <input
+            value={variantAccent ?? design.content.headline.accent}
+            onChange={(e) => setVariantAccent(e.target.value)}
+            className={fieldCls}
+            aria-label="Variant B headline accent"
+            placeholder="Accent line"
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <Label>B palette</Label>
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setVariantPalette(null)}
+              aria-pressed={variantPalette === null}
+              className={cx(
+                "rounded-full px-2.5 py-1 text-[11.5px] font-[650] ring-1 ring-hair",
+                variantPalette === null ? "bg-card-2 text-fg" : "text-fg-3",
+              )}
+            >
+              Keep colours
+            </button>
+            {PALETTES.map((p) => (
+              <button
+                key={p.name}
+                type="button"
+                onClick={() => setVariantPalette(p)}
+                aria-pressed={variantPalette?.name === p.name}
+                aria-label={`Variant B palette ${p.name}`}
+                title={p.name}
+                className={cx(
+                  "flex overflow-hidden rounded-full ring-1",
+                  variantPalette?.name === p.name ? "ring-2 ring-fg" : "ring-hair",
+                )}
+              >
+                <span className="size-5" style={{ background: p.accent }} />
+                <span className="size-5" style={{ background: p.paper }} />
+                <span className="size-5" style={{ background: p.ink }} />
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={() => variantPhotoInput.current?.click()}>
+            <Images className="size-3.5" aria-hidden /> {variantPhoto ? "Change B photo" : "B photo"}
+          </Button>
+          {variantPhoto && (
+            <Button variant="ghost" size="sm" onClick={() => setVariantPhoto(null)}>
+              Keep A photo
+            </Button>
+          )}
+          <input
+            ref={variantPhotoInput}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            aria-label="Variant B photo file"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ""
+              if (!file) return
+              void imageToDataUrl(file)
+                .then(setVariantPhoto)
+                .catch(() => toast("That image could not be read.", { tone: "error" }))
+            }}
+          />
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <Button variant="volt" size="sm" onClick={useVariantB} disabled={!variantChanged}>
+            Use B
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => void saveVariantB()} disabled={!variantChanged}>
+            Save B
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => void exportBoth()} disabled={variantBusy}>
+            {variantBusy ? <Loader2 size={14} className="animate-spin" /> : null} Export both
+          </Button>
+        </div>
       </Section>
     </div>
   )
