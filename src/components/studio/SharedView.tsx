@@ -1,0 +1,149 @@
+"use client"
+
+import { Copy, ExternalLink } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { DesignCanvas } from "@/components/DesignCanvas"
+import type { Design } from "@/lib/design"
+import { BASE_WIDTH, baseHeight, formatOf } from "@/lib/formats"
+import { allPages, pageDesign } from "@/lib/pages"
+import { parseShareHash, type SharePayload } from "@/lib/share"
+import { useStudio } from "@/lib/store"
+import { toast } from "@/lib/toast"
+import { Wordmark } from "./Brand"
+import { Button } from "./ui"
+
+/**
+ * What a share link opens (Stage 8, Feature 2). The design rides in the
+ * address hash, so this renders with no server and no account: view is
+ * read-only, embed is the design alone for an iframe, copy and
+ * template hand the visitor their own editable design in the studio.
+ * Loaded on demand; the editor never pays for it.
+ */
+
+/** One design page, scaled to the width it is given. Read-only: nothing here is editable. */
+export function ScaledDesign({ design, maxWidth = 960 }: { design: Design; maxWidth?: number }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const h = baseHeight(formatOf(design))
+  const scale = width ? Math.min(1, width / BASE_WIDTH) : 0
+  return (
+    <div ref={ref} className="mx-auto w-full" style={{ maxWidth }}>
+      <div
+        className="pointer-events-none relative mx-auto overflow-hidden rounded-[4px] shadow-[0_1px_2px_rgb(0_0_0/0.08),0_30px_70px_-30px_rgb(0_0_0/0.45)]"
+        style={{ width: BASE_WIDTH * scale || "100%", height: h * scale || undefined, aspectRatio: scale ? undefined : `${BASE_WIDTH} / ${h}` }}
+        inert
+        aria-label={design.name}
+        role="img"
+      >
+        {scale > 0 && (
+          <div style={{ transform: `scale(${scale})`, transformOrigin: "0 0", width: BASE_WIDTH, height: h }}>
+            <DesignCanvas design={design} />
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Pages({ design, maxWidth }: { design: Design; maxWidth?: number }) {
+  const pages = allPages(design)
+  return (
+    <div className="grid w-full justify-items-center gap-6">
+      {pages.map((_, i) => (
+        <ScaledDesign key={i} design={pageDesign(design, i)} maxWidth={maxWidth} />
+      ))}
+    </div>
+  )
+}
+
+export function SharedView({ onDone }: { onDone: () => void }) {
+  const [payload] = useState<SharePayload | null>(() =>
+    typeof location === "undefined" ? null : parseShareHash(location.hash),
+  )
+
+  // Copy and template links hand over an editable design, then get out
+  // of the way: the hash is cleared so a reload does not re-import.
+  useEffect(() => {
+    if (!payload) return
+    if (payload.mode === "copy" && payload.design) {
+      useStudio.getState().importDesign(payload.design)
+      history.replaceState(null, "", location.pathname + location.search)
+      toast("Your copy is open. Press Save to keep it in this browser.", { tone: "success" })
+      onDone()
+    } else if (payload.mode === "template" && payload.templateId) {
+      useStudio.getState().newDesign(payload.templateId)
+      history.replaceState(null, "", location.pathname + location.search)
+      toast("Fresh design from the template. Make it yours.", { tone: "success" })
+      onDone()
+    }
+    // Once: the payload is read from the address on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  if (!payload || !payload.design) {
+    return (
+      <main className="grid h-dvh place-items-center bg-bg px-6 text-center">
+        <div className="grid justify-items-center gap-3">
+          <Wordmark />
+          <p className="max-w-[420px] text-[14px] leading-[1.55] text-fg-2">
+            This share link looks damaged, or it was cut short on its way here. Ask for the full link, or start a
+            design of your own.
+          </p>
+          <Button variant="primary" onClick={onDone}>
+            Open Paperlume
+          </Button>
+        </div>
+      </main>
+    )
+  }
+
+  const { design, mode, by } = payload
+
+  if (mode === "embed") {
+    return (
+      <main className="grid min-h-dvh place-items-center bg-transparent p-2">
+        <Pages design={design} maxWidth={1200} />
+      </main>
+    )
+  }
+
+  const makeCopy = () => {
+    useStudio.getState().importDesign(design)
+    history.replaceState(null, "", location.pathname + location.search)
+    toast("Your copy is open. Press Save to keep it in this browser.", { tone: "success" })
+    onDone()
+  }
+
+  return (
+    <main className="min-h-dvh bg-bg">
+      <header className="safe-t sticky top-0 z-10 border-b border-hair bg-bg/85 backdrop-blur-xl">
+        <div className="mx-auto flex h-[60px] max-w-[1080px] items-center gap-3 px-4">
+          <Wordmark />
+          <span className="min-w-0 flex-1 truncate text-[13px] text-fg-3">
+            {by ? `Shared by ${by}` : "Shared design"} · view only
+          </span>
+          <Button onClick={onDone}>
+            <ExternalLink size={15} /> <span className="max-md:hidden">Open Paperlume</span>
+          </Button>
+          <Button variant="volt" onClick={makeCopy}>
+            <Copy size={15} /> Make a copy
+          </Button>
+        </div>
+      </header>
+      <div className="mx-auto grid max-w-[1080px] justify-items-center gap-5 px-4 py-8">
+        <h1 className="text-center text-[24px] font-[750] tracking-[-0.02em]">{design.name}</h1>
+        <Pages design={design} />
+        <p className="pb-4 text-center text-[12.5px] text-fg-3">
+          Made with Paperlume. This link carries the design itself, so it shows exactly what was shared.
+        </p>
+      </div>
+    </main>
+  )
+}

@@ -73,6 +73,8 @@ const SharePanel = dynamic(() => import("./panels/SharePanel").then((m) => m.Sha
   ssr: false,
   loading: () => <p className="p-4 text-[13px] text-fg-2">Loading Share…</p>,
 })
+/** A share link renders the shared design instead of the editor; it loads only when the address carries one. */
+const SharedView = dynamic(() => import("./SharedView").then((m) => m.SharedView), { ssr: false })
 import { AssetsPanel } from "./panels/AssetsPanel"
 import { BrandPanel } from "./panels/BrandPanel"
 import { DesignsPanel } from "./panels/DesignsPanel"
@@ -118,8 +120,18 @@ function useIsPhone() {
   return phone
 }
 
+const SHARE_HASH = /^#\/(view|copy|embed|template|page|bio|print)\/[A-Za-z0-9_-]+$/
+
 export function Studio() {
   const [hydrated, setHydrated] = useState(false)
+  const [shared, setShared] = useState(
+    () => typeof location !== "undefined" && SHARE_HASH.test(location.hash),
+  )
+  useEffect(() => {
+    const onHash = () => setShared(SHARE_HASH.test(location.hash))
+    window.addEventListener("hashchange", onHash)
+    return () => window.removeEventListener("hashchange", onHash)
+  }, [])
   useEffect(() => {
     // The editor starts with a fresh default design and reads nothing on
     // load, but the first client render still has to wait for mount: the
@@ -148,6 +160,7 @@ export function Studio() {
     }
   }, [])
 
+  if (hydrated && shared) return <SharedView onDone={() => setShared(false)} />
   if (!hydrated) {
     return (
       <div className="grid h-dvh place-items-center">

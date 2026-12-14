@@ -3,6 +3,19 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 8, Feature 2: share links and embeds
+
+The Share tab gains Share links: a view-only link, a "make a copy" link, a link to the current template, and an embed code for websites. There is no server to host a shared design, so the link carries it: the design JSON is deflated into the address hash, which never reaches a server, so links work from any static hosting and show exactly what was shared even after the original changes. A view link opens read-only with every page of the design and a Make a copy button; a copy link opens the design in the editor as the visitor's own unsaved design; a template link starts a fresh design from that template; the embed code is an iframe around the design alone. A damaged or cut-short link says so plainly and offers the editor instead of a blank page.
+
+The trade-off is length: words and layout compress well, embedded photos do not. The panel shows the link it made and warns when it passes the size chat apps pass around reliably, suggesting a smaller photo or an export. With the user's own server the same modes can be hosted short later; the mode word in the address decides what opens, so a view link can be re-aimed at embed by editing one word.
+
+- `src/lib/share.ts`: the payload, encode/decode (deflate plus base64url, via the fflate the app already carries), link builders, hash parsing, the embed snippet.
+- `src/components/studio/SharedView.tsx`: what a share link opens, loaded on demand; the editor never pays for it. `src/components/studio/Studio.tsx`: a share hash renders it instead of the workspace, including when a link is pasted into an open tab.
+- `src/components/studio/panels/SharePanel.tsx`: the Share links section.
+- `tests/share.spec.ts`: 5 tests. The payload round trip and damaged payloads, the embed snippet's shape, and through the real UI: a view link opening read-only with no editor chrome, Make a copy handing over an editable design, a template link starting fresh, an embed link showing the design alone, and a damaged link recovering into the editor.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 5/5, full suite green (386 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-14 — Stage 8, Feature 1: optional account and local-first sync
 
 Accounts arrive, and they stay optional: with no account the app is exactly what it was, local-only, free and fully working. A new Share tab (loaded on demand) holds the account. Following the Smart help pattern there is no server in the app and no credential in the code: the user picks the built-in demo, which runs entirely in this browser with its "server copy" in a separate IndexedDB record, or their own server, whose endpoint they enter in the panel (stored in this browser only). Sign-in is a magic link or a passkey, no password. The demo hands back the link it would have emailed as a button; a real server emails a link back to `#/auth/<token>` and the panel completes sign-in from there. The passkey ceremony is the browser's own; with a server the challenge comes from it and the credential returns for verification.

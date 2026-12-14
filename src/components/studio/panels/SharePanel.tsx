@@ -1,8 +1,9 @@
 "use client"
 
-import { CloudUpload, Fingerprint, Link2, LogOut, Mail, RefreshCw } from "lucide-react"
+import { CloudUpload, Code2, Copy, Eye, Fingerprint, LayoutTemplate, Link2, LogOut, Mail, RefreshCw } from "lucide-react"
 import { useEffect, useState } from "react"
 import {
+  authorName,
   CLOUD_PROVIDERS,
   getCloudProvider,
   getCloudSettings,
@@ -14,6 +15,8 @@ import {
   type CloudSession,
   type CloudSettings,
 } from "@/lib/cloud"
+import { embedCode, LONG_LINK_CHARS, shareLink, templateLink } from "@/lib/share"
+import { useCurrent } from "@/lib/store"
 import { ago } from "@/lib/time"
 import { toast } from "@/lib/toast"
 import { Button, PanelHeader, Section, Segmented, TextField } from "../ui"
@@ -31,6 +34,7 @@ export function SharePanel() {
         sub="Optional. Without an account everything stays in this browser, free and fully working. An account only adds sync and sharing."
       />
       <div className="px-5">
+        <LinksSection />
         <AccountSection />
       </div>
     </div>
@@ -201,6 +205,71 @@ function AccountSection() {
           </p>
         </>
       )}
+    </Section>
+  )
+}
+
+/** Copy text, and say so. The field below keeps the link either way. */
+async function copyText(text: string, what: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    toast(`${what} copied`, { tone: "success" })
+  } catch {
+    toast(`${what} is in the field below; copy it from there.`, { tone: "success" })
+  }
+}
+
+function LinksSection() {
+  const design = useCurrent()
+  const [link, setLink] = useState("")
+  const [embed, setEmbed] = useState("")
+
+  const make = (what: string, value: string) => {
+    setLink(value)
+    void copyText(value, what)
+  }
+
+  return (
+    <Section title="Share links" icon={<Link2 size={15} />}>
+      <p className="text-[12.5px] leading-[1.5] text-fg-3">
+        The link carries the design itself, so it works with no account and no server, and it keeps showing exactly
+        what you shared. Anyone with the link can see it.
+      </p>
+      <div className="grid gap-2">
+        <Button className="justify-center" onClick={() => make("View-only link", shareLink("view", design, authorName()))}>
+          <Eye size={15} /> Copy view-only link
+        </Button>
+        <Button className="justify-center" onClick={() => make("Make-a-copy link", shareLink("copy", design, authorName()))}>
+          <Copy size={15} /> Copy “make a copy” link
+        </Button>
+        <Button
+          className="justify-center"
+          onClick={() => make("Template link", templateLink(design.templateId, authorName()))}
+        >
+          <LayoutTemplate size={15} /> Copy link to this template
+        </Button>
+        <Button
+          className="justify-center"
+          onClick={() => {
+            const code = embedCode(design, authorName())
+            setEmbed(code)
+            void copyText(code, "Embed code")
+          }}
+        >
+          <Code2 size={15} /> Copy embed code
+        </Button>
+      </div>
+      {link && (
+        <div className="grid gap-1.5">
+          <TextField label="Link" value={link} onChange={setLink} />
+          <p className="text-[12px] leading-[1.45] text-fg-3">
+            {link.length > LONG_LINK_CHARS
+              ? `This link is long (${Math.round(link.length / 1000)}k characters) because the design carries embedded photos. Some chat apps may cut it short; a smaller photo, or exporting instead, travels better.`
+              : "Paste it anywhere. It opens read-only; “make a copy” gives the visitor their own editable design."}
+          </p>
+        </div>
+      )}
+      {embed && <TextField label="Embed code" value={embed} onChange={setEmbed} multiline />}
     </Section>
   )
 }
