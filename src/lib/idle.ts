@@ -6,7 +6,7 @@ export function onIdle(fn: () => void): () => void {
     cancelIdleCallback?: (id: number) => void
   }
   if (typeof w.requestIdleCallback === "function") {
-    const id = w.requestIdleCallback(fn, { timeout: 2000 })
+    const id = w.requestIdleCallback(fn, { timeout: 500 })
     return () => w.cancelIdleCallback?.(id)
   }
   const id = window.setTimeout(fn, 50)

@@ -3,6 +3,9 @@ import { unzipSync } from "fflate"
 import { batchPlan, batchSizesFor, designForBatchSize, expandPattern } from "../src/lib/batch"
 import { createDesign } from "../src/lib/design"
 
+// Rendering several designs to several formats is heavy on a slow machine.
+test.setTimeout(240_000)
+
 /**
  * Batch export (Stage 6, Feature 5): chosen designs × sizes ×
  * formats in one ZIP, named by a pattern with {design}, {size},

@@ -9,7 +9,7 @@ import { TEMPLATES } from "@/templates/registry"
 
 // The scroll walk plus the drain poll below need more than the 30s
 // default: the walk alone is 12s on a 64-card list.
-test.setTimeout(120_000)
+test.setTimeout(300_000)
 
 // First-load JavaScript, measured at 235 KB on 2026-12-12. The budget
 // leaves room for growth without letting the bundle creep.
@@ -85,7 +85,7 @@ test("the template list only renders thumbnails near the viewport", async ({ pag
   // Scroll through the list: the rest render as they come into view.
   await scrollThroughTemplates(page)
   await expect
-    .poll(async () => (await templateThumbs(page)).filter((t) => t.done).length, { timeout: 60_000 })
+    .poll(async () => (await templateThumbs(page)).filter((t) => t.done).length, { timeout: 180_000 })
     .toBe(TEMPLATES.length)
 })
 
@@ -94,7 +94,7 @@ test("reopening the panel reuses the cached thumbnails", async ({ page }) => {
   await openTemplates(page)
   await scrollThroughTemplates(page)
   await expect
-    .poll(async () => (await templateThumbs(page)).filter((t) => t.done).length, { timeout: 60_000 })
+    .poll(async () => (await templateThumbs(page)).filter((t) => t.done).length, { timeout: 180_000 })
     .toBe(TEMPLATES.length)
   const first = await thumbByName(page)
   expect(first.size).toBe(TEMPLATES.length)

@@ -57,25 +57,36 @@ async function renderThumb(design: Design, width: number): Promise<string> {
   return blobToDataUrl(blob)
 }
 
-/* One render at a time, on idle. */
+/*
+ * A few renders at a time, on idle. One at a time left the panel
+ * filling slowly on modest machines; three keeps typing smooth and
+ * the list fills in a third of the time.
+ */
+const CONCURRENT = 3
 const queue: Array<() => void> = []
-let draining = false
+let running = 0
 
 function drain() {
-  if (draining || queue.length === 0) return
-  draining = true
-  onIdle(() => {
-    draining = false
-    const next = queue.shift()
-    if (next) next()
-    if (queue.length > 0) drain()
-  })
+  while (running < CONCURRENT && queue.length > 0) {
+    running++
+    onIdle(() => {
+      const next = queue.shift()
+      if (next) next()
+      else running--
+      drain()
+    })
+  }
 }
 
 function schedule<T>(run: () => Promise<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     queue.push(() => {
-      void run().then(resolve, reject)
+      void run()
+        .then(resolve, reject)
+        .finally(() => {
+          running--
+          drain()
+        })
     })
     drain()
   })

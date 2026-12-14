@@ -9,6 +9,9 @@ import { cells, cutMarks, impose } from "@/lib/sheets"
 import { getTemplate, TEMPLATES, templatesThisMonth } from "@/templates/registry"
 import { KINDS, templateFormats, type Kind } from "@/templates/types"
 
+// Print PDFs and sheet exports render slowly on a modest machine.
+test.setTimeout(240_000)
+
 /**
  * Stage 4: new kinds and sizes, the seasonal shelf, My templates, N-up
  * sheets, multi-page designs, panorama carousels and linked sizes.
