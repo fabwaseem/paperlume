@@ -159,6 +159,9 @@ export function Studio() {
     void useBrands.getState().load()
     // The templates the person saved, so they are in the catalogue before any design needs them.
     void useMyTemplates.getState().load()
+    // Arriving from the public gallery: open the template they picked.
+    const wanted = new URLSearchParams(location.search).get("template")
+    if (wanted && TEMPLATES.some((t) => t.id === wanted)) useStudio.getState().newDesign(wanted)
     // Arriving through someone's referral link: welcome credits, once.
     void import("@/lib/referral").then(({ claimReferral }) => {
       const granted = claimReferral(new URLSearchParams(location.search).get("ref"))

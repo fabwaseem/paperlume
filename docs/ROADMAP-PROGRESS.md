@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-15 — Stage 9, Feature 9: the public gallery and SEO pages
+
+Paperlume now has a public face beyond the editor: a gallery at /templates and one page per use case under /maker, "free gym flyer maker", "free restaurant menu maker", wedding invitations, business cards, Instagram posts, stories, sale flyers, real-estate flyers, event posters, logos, certificates and LinkedIn banners. Twelve pages, each with its own title and description as a person would search for it, live template thumbnails, and links that open the editor with that template already loaded.
+
+The pages are static, so a search engine reads them without running the app, and they are listed in the sitemap (the base address comes from NEXT_PUBLIC_SITE_URL, defaulting to the current deployment). The thumbnails render in the browser after mount; the words, titles and links are in the static page itself.
+
+- `src/lib/gallery.ts`: the twelve use cases with their templates, titles and blurbs. `src/app/templates/page.tsx`: the gallery. `src/app/maker/[slug]/page.tsx`: one page per use case, with metadata. `src/app/sitemap.ts`: the sitemap. `src/components/gallery/GalleryGrid.tsx`: live thumbnails and editor links. `src/components/studio/Studio.tsx`: opens the template a gallery link names.
+- `tests/gallery.spec.ts`: 4 tests. Every use case points at real templates, the gallery lists and links, a use-case page carries its title and opens the editor on the picked template, and the sitemap lists every page.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 4/4, full suite green (435 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-15 — Stage 9, Feature 8: "Made with Paperlume" and referrals
 
 Shared pages no longer carry a credit by default. In the Share panel's Publish section, a "Made with Paperlume" toggle (off unless turned on) adds a small credit line to public and link-in-bio pages, linking back to the app with the sharer's referral code. The panel shows the referral link to share anywhere, and the credit balance.

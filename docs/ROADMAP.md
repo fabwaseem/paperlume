@@ -195,7 +195,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 **Growth**
 - Onboarding that asks what you're making and opens the right template with your name filled in (done 2026-12-14)
 - "Made with Paperlume" as an opt-in link on shared pages; referral credits (done 2026-12-15; off by default, attribution and balances local until a server and payments are connected)
-- A public gallery of templates and SEO pages, one per use case ("free gym flyer maker").
+- A public gallery of templates and SEO pages, one per use case ("free gym flyer maker") (done 2026-12-15; 12 use cases, static pages with their own titles, in the sitemap)
 - The app available in 10+ languages, with templates localised for each region.
 
 ---
