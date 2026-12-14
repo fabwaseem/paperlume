@@ -1,7 +1,7 @@
 "use client"
 
-import { Download, Play, RotateCcw, Sparkles, Trash2 } from "lucide-react"
-import { useState } from "react"
+import { Download, Music, Play, RotateCcw, Sparkles, Trash2, Volume2, VolumeX } from "lucide-react"
+import { useRef, useState } from "react"
 import { kindOfKey, pathLabel, useEditor } from "@/lib/editor"
 import { elementName, findElement, updateElement, type CanvasElement } from "@/lib/elements"
 import { download, fileNameFor } from "@/lib/exporter"
@@ -21,10 +21,12 @@ import {
 } from "@/lib/motion"
 import { GIF_MAX_FPS, GIF_MAX_WIDTH, MOTION_FORMATS, type MotionFormat } from "@/lib/motion-export"
 import { pageDuration } from "@/lib/motion-scene"
+import { MUSIC_LOOPS, decodeAudio, detectBpm } from "@/lib/music"
+import { captureFrame } from "@/lib/video"
 import { allPages, goToPage, pageCount, pageDesign, pageIndexOf, pageMotionOf, setPageMotion } from "@/lib/pages"
 import { useCurrent, useStudio } from "@/lib/store"
 import { MotionPreview } from "../MotionPreview"
-import { Button, Chip, cx, NumberField, PanelHeader, Section, Segmented, Select, Slider } from "../ui"
+import { Button, Chip, cx, NumberField, PanelHeader, Section, Segmented, Select, Slider, Toggle } from "../ui"
 
 const edit = (recipe: Parameters<ReturnType<typeof useStudio.getState>["update"]>[0], key?: string) => useStudio.getState().update(recipe, key)
 
@@ -254,6 +256,10 @@ export function MotionPanel() {
 
         <TimelineSection />
 
+        {selectedEl?.type === "video" && <VideoSection el={selectedEl} />}
+
+        <MusicSection />
+
         <ExportSection />
 
         <div className="grid gap-2 pb-6 pt-4">
@@ -477,4 +483,232 @@ function patchKeys(keys: string[], patch: Partial<ElementAnimation>, coalesce?: 
 function slotHasWords(design: ReturnType<typeof useCurrent>, path: string): boolean {
   const value = path.split(".").reduce<unknown>((o, k) => (o == null ? o : (o as Record<string, unknown>)[k]), design.content)
   return typeof value === "string" && value.trim().length > 0
+}
+
+/**
+ * The picked video's own settings: where it starts and ends in the
+ * clip, its sound, looping, and the still that stands in for it.
+ */
+function VideoSection({ el }: { el: CanvasElement }) {
+  const settings = el.video ?? { trimStart: 0, duration: 0 }
+  const duration = settings.duration || 0
+  const patch = (p: Partial<typeof settings>, key?: string) =>
+    edit((d) => {
+      d.elements = updateElement(d.elements, el.id, (e) => ({ ...e, video: { ...(e.video ?? settings), ...p } }))
+    }, key)
+
+  const useCurrentFrame = async () => {
+    const video = document.querySelector<HTMLVideoElement>(`.desk [data-el-id="${el.id}"] video`)
+    if (!video) return
+    const cover = await captureFrame(video, video.currentTime)
+    patch({ cover })
+  }
+
+  return (
+    <Section title="Video">
+      <p className="-mt-1 text-[12.5px] leading-[1.45] text-fg-3">
+        {elementName(el)} — {secondsLabel(duration)} of clip. Trim it to the part that plays on this page.
+      </p>
+      <Slider
+        label="Trim start"
+        value={settings.trimStart}
+        min={0}
+        max={Math.max(0.1, duration - 0.1)}
+        step={0.1}
+        format={secondsLabel}
+        defaultValue={0}
+        onChange={(v) => patch({ trimStart: Math.min(v, (settings.trimEnd ?? duration) - 0.1) }, "video-trim-start")}
+      />
+      <Slider
+        label="Trim end"
+        value={settings.trimEnd ?? duration}
+        min={0.1}
+        max={Math.max(0.2, duration)}
+        step={0.1}
+        format={secondsLabel}
+        defaultValue={duration}
+        onChange={(v) => patch({ trimEnd: v >= duration ? undefined : Math.max(v, settings.trimStart + 0.1) }, "video-trim-end")}
+      />
+      <Toggle
+        label={settings.muted ? "Muted" : "Sound on"}
+        hint={settings.muted ? "The clip plays silently" : "The clip's sound joins the export"}
+        icon={settings.muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+        checked={!settings.muted}
+        onChange={(on) => patch({ muted: !on })}
+      />
+      <Toggle
+        label="Loop the clip"
+        hint="Start again when the trim ends, until the page is done"
+        checked={settings.loop !== false}
+        onChange={(on) => patch({ loop: on })}
+      />
+      <Button onClick={useCurrentFrame}>Use current frame as cover</Button>
+      <p className="text-[12px] leading-[1.45] text-fg-3">
+        The cover is the still shown in thumbnails and still exports. The clip itself plays in the preview and motion exports.
+      </p>
+    </Section>
+  )
+}
+
+/**
+ * Background music for the whole story. The built-in tracks are
+ * generated in the browser — no library to fetch, nothing to licence —
+ * and a person's own audio file works too. The tempo drives the
+ * beat-synced cut: page durations snapped to whole beats.
+ */
+function MusicSection() {
+  const design = useCurrent()
+  const music = design.music
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [snapped, setSnapped] = useState<string | null>(null)
+
+  const setMusic = (m: typeof music) =>
+    edit((d) => {
+      d.music = m
+    })
+
+  const addFile = async (file: File) => {
+    setError(null)
+    try {
+      if (file.size > 20 * 1024 * 1024) throw new Error("That audio file is over 20 MB. A smaller file fits in a design.")
+      const src = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result as string)
+        reader.onerror = () => reject(new Error("That file could not be read."))
+        reader.readAsDataURL(file)
+      })
+      const buffer = await decodeAudio(src)
+      setMusic({
+        kind: "file",
+        name: file.name.replace(/\.[^.]+$/, ""),
+        src,
+        bpm: detectBpm(buffer) ?? 100,
+        volume: 0.8,
+        fadeIn: 0.3,
+        fadeOut: 0.6,
+      })
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That audio could not be added.")
+    }
+  }
+
+  /** Page durations to whole beats, so every cut lands on the music. */
+  const snapToBeat = () => {
+    if (!music) return
+    const beat = 60 / music.bpm
+    edit((d) => {
+      const pages = allPages(d)
+      pages.forEach((_, i) => {
+        const current = pageDuration(pageDesign(d, i))
+        const beats = Math.max(2, Math.round(current / beat))
+        setPageMotion(d, i, { duration: round2(beats * beat) })
+      })
+    })
+    setSnapped(`Cuts snapped to the beat at ${music.bpm} bpm. Undo brings the old durations back.`)
+  }
+
+  return (
+    <Section title="Music">
+      <p className="-mt-1 text-[12.5px] leading-[1.45] text-fg-3">
+        A track under the whole story, in the preview and in MP4/WebM exports. The built-in tracks are made here in the browser, free to use
+        anywhere.
+      </p>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Background music">
+        <Chip on={!music} onClick={() => setMusic(undefined)}>
+          None
+        </Chip>
+        {MUSIC_LOOPS.map((loop) => (
+          <Chip
+            key={loop.id}
+            on={music?.kind === "loop" && music.loopId === loop.id}
+            title={`${loop.hint} · ${loop.bpm} bpm`}
+            onClick={() =>
+              setMusic({
+                kind: "loop",
+                loopId: loop.id,
+                name: loop.name,
+                bpm: loop.bpm,
+                volume: music?.volume ?? 0.8,
+                fadeIn: music?.fadeIn ?? 0.3,
+                fadeOut: music?.fadeOut ?? 0.6,
+              })
+            }
+          >
+            {loop.name}
+          </Chip>
+        ))}
+        <Chip on={music?.kind === "file"} onClick={() => fileInput.current?.click()}>
+          <Music size={13} /> {music?.kind === "file" ? music.name : "Your own track"}
+        </Chip>
+      </div>
+      <input
+        ref={fileInput}
+        type="file"
+        accept="audio/*"
+        className="hidden"
+        aria-label="Choose an audio file"
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ""
+          if (file) void addFile(file)
+        }}
+      />
+      {error && <p className="text-[12px] leading-[1.45] text-fg-3">{error}</p>}
+      {music && (
+        <>
+          <Slider
+            label="Volume"
+            value={music.volume}
+            min={0}
+            max={1}
+            step={0.05}
+            format={(v) => `${Math.round(v * 100)}%`}
+            defaultValue={0.8}
+            onChange={(v) => edit((d) => void (d.music && (d.music = { ...d.music, volume: v })), "music-volume")}
+          />
+          <Slider
+            label="Fade in"
+            value={music.fadeIn}
+            min={0}
+            max={3}
+            step={0.1}
+            format={secondsLabel}
+            defaultValue={0.3}
+            onChange={(v) => edit((d) => void (d.music && (d.music = { ...d.music, fadeIn: v })), "music-fade-in")}
+          />
+          <Slider
+            label="Fade out"
+            value={music.fadeOut}
+            min={0}
+            max={3}
+            step={0.1}
+            format={secondsLabel}
+            defaultValue={0.6}
+            onChange={(v) => edit((d) => void (d.music && (d.music = { ...d.music, fadeOut: v })), "music-fade-out")}
+          />
+          <div className="flex items-center gap-2">
+            <span className="flex-1 text-[12.5px] font-[600] text-fg-3">Tempo</span>
+            <div className="w-[128px] flex-none">
+              <NumberField
+                ariaLabel="Music tempo in beats per minute"
+                value={music.bpm}
+                min={40}
+                max={220}
+                step={1}
+                suffix="bpm"
+                onChange={(v) => edit((d) => void (d.music && (d.music = { ...d.music, bpm: v })), "music-bpm")}
+              />
+            </div>
+          </div>
+          <Button onClick={snapToBeat}>Snap cuts to the beat</Button>
+          {snapped && (
+            <p className="text-[12px] leading-[1.45] text-fg-3" role="status">
+              {snapped}
+            </p>
+          )}
+        </>
+      )}
+    </Section>
+  )
 }

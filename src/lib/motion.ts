@@ -205,3 +205,22 @@ export function pageAtTime(durations: number[], t: number): { index: number; loc
 
 /** Seconds as the panel shows them: "0.6s", "3s". */
 export const secondsLabel = (s: number) => `${Math.round(s * 100) / 100}s`
+
+/**
+ * The story's background music: a built-in generated loop (rendered
+ * on demand, so only its id is kept) or the person's own audio file.
+ * Volume and fades shape it under the whole story; the tempo drives
+ * the beat-synced cut.
+ */
+export type DesignMusic = {
+  kind: "loop" | "file"
+  /** Built-in loop id, when kind is "loop". */
+  loopId?: string
+  name: string
+  /** The audio file as a data URL, when kind is "file". */
+  src?: string
+  bpm: number
+  volume: number
+  fadeIn: number
+  fadeOut: number
+}

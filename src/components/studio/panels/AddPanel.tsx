@@ -1,10 +1,12 @@
 "use client"
 
-import { Minus, QrCode, Type } from "lucide-react"
+import { Clapperboard, Minus, QrCode, Type } from "lucide-react"
+import { useRef, useState } from "react"
 import { BASE_WIDTH, baseHeight, formatOf } from "@/lib/formats"
 import { newElement, type CanvasElement, type ElementKind } from "@/lib/elements"
 import { useEditor } from "@/lib/editor"
 import { useCurrent, useStudio } from "@/lib/store"
+import { probeVideo } from "@/lib/video"
 import { PanelHeader, Section } from "../ui"
 import { EmojiPicker, IconPicker, LinePicker, ShapePicker } from "../element-pickers"
 
@@ -17,6 +19,36 @@ import { EmojiPicker, IconPicker, LinePicker, ShapePicker } from "../element-pic
  */
 export function AddPanel() {
   const design = useCurrent()
+  const videoInput = useRef<HTMLInputElement>(null)
+  const [videoError, setVideoError] = useState<string | null>(null)
+  const [videoBusy, setVideoBusy] = useState(false)
+
+  /** A clip from the person's files, sized to its shape, playing muted. */
+  const addVideo = async (file: File) => {
+    setVideoBusy(true)
+    setVideoError(null)
+    try {
+      const probe = await probeVideo(file)
+      const scale = Math.min(720 / probe.width, 720 / probe.height, 1)
+      const el = newElement("video")
+      el.w = Math.round(probe.width * scale)
+      el.h = Math.round(probe.height * scale)
+      el.src = probe.src
+      el.name = file.name.replace(/\.[^.]+$/, "") || "Video"
+      el.video = { trimStart: 0, duration: probe.duration, muted: true, loop: true, cover: probe.cover }
+      const pageH = baseHeight(formatOf(design))
+      el.x = Math.round((BASE_WIDTH - el.w) / 2)
+      el.y = Math.round((pageH - el.h) / 2)
+      useStudio.getState().update((d) => {
+        d.elements = [...d.elements, el]
+      }, "add:video")
+      useEditor.getState().select(`el:${el.id}`, "element")
+    } catch (e) {
+      setVideoError(e instanceof Error ? e.message : "That video could not be added.")
+    } finally {
+      setVideoBusy(false)
+    }
+  }
 
   const add = (type: ElementKind, patch?: Partial<CanvasElement>) => {
     const el = newElement(type)
@@ -75,6 +107,29 @@ export function AddPanel() {
       <Section title="Emoji">
         <div className="px-3 pb-1">
           <EmojiPicker onPick={(emoji) => add("emoji", { text: emoji })} label={(e) => `Add ${e} emoji`} />
+        </div>
+      </Section>
+
+      <Section title="Video">
+        <div className="px-3 pb-1">
+          <button type="button" onClick={() => videoInput.current?.click()} className={rowBtn} disabled={videoBusy}>
+            <Clapperboard size={16} className="text-fg-3" />
+            {videoBusy ? "Opening the clip…" : "Video clip"}
+            <span className="ml-auto text-[11.5px] font-[600] text-fg-3">Trim it in Motion</span>
+          </button>
+          <input
+            ref={videoInput}
+            type="file"
+            accept="video/*"
+            className="hidden"
+            aria-label="Choose a video clip"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ""
+              if (file) void addVideo(file)
+            }}
+          />
+          {videoError && <p className="px-3 pt-1 text-[12px] leading-[1.45] text-fg-3">{videoError}</p>}
         </div>
       </Section>
 

@@ -3,7 +3,8 @@
 import { assembleApng } from "./apng"
 import type { Design } from "./design"
 import { encodeGif, type GifFrame } from "./gif"
-import { buildStoryScene, compositeStory } from "./motion-scene"
+import { buildStoryScene, compositeStory, prepareStoryFrame } from "./motion-scene"
+import { buildSoundtrack, designHasSound } from "./soundtrack"
 import { assembleAnimatedWebp } from "./webp-anim"
 
 /**
@@ -31,8 +32,6 @@ export type MotionExportOptions = {
   fps: number
   /** 0 to 1: encoder bitrate for video, still quality for WebP. */
   quality: number
-  /** The mixed soundtrack, when the design has music or video sound. */
-  audio?: AudioBuffer | null
   onProgress?: (p: number) => void
 }
 
@@ -63,21 +62,27 @@ export async function exportMotion(design: Design, opts: MotionExportOptions): P
   const ctx = canvas.getContext("2d", { willReadFrequently: opts.format === "gif" })!
   const scratchA = document.createElement("canvas")
   const scratchB = document.createElement("canvas")
-  const drawFrame = (i: number) => compositeStory(ctx, story, i / fps, scratchA, scratchB)
+  const drawFrame = async (i: number) => {
+    await prepareStoryFrame(story, i / fps)
+    compositeStory(ctx, story, i / fps, scratchA, scratchB)
+  }
+  // The soundtrack rides along in video formats; still formats say so.
+  const audio = opts.format === "mp4" || opts.format === "webm" ? await buildSoundtrack(design, story) : null
+  const silentNote = !audio && designHasSound(design) ? "This format carries no sound, so the music was left out." : undefined
 
   let blob: Blob
   let ext = MOTION_FORMATS.find((f) => f.id === opts.format)!.ext
   let note: string | undefined
 
   if (opts.format === "mp4" || opts.format === "webm") {
-    const out = await encodeVideo(canvas, drawFrame, frames, fps, opts)
+    const out = await encodeVideo(canvas, drawFrame, frames, fps, opts, audio)
     blob = out.blob
     ext = out.ext
     note = out.note
   } else if (opts.format === "gif") {
     const gifFrames: GifFrame[] = []
     for (let i = 0; i < frames; i++) {
-      drawFrame(i)
+      await drawFrame(i)
       gifFrames.push({
         data: ctx.getImageData(0, 0, width, height).data,
         width,
@@ -88,20 +93,20 @@ export async function exportMotion(design: Design, opts: MotionExportOptions): P
       if (i % 4 === 3) await tick()
     }
     blob = new Blob([encodeGif(gifFrames) as BlobPart], { type: "image/gif" })
-    if (opts.audio) note = "GIFs carry no sound, so the music was left out."
+    note = silentNote
   } else if (opts.format === "apng") {
     const pngs = []
     for (let i = 0; i < frames; i++) {
-      drawFrame(i)
+      await drawFrame(i)
       pngs.push({ png: new Uint8Array(await (await canvasBlob(canvas, "image/png")).arrayBuffer()), delayNum: 1, delayDen: fps })
       opts.onProgress?.((i + 1) / frames)
     }
     blob = new Blob([assembleApng(pngs) as BlobPart], { type: "image/png" })
-    if (opts.audio) note = "APNGs carry no sound, so the music was left out."
+    note = silentNote
   } else {
     const stills = []
     for (let i = 0; i < frames; i++) {
-      drawFrame(i)
+      await drawFrame(i)
       stills.push({
         webp: new Uint8Array(await (await canvasBlob(canvas, "image/webp", 0.55 + opts.quality * 0.45)).arrayBuffer()),
         durationMs: 1000 / fps,
@@ -109,9 +114,10 @@ export async function exportMotion(design: Design, opts: MotionExportOptions): P
       opts.onProgress?.((i + 1) / frames)
     }
     blob = new Blob([assembleAnimatedWebp(stills, width, height) as BlobPart], { type: "image/webp" })
-    if (opts.audio) note = "Animated WebP carries no sound, so the music was left out."
+    note = silentNote
   }
 
+  story.dispose()
   return { blob, ext, note, seconds: (performance.now() - started) / 1000, frames }
 }
 
@@ -138,10 +144,11 @@ async function pickAvc(width: number, height: number, bitrate: number, framerate
 
 async function encodeVideo(
   canvas: HTMLCanvasElement,
-  drawFrame: (i: number) => void,
+  drawFrame: (i: number) => Promise<void>,
   frames: number,
   fps: number,
   opts: MotionExportOptions,
+  audio: AudioBuffer | null,
 ): Promise<{ blob: Blob; ext: string; note?: string }> {
   const { width, height } = canvas
   const bitrate = Math.round(width * height * fps * (0.05 + opts.quality * 0.2))
@@ -154,25 +161,26 @@ async function encodeVideo(
       codec &&
       (await VideoEncoder.isConfigSupported({ codec, width, height, bitrate, framerate: fps }).catch(() => null))?.supported
     if (supported && codec) {
-      return encodeWithWebCodecs(canvas, drawFrame, frames, fps, opts, codec, bitrate)
+      return encodeWithWebCodecs(canvas, drawFrame, frames, fps, opts, codec, bitrate, audio)
     }
     if (isMp4) {
       // No H.264 encoder here: WebM still works, and says so.
-      const webm = await encodeVideo(canvas, drawFrame, frames, fps, { ...opts, format: "webm" })
+      const webm = await encodeVideo(canvas, drawFrame, frames, fps, { ...opts, format: "webm" }, audio)
       return { ...webm, note: "This browser cannot encode MP4, so the export is WebM instead." }
     }
   }
-  return recordCanvas(canvas, drawFrame, frames, fps, opts)
+  return recordCanvas(canvas, drawFrame, frames, fps, opts, audio)
 }
 
 async function encodeWithWebCodecs(
   canvas: HTMLCanvasElement,
-  drawFrame: (i: number) => void,
+  drawFrame: (i: number) => Promise<void>,
   frames: number,
   fps: number,
   opts: MotionExportOptions,
   codec: string,
   bitrate: number,
+  audio: AudioBuffer | null,
 ): Promise<{ blob: Blob; ext: string; note?: string }> {
   const isMp4 = opts.format === "mp4"
   const { width, height } = canvas
@@ -180,7 +188,6 @@ async function encodeWithWebCodecs(
 
   // Sound first: it encodes in a blink, and the muxer wants each
   // track's chunks in decode order.
-  const audio = opts.audio ?? null
   let audioCodec: "aac" | "opus" | null = null
   if (audio && typeof AudioEncoder !== "undefined") {
     const candidates: ("aac" | "opus")[] = isMp4 ? ["aac", "opus"] : ["opus"]
@@ -234,7 +241,7 @@ async function encodeWithWebCodecs(
   const frameUs = Math.round(1_000_000 / fps)
   for (let i = 0; i < frames; i++) {
     if (encodeError) throw encodeError
-    drawFrame(i)
+    await drawFrame(i)
     const frame = new VideoFrame(canvas, { timestamp: i * frameUs, duration: frameUs })
     encoder.encode(frame, { keyFrame: i % (fps * 2) === 0 })
     frame.close()
@@ -298,10 +305,11 @@ async function encodeAudio(
  */
 async function recordCanvas(
   canvas: HTMLCanvasElement,
-  drawFrame: (i: number) => void,
+  drawFrame: (i: number) => Promise<void>,
   frames: number,
   fps: number,
   opts: MotionExportOptions,
+  audio: AudioBuffer | null,
 ): Promise<{ blob: Blob; ext: string; note?: string }> {
   const wanted = opts.format === "mp4" ? ["video/mp4", "video/webm"] : ["video/webm", "video/mp4"]
   const mimeType = wanted.find((m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m))
@@ -316,7 +324,7 @@ async function recordCanvas(
   const frameMs = 1000 / fps
   for (let i = 0; i < frames; i++) {
     const at = performance.now()
-    drawFrame(i)
+    await drawFrame(i)
     track.requestFrame()
     opts.onProgress?.((i + 1) / frames)
     const wait = frameMs - (performance.now() - at)
@@ -329,5 +337,5 @@ async function recordCanvas(
     ext !== opts.format
       ? `This browser records ${ext.toUpperCase()} instead of ${opts.format.toUpperCase()}, in real time.`
       : "Recorded in real time, because this browser has no video encoder."
-  return { blob: new Blob(chunks, { type: mimeType }), ext, note: opts.audio ? `${note} The sound was left out.` : note }
+  return { blob: new Blob(chunks, { type: mimeType }), ext, note: audio ? `${note} The sound was left out.` : note }
 }

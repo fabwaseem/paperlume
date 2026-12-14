@@ -2,7 +2,7 @@
 
 import { withOffscreen } from "@/components/studio/offscreen"
 import type { Design } from "./design"
-import type { CanvasElement } from "./elements"
+import type { CanvasElement, VideoSettings } from "./elements"
 import { cleanClone, ready } from "./exporter"
 import { BASE_WIDTH, baseHeight, formatOf } from "./formats"
 import {
@@ -19,6 +19,7 @@ import {
   type TransitionKind,
 } from "./motion"
 import { pageCount, pageDesign } from "./pages"
+import { loadVideo, seekVideo, videoTimeAt } from "./video"
 
 /**
  * Turning a page into moving pictures. The page is rasterised once as
@@ -63,8 +64,28 @@ export function collectAnimated(design: Design): AnimatedRef[] {
   return [...slots, ...elements]
 }
 
-/** True when anything on the page moves: an element enter or a page enter. */
-export const pageHasMotion = (design: Design) => !!design.motion?.enter || collectAnimated(design).length > 0
+/** True when anything on the page moves: an element enter, a page enter, a video. */
+export const pageHasMotion = (design: Design) =>
+  !!design.motion?.enter || collectAnimated(design).length > 0 || collectVideos(design).length > 0
+
+/**
+ * Video elements that play live in the scene, in tree order. One
+ * inside an animated group rides with the group's cutout as its cover
+ * frame instead, so it is not listed.
+ */
+export function collectVideos(design: Design): CanvasElement[] {
+  const out: CanvasElement[] = []
+  const walk = (list: CanvasElement[], ancestorAnimated: boolean) => {
+    for (const el of list) {
+      if (el.hidden) continue
+      const animated = !!el.animation && !ancestorAnimated
+      if (el.type === "video" && el.src && !ancestorAnimated) out.push(el)
+      if (el.children) walk(el.children, ancestorAnimated || animated)
+    }
+  }
+  walk(design.elements, false)
+  return out
+}
 
 /** How long one page of a design plays: its set duration, or the default. */
 export function pageDuration(design: Design): number {
@@ -75,12 +96,32 @@ export function pageDuration(design: Design): number {
   )
 }
 
+/** A video playing live in the scene, drawn from the clip each frame. */
+export type LiveVideo = {
+  video: HTMLVideoElement
+  settings: VideoSettings
+  /** The clip's own length. */
+  sourceDuration: number
+  /** Box size in output px. */
+  w: number
+  h: number
+  rotation: number
+  flipH: boolean
+  flipV: boolean
+  opacity: number
+  /** Corner radius in output px. */
+  radius: number
+}
+
 export type SceneElement = {
   key: string
-  anim: ElementAnimation
+  /** Unset for a live video with no enter of its own: it is just there. */
+  anim?: ElementAnimation
   /** The element's own pixels, cropped to its box plus room for shadows. */
-  bitmap: HTMLCanvasElement
-  /** Where the bitmap sits on the page, in output px. */
+  bitmap?: HTMLCanvasElement
+  /** Set instead of a bitmap for a video element. */
+  live?: LiveVideo
+  /** Where the bitmap or video box sits on the page, in output px. */
   x: number
   y: number
   /** Typewriter character boxes, in output px relative to the bitmap. */
@@ -101,6 +142,8 @@ export type PageScene = {
   paper: string
   /** Caret colour for the typewriter. */
   ink: string
+  /** Stops the scene's live videos. Call when the scene is dropped. */
+  dispose: () => void
 }
 
 /** Room around an element's box for its shadow and blur, in layout px. */
@@ -117,7 +160,23 @@ export async function buildPageScene(design: Design, width: number): Promise<Pag
   const layoutH = baseHeight(format)
   const height = Math.round((width * layoutH) / BASE_WIDTH)
   const scale = width / BASE_WIDTH
-  const animated = collectAnimated(design)
+  const slots = collectAnimated(design).filter((a) => !a.key.startsWith("el:"))
+  const videos = new Map(collectVideos(design).map((el) => [el.id, el]))
+  // Element entries in tree order: anything that enters, and every
+  // live video, interleaved as they stack on the page.
+  type Entry = { key: string; anim?: ElementAnimation; videoEl?: CanvasElement }
+  const elementEntries: Entry[] = []
+  const walk = (list: CanvasElement[], ancestorAnimated: boolean) => {
+    for (const el of list) {
+      if (el.hidden) continue
+      const animated = !!el.animation && !ancestorAnimated
+      const videoEl = videos.get(el.id)
+      if (animated || videoEl) elementEntries.push({ key: `el:${el.id}`, anim: animated ? el.animation : undefined, videoEl })
+      if (el.children) walk(el.children, ancestorAnimated || animated)
+    }
+  }
+  walk(design.elements, false)
+  const entries: Entry[] = [...slots, ...elementEntries]
   const enter = design.motion?.enter
   const duration = pageDuration(design)
 
@@ -134,20 +193,32 @@ export async function buildPageScene(design: Design, width: number): Promise<Pag
       })
 
     const rootRect = node.getBoundingClientRect()
-    const found = animated
+    const found = entries
       .map((ref) => {
         const el = ref.key.startsWith("el:")
           ? node.querySelector<HTMLElement>(`[data-el-id="${ref.key.slice(3)}"]`)
           : node.querySelector<HTMLElement>(`[data-k="${CSS.escape(ref.key)}"]`)
         return el ? { ...ref, el } : null
       })
-      .filter((x): x is AnimatedRef & { el: HTMLElement } => !!x)
+      .filter((x): x is Entry & { el: HTMLElement } => !!x)
 
     // Boxes and character positions are measured on the settled page,
-    // before anything is hidden.
-    const boxes = found.map(({ el }) => {
+    // before anything is hidden. A video's box is exact; a cutout gets
+    // room around it for shadows.
+    const boxes = found.map(({ el, videoEl }) => {
+      // A rotated top-level video is placed from its layout box, so the
+      // rotation is applied once, when drawing; the DOM rect of a
+      // rotated element is its bounding box, which would double it.
+      if (videoEl?.rotation && design.elements.some((e) => e.id === videoEl.id)) {
+        return {
+          x: Math.round(videoEl.x * scale),
+          y: Math.round(videoEl.y * scale),
+          w: Math.max(1, Math.round(videoEl.w * scale)),
+          h: Math.max(1, Math.round(videoEl.h * scale)),
+        }
+      }
       const r = el.getBoundingClientRect()
-      const pad = PAD * scale
+      const pad = videoEl ? 0 : PAD * scale
       const x = Math.max(0, Math.floor((r.left - rootRect.left) * scale - pad))
       const y = Math.max(0, Math.floor((r.top - rootRect.top) * scale - pad))
       const x2 = Math.min(width, Math.ceil((r.right - rootRect.left) * scale + pad))
@@ -155,7 +226,7 @@ export async function buildPageScene(design: Design, width: number): Promise<Pag
       return { x, y, w: Math.max(1, x2 - x), h: Math.max(1, y2 - y) }
     })
     const chars = found.map(({ anim, el }, i) =>
-      anim.preset === "typewriter" ? measureChars(el, rootRect, scale, boxes[i].x, boxes[i].y) : undefined,
+      anim?.preset === "typewriter" ? measureChars(el, rootRect, scale, boxes[i].x, boxes[i].y) : undefined,
     )
 
     const settled = await rasterize()
@@ -180,7 +251,34 @@ export async function buildPageScene(design: Design, width: number): Promise<Pag
 
     const elements: SceneElement[] = []
     for (let i = 0; i < found.length; i++) {
-      const restore = hide([found[i].el])
+      const entry = found[i]
+      if (entry.videoEl) {
+        const el = entry.videoEl
+        const settings = el.video ?? { trimStart: 0, duration: 0 }
+        const video = await loadVideo(el.src!)
+        video.muted = true
+        await seekVideo(video, settings.trimStart || 0)
+        elements.push({
+          key: entry.key,
+          anim: entry.anim,
+          x: boxes[i].x,
+          y: boxes[i].y,
+          live: {
+            video,
+            settings,
+            sourceDuration: video.duration || settings.duration,
+            w: boxes[i].w,
+            h: boxes[i].h,
+            rotation: el.rotation ?? 0,
+            flipH: !!el.flipH,
+            flipV: !!el.flipV,
+            opacity: el.opacity ?? 1,
+            radius: (el.style?.radius ?? 0) * scale,
+          },
+        })
+        continue
+      }
+      const restore = hide([entry.el])
       let without: HTMLCanvasElement
       try {
         without = await rasterize()
@@ -188,8 +286,8 @@ export async function buildPageScene(design: Design, width: number): Promise<Pag
         restore()
       }
       elements.push({
-        key: found[i].key,
-        anim: found[i].anim,
+        key: entry.key,
+        anim: entry.anim,
         bitmap: cutout(settled, without, boxes[i]),
         x: boxes[i].x,
         y: boxes[i].y,
@@ -197,7 +295,25 @@ export async function buildPageScene(design: Design, width: number): Promise<Pag
       })
     }
 
-    return { width, height, scale, base, elements, enter, duration, paper: design.style.paper, ink: design.style.ink }
+    return {
+      width,
+      height,
+      scale,
+      base,
+      elements,
+      enter,
+      duration,
+      paper: design.style.paper,
+      ink: design.style.ink,
+      dispose: () => {
+        for (const el of elements) {
+          if (!el.live) continue
+          el.live.video.pause()
+          el.live.video.removeAttribute("src")
+          el.live.video.load()
+        }
+      },
+    }
   })
 }
 
@@ -298,14 +414,16 @@ function drawPage(ctx: CanvasRenderingContext2D, scene: PageScene, t: number) {
   ctx.fillRect(0, 0, scene.width, scene.height)
   ctx.drawImage(scene.base, 0, 0)
   for (const el of scene.elements) {
-    const s = enterState(el.anim, t)
+    const s = el.anim ? enterState(el.anim, t) : { opacity: 1, dy: 0, scale: 1, reveal: 1, chars: 1, done: true }
     if (s.opacity <= 0) continue
-    const reveal = el.anim.preset === "typewriter" && !el.charRects ? s.chars : s.reveal
+    const reveal = el.anim?.preset === "typewriter" && !el.charRects ? s.chars : s.reveal
     if (reveal <= 0) continue
+    const boxW = el.live ? el.live.w : el.bitmap!.width
+    const boxH = el.live ? el.live.h : el.bitmap!.height
     ctx.save()
     if (reveal < 1) {
       ctx.beginPath()
-      ctx.rect(el.x, el.y, el.bitmap.width * reveal, el.bitmap.height)
+      ctx.rect(el.x, el.y, boxW * reveal, boxH)
       ctx.clip()
     }
     if (el.charRects && s.chars < 1) {
@@ -317,13 +435,25 @@ function drawPage(ctx: CanvasRenderingContext2D, scene: PageScene, t: number) {
       }
       ctx.clip()
     }
-    ctx.globalAlpha = s.opacity
-    const cx = el.x + el.bitmap.width / 2
-    const cy = el.y + el.bitmap.height / 2
+    ctx.globalAlpha = s.opacity * (el.live ? el.live.opacity : 1)
+    const cx = el.x + boxW / 2
+    const cy = el.y + boxH / 2
     ctx.translate(cx, cy + s.dy * scene.scale)
     if (s.scale !== 1) ctx.scale(s.scale, s.scale)
-    ctx.translate(-cx, -cy)
-    ctx.drawImage(el.bitmap, el.x, el.y)
+    if (el.live) {
+      if (el.live.rotation) ctx.rotate((el.live.rotation * Math.PI) / 180)
+      if (el.live.flipH || el.live.flipV) ctx.scale(el.live.flipH ? -1 : 1, el.live.flipV ? -1 : 1)
+      ctx.translate(-boxW / 2, -boxH / 2)
+      if (el.live.radius > 0) {
+        ctx.beginPath()
+        ctx.roundRect(0, 0, boxW, boxH, el.live.radius)
+        ctx.clip()
+      }
+      drawVideoCover(ctx, el.live.video, boxW, boxH)
+    } else {
+      ctx.translate(-cx, -cy)
+      ctx.drawImage(el.bitmap!, el.x, el.y)
+    }
     ctx.restore()
 
     // The typewriter caret, blinking at the typing point.
@@ -352,6 +482,8 @@ export type StoryScene = {
   /** How each page arrives; index 0 never transitions. */
   transitions: { kind: TransitionKind; duration: number }[]
   paper: string
+  /** Stops every page's live videos. Call when the scene is dropped. */
+  dispose: () => void
 }
 
 /** Builds every page's scene at an output width, in page order. */
@@ -371,7 +503,18 @@ export async function buildStoryScene(design: Design, width: number): Promise<St
     }
   })
   const first = pages[0]
-  return { width: first.width, height: first.height, scale: first.scale, pages, durations, starts, total, transitions, paper: first.paper }
+  return {
+    width: first.width,
+    height: first.height,
+    scale: first.scale,
+    pages,
+    durations,
+    starts,
+    total,
+    transitions,
+    paper: first.paper,
+    dispose: () => pages.forEach((p) => p.dispose()),
+  }
 }
 
 const sizedScratch = (scratch: HTMLCanvasElement | undefined, w: number, h: number) => {
@@ -420,4 +563,38 @@ export function compositeStory(
   }
   ctx.drawImage(into, s.inDx * story.width, s.inDy * story.height)
   ctx.restore()
+}
+
+/** Draws the clip's current frame filling the box, cropped like object-fit: cover. */
+function drawVideoCover(ctx: CanvasRenderingContext2D, video: HTMLVideoElement, w: number, h: number) {
+  const vw = video.videoWidth
+  const vh = video.videoHeight
+  if (!vw || !vh || video.readyState < 2) return
+  const scale = Math.max(w / vw, h / vh)
+  const sw = w / scale
+  const sh = h / scale
+  ctx.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, w, h)
+}
+
+/**
+ * Puts every live video on the frame story time t needs, so the next
+ * composite is exact. Exports await this per frame; the preview lets
+ * videos play and only seeks on scrub or drift.
+ */
+export async function prepareStoryFrame(story: StoryScene, t: number): Promise<void> {
+  const { index, local } = pageAtTime(story.durations, t)
+  const jobs: Promise<void>[] = []
+  const seekPage = (page: PageScene, pageTime: number) => {
+    for (const el of page.elements) {
+      if (!el.live) continue
+      el.live.video.pause()
+      jobs.push(seekVideo(el.live.video, videoTimeAt(el.live.settings, el.live.sourceDuration, pageTime)))
+    }
+  }
+  seekPage(story.pages[index], local)
+  const transition = story.transitions[index]
+  if (index > 0 && transition.kind !== "none" && local < transition.duration) {
+    seekPage(story.pages[index - 1], story.durations[index - 1] + local)
+  }
+  await Promise.all(jobs)
 }

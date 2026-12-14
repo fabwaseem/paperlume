@@ -3,7 +3,7 @@ import type { AdjustParams, CutoutFx } from "./adjust"
 import type { CanvasElement } from "./elements"
 import type { OpenTypeFeatures } from "./fonts"
 import type { LinkedSizes } from "./linked-sizes"
-import type { ElementAnimation, PageMotion } from "./motion"
+import type { DesignMusic, ElementAnimation, PageMotion } from "./motion"
 import type { PageState } from "./pages"
 import type { TextEffect } from "./text-effects"
 import type { TextLayout } from "./text-fit"
@@ -207,6 +207,8 @@ export type Design = {
   pageIndex?: number
   /** The open page's motion settings (Stage 7). Parked pages keep their own. */
   motion?: PageMotion
+  /** Background music under the whole story (Stage 7). */
+  music?: DesignMusic
   /** Magic resize: sizes kept in step with a master size. */
   linked?: LinkedSizes
   updatedAt: number
@@ -356,6 +358,7 @@ export function normalize(d: Design): Design {
     pages: Array.isArray(d.pages) && d.pages.length > 1 ? d.pages.map(normalizePage) : undefined,
     pageIndex: Array.isArray(d.pages) && d.pages.length > 1 ? d.pageIndex : undefined,
     motion: d.motion && typeof d.motion === "object" ? d.motion : undefined,
+    music: d.music && typeof d.music === "object" && d.music.bpm > 0 ? d.music : undefined,
     linked: d.linked && typeof d.linked === "object" && d.linked.sizes && d.linked.variants ? d.linked : undefined,
   }
 }

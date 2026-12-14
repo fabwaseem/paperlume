@@ -381,6 +381,46 @@ function ElementText({ el, design, edit }: { el: CanvasElement; design: Design; 
   )
 }
 
+/**
+ * A video element on the editing canvas: playing quietly in its trim
+ * window so the page feels alive. Everywhere else — thumbnails, still
+ * exports, the motion scene's raster — the cover frame stands in, and
+ * the moving picture is composited from the clip itself.
+ */
+function VideoBody({ el }: { el: CanvasElement }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  const settings = el.video
+  const trimStart = settings?.trimStart ?? 0
+  const trimEnd = settings?.trimEnd
+  useEffect(() => {
+    const video = ref.current
+    if (!video) return
+    video.muted = true
+    if (video.currentTime < trimStart || (trimEnd && video.currentTime >= trimEnd)) video.currentTime = trimStart
+    void video.play().catch(() => {})
+  }, [trimStart, trimEnd, el.src])
+  return (
+    <video
+      ref={ref}
+      src={el.src}
+      muted
+      loop={!trimEnd && settings?.loop !== false}
+      autoPlay
+      playsInline
+      preload="auto"
+      onTimeUpdate={(e) => {
+        const video = e.currentTarget
+        const end = trimEnd ?? video.duration
+        if (video.currentTime >= end - 0.02) {
+          if (settings?.loop === false) video.pause()
+          else video.currentTime = trimStart
+        }
+      }}
+      style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", pointerEvents: "none" }}
+    />
+  )
+}
+
 export function ElementNode({ el, design, edit }: { el: CanvasElement; design: Design; edit?: EditHooks }) {
   if (el.hidden) return null
   const s = el.style ?? {}
@@ -406,7 +446,7 @@ export function ElementNode({ el, design, edit }: { el: CanvasElement; design: D
     // A border is the stroke for kinds that do not paint one of their
     // own: shapes, lines, dividers, groups and frames already draw it.
     border:
-      (el.type === "text" || el.type === "image" || el.type === "icon" || el.type === "emoji" || el.type === "qr") && s.stroke
+      (el.type === "text" || el.type === "image" || el.type === "icon" || el.type === "emoji" || el.type === "qr" || el.type === "video") && s.stroke
         ? `${s.strokeWidth ?? 1}px solid ${s.stroke}`
         : undefined,
     borderRadius:
@@ -487,6 +527,17 @@ export function ElementNode({ el, design, edit }: { el: CanvasElement; design: D
       return (
         <div {...common}>
           <div style={{ position: "absolute", left: 0, right: 0, top: "50%", height: s.strokeWidth ?? 2, transform: "translateY(-50%)", background: s.stroke ?? "var(--line)" }} />
+        </div>
+      )
+    case "video":
+      return (
+        <div {...common} style={{ ...box, borderRadius: s.radius, overflow: "hidden", background: "#111" }}>
+          {edit ? (
+            <VideoBody el={el} />
+          ) : el.video?.cover ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a data URL still from the clip
+            <img src={el.video.cover} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+          ) : null}
         </div>
       )
     case "group":

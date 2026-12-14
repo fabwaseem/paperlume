@@ -22,7 +22,7 @@ import type { TextLayout } from "./text-fit"
  * at any format.
  */
 
-export type ElementKind = "text" | "image" | "shape" | "line" | "icon" | "emoji" | "qr" | "divider" | "group" | "frame"
+export type ElementKind = "text" | "image" | "shape" | "line" | "icon" | "emoji" | "qr" | "divider" | "group" | "frame" | "video"
 
 /** The frame an image is masked to: the same shapes the template photo offers. */
 export type ImageMask = "circle" | "rounded" | "square" | "arch" | "blob"
@@ -225,6 +225,22 @@ export type CanvasElement = {
   constraints?: ElementConstraints
   /** How the element enters its page when the design moves (Stage 7). */
   animation?: ElementAnimation
+  /** Trim, sound and cover for a video element (Stage 7). The clip itself is `src`. */
+  video?: VideoSettings
+}
+
+/** A video element's playback settings. Times are seconds into the clip. */
+export type VideoSettings = {
+  trimStart: number
+  /** Unset plays to the clip's end. */
+  trimEnd?: number
+  /** The clip's own length, probed when it was added. */
+  duration: number
+  muted?: boolean
+  /** Unset loops. */
+  loop?: boolean
+  /** A still from the clip, for thumbnails and still exports. */
+  cover?: string
 }
 
 export const DEFAULT_ELEMENT_NAMES: Record<ElementKind, string> = {
@@ -238,6 +254,7 @@ export const DEFAULT_ELEMENT_NAMES: Record<ElementKind, string> = {
   divider: "Divider",
   group: "Group",
   frame: "Frame",
+  video: "Video",
 }
 
 /** The element's own name, or its kind's default. */
@@ -270,6 +287,8 @@ export function newElement(type: ElementKind, at?: { x: number; y: number }): Ca
       return { ...base, w: 480, h: 320, children: [] }
     case "frame":
       return { ...base, w: 480, h: 320, children: [], clip: true, style: { fill: "var(--paper)" } }
+    case "video":
+      return { ...base, w: 640, h: 360, video: { trimStart: 0, duration: 0, muted: true, loop: true } }
   }
 }
 

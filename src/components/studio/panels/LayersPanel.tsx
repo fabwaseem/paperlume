@@ -3,6 +3,7 @@
 import {
   ChevronDown,
   ChevronUp,
+  Clapperboard,
   Eye,
   EyeOff,
   Frame,
@@ -44,6 +45,7 @@ const KIND_ICON: Record<ElementKind, typeof Type> = {
   divider: Minus,
   group: Group,
   frame: Frame,
+  video: Clapperboard,
 }
 
 /** Keeps a branch when it or any descendant matches the query. */

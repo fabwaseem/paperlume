@@ -4,6 +4,8 @@ import { Pause, Play, Repeat, RotateCcw, X } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { pageAtTime, secondsLabel } from "@/lib/motion"
 import { buildStoryScene, compositeStory, pageHasMotion, type StoryScene } from "@/lib/motion-scene"
+import { buildSoundtrack } from "@/lib/soundtrack"
+import { videoTimeAt } from "@/lib/video"
 import { allPages, pageCount, pageDesign, pageIndexOf } from "@/lib/pages"
 import { useCurrent } from "@/lib/store"
 import { Button, Chip, Modal, cx } from "./ui"
@@ -20,6 +22,9 @@ const PREVIEW_WIDTH = 720
 export function MotionPreview({ open, onClose }: { open: boolean; onClose: () => void }) {
   const design = useCurrent()
   const [story, setStory] = useState<StoryScene | null>(null)
+  const [soundtrack, setSoundtrack] = useState<AudioBuffer | null>(null)
+  /** Bumped when playback jumps, so the sound restarts with the picture. */
+  const [audioEpoch, setAudioEpoch] = useState(0)
   /** The design the current story (or error) was built for. */
   const [builtFor, setBuiltFor] = useState<typeof design | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -36,11 +41,14 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
   const timeRef = useRef(0)
   const seenEpoch = useRef(0)
   const buildToken = useRef(0)
+  const storyRef = useRef<StoryScene | null>(null)
+  const audioCtx = useRef<AudioContext | null>(null)
+  const audioSource = useRef<AudioBufferSourceNode | null>(null)
 
   const duration = story?.total ?? 3
   const building = open && builtFor !== design
   const pages = allPages(design)
-  const hasMotion = pages.some((_, i) => pageHasMotion(pageDesign(design, i))) || pageCount(design) > 1
+  const hasMotion = !!design.music || pages.some((_, i) => pageHasMotion(pageDesign(design, i))) || pageCount(design) > 1
   const at = story ? pageAtTime(story.durations, Math.min(time, duration)).index : pageIndexOf(design)
 
   // Opening starts playback from the top, unless reduced motion is on.
@@ -62,9 +70,16 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
     const token = ++buildToken.current
     const timer = setTimeout(() => {
       buildStoryScene(design, PREVIEW_WIDTH)
-        .then((s) => {
-          if (buildToken.current !== token) return
+        .then(async (s) => {
+          const sound = await buildSoundtrack(design, s).catch(() => null)
+          if (buildToken.current !== token) {
+            s.dispose()
+            return
+          }
+          storyRef.current?.dispose()
+          storyRef.current = s
           setStory(s)
+          setSoundtrack(sound)
           setError(null)
           setBuiltFor(design)
         })
@@ -79,6 +94,15 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, design, builtFor])
 
+  useEffect(
+    () => () => {
+      storyRef.current?.dispose()
+      audioSource.current?.stop()
+      void audioCtx.current?.close()
+    },
+    [],
+  )
+
   const draw = useCallback(
     (t: number) => {
       const canvas = canvasRef.current
@@ -92,16 +116,71 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
     [story],
   )
 
+  /** Starts the soundtrack at a story time, replacing any playing one. */
+  const startAudio = useCallback(
+    (offset: number) => {
+      audioSource.current?.stop()
+      audioSource.current = null
+      if (!soundtrack) return
+      audioCtx.current ??= new AudioContext()
+      void audioCtx.current.resume()
+      const source = audioCtx.current.createBufferSource()
+      source.buffer = soundtrack
+      source.connect(audioCtx.current.destination)
+      source.start(0, Math.min(offset, Math.max(0, soundtrack.duration - 0.01)))
+      audioSource.current = source
+    },
+    [soundtrack],
+  )
+
+  const stopAudio = useCallback(() => {
+    audioSource.current?.stop()
+    audioSource.current = null
+  }, [])
+
+  /**
+   * Keeps the scene's videos on the story clock: the open page's
+   * clips play (or hold their frame when paused), the rest pause.
+   */
+  const syncVideos = useCallback(
+    (t: number, isPlaying: boolean) => {
+      if (!story) return
+      const { index, local } = pageAtTime(story.durations, Math.min(t, story.total))
+      story.pages.forEach((page, i) => {
+        for (const el of page.elements) {
+          if (!el.live) continue
+          const video = el.live.video
+          if (i !== index) {
+            video.pause()
+            continue
+          }
+          const wanted = videoTimeAt(el.live.settings, el.live.sourceDuration, local)
+          if (isPlaying) {
+            if (Math.abs(video.currentTime - wanted) > 0.35) video.currentTime = wanted
+            if (video.paused) void video.play().catch(() => {})
+          } else {
+            video.pause()
+            if (Math.abs(video.currentTime - wanted) > 0.01) video.currentTime = wanted
+          }
+        }
+      })
+    },
+    [story],
+  )
+
   useEffect(() => {
     if (!story) return
     if (seenEpoch.current !== epoch) {
       seenEpoch.current = epoch
       timeRef.current = 0
     }
-    if (!playing) {
+    if (!playing || !open) {
+      stopAudio()
+      syncVideos(timeRef.current, false)
       draw(timeRef.current)
       return
     }
+    startAudio(timeRef.current)
     startRef.current = performance.now() - timeRef.current * 1000
     let raf = 0
     const tick = () => {
@@ -110,10 +189,12 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
         if (loop) {
           startRef.current = performance.now()
           t = 0
+          startAudio(0)
         } else {
           t = story.total
           timeRef.current = t
           setTime(t)
+          syncVideos(t, false)
           draw(t)
           setPlaying(false)
           return
@@ -121,18 +202,26 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
       }
       timeRef.current = t
       setTime(t)
+      syncVideos(t, true)
       draw(t)
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [story, playing, loop, draw, epoch])
+  }, [story, playing, loop, draw, epoch, open, audioEpoch, startAudio, stopAudio, syncVideos])
 
   const seek = (t: number) => {
     timeRef.current = t
     setTime(t)
-    if (playing) startRef.current = performance.now() - t * 1000
-    else draw(t)
+    if (playing) {
+      startRef.current = performance.now() - t * 1000
+      setAudioEpoch(audioEpoch + 1)
+    } else {
+      syncVideos(t, false)
+      // The seeked frame lands a beat later; draw again when it does.
+      setTimeout(() => draw(timeRef.current), 60)
+      draw(t)
+    }
   }
 
   return (

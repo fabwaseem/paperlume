@@ -151,7 +151,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 - Animate elements on enter (fade, rise, pop, typewriter, wipe) and pages as a whole, with presets and timing. (done 2026-12-14)
 - A timeline for multi-page stories, adjustable page duration, transitions. (done 2026-12-14)
 - Export as MP4 (WebCodecs), GIF, WebM, and APNG/animated WebP, all in the browser. (done 2026-12-14)
-- Video as an element: trim, mute, loop, cover a frame. Background music from a licence-free library, with a beat-synced cut.
+- Video as an element: trim, mute, loop, cover a frame. Background music from a licence-free library, with a beat-synced cut. (done 2026-12-14; the library is built-in generated loops, see the progress log)
 - Animated stickers (Lottie), a live preview on a phone mockup.
 
 **Done when** a 15-second animated story exports as MP4 in the browser in under 30 seconds on a mid-range laptop.

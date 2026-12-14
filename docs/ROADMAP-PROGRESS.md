@@ -3,6 +3,20 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 7, Feature 4: video elements, background music, beat-synced cuts
+
+A clip can now sit on the page as an element: add it from the Add panel, and it plays quietly on the canvas in its trim window. The Motion panel's Video section trims it, turns its sound on or off, loops it, and picks the cover frame that stands in for it in thumbnails and still exports. In the preview and in exports the clip is composited live, frame by frame, under its enter animation if it has one.
+
+Background music joins it in the Motion panel. There is no licence-free library this app can reach without a key or a server, so the built-in tracks are generated in the browser instead: four chord loops (Sunrise pop, Calm piano, Lo-fi groove, Energy) synthesised with WebAudio at an exact tempo, free to use anywhere, plus a person's own audio file with its tempo detected and correctable. Volume and fades shape the track under the story; the preview plays the same mixed soundtrack the export encodes, music plus any unmuted video sound at its page. "Snap cuts to the beat" sets every page duration to whole beats, so transitions land on the music. Sound rides in MP4 (AAC where the browser encodes it, Opus otherwise, noted in the result) and WebM; the still formats say the music was left out.
+
+- `src/lib/elements.ts`: the `video` element kind and its settings. `src/lib/video.ts`: probing a clip, capturing its cover, mapping page time into the trim window.
+- `src/components/ElementNode.tsx`: the clip playing in the editor, its cover everywhere else. Add panel gains a Video row; the Layers panel its icon.
+- `src/lib/motion-scene.ts`: live video drawables in the scene, exact per-frame seeking for exports, disposal. `src/lib/music.ts`: the generated loops, tempo detection, soundtrack mixing. `src/lib/soundtrack.ts`: music plus unmuted video sound, mixed once for preview and export alike.
+- `src/components/studio/MotionPreview.tsx`: soundtrack playback synced to the picture, videos kept on the story clock. `src/components/studio/panels/MotionPanel.tsx`: Video and Music sections.
+- `tests/motion-video.spec.ts`: 3 tests. Trim-window maths, tempo detection on a click track, and the whole path through the editor with a clip recorded in the test browser: the preview shows the clip's own frames, a built-in loop snaps 2s pages to 2.14s at 112 bpm, and the exported MP4 carries a sound track.
+
+Verification: type check clean, lint clean, production build clean, targeted specs green, full suite green (373 tests, including the 623 visual baselines, unchanged). Marked honestly: the roadmap's licence-free library is delivered as built-in generated loops plus the person's own files, because an external library needs a key or a server this local-first app does not have.
+
 ## 2026-12-14 — Stage 7, Feature 3: export MP4, WebM, GIF, APNG and animated WebP
 
 The Motion panel gains an Export section: pick a format, a size and a frame rate, and the whole story is composited frame by frame and encoded in the browser — nothing leaves the machine. MP4 (H.264) and WebM (VP9) go through WebCodecs with a muxer, picking the best profile the browser supports; where WebCodecs is missing they fall back to recording the canvas in real time, and the result line says which happened. GIF, APNG and animated WebP are assembled from still frames without re-encoding: the GIF encoder is hand-written (median-cut palette, dithering, LZW), APNG re-wraps the canvas's PNGs with control chunks, and animated WebP re-wraps its still WebPs. GIFs are capped at 720px and 15 fps so files stay sendable. The encoder code loads only when an export starts, so the first-load budget holds.
