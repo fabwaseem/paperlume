@@ -3,6 +3,19 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 7, Feature 5: animated stickers and the phone preview — Stage 7 complete
+
+Animated stickers join the page: six built-in Lottie animations authored as data in the app (pulsing heart, spinning star, bouncing arrow, confetti burst, checkmark, loading dots), playing live in the panel grid so each can be seen before it is picked, plus a person's own Lottie JSON. A sticker plays on the editing canvas, its cover still stands in for thumbnails and still exports, and in the preview and motion exports it is drawn frame by frame at its speed, looping or holding. The preview also gains its phone mockup: story-shaped designs open framed as a phone with the story progress segments inside, and a Phone toggle switches the frame for any design.
+
+That closes Stage 7. Paperlume designs now move end to end: elements and pages enter with presets and timing, multi-page stories play on a timeline with transitions, video clips and stickers live on the page, generated or supplied music runs underneath with cuts snapped to the beat, and the whole story exports in the browser as MP4, WebM, GIF, APNG or animated WebP — the 15-second story MP4 measured at 5.4 seconds on the development VM against the stage's 30-second laptop bar. Everything stays local; the only new dependencies are the two muxers and the Lottie player, all loaded on demand.
+
+- `src/lib/stickers.ts`: the built-in set. `src/lib/lottie.ts`: the canvas player, loaded on demand, sticker seeking and covers. `src/lib/elements.ts`: the `sticker` kind.
+- `src/lib/motion-scene.ts`: stickers as live drawables beside videos. `src/components/ElementNode.tsx`: the sticker playing in the editor, its cover elsewhere. Layers panel icon.
+- `src/components/studio/panels/MotionPanel.tsx`: the Stickers section with speed and loop for the picked sticker. `src/components/studio/MotionPreview.tsx`: the phone mockup.
+- `tests/motion-sticker.spec.ts`: 3 tests. The built-in set is valid Lottie, frame maths loops/speeds/holds, and the whole path through the editor: add the heart, see it playing on the canvas, preview it framed on a phone with its pixels checked, toggle the phone off, export a GIF.
+
+Verification: type check clean, lint clean, production build clean, targeted specs green, full suite green (376 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-14 — Stage 7, Feature 4: video elements, background music, beat-synced cuts
 
 A clip can now sit on the page as an element: add it from the Add panel, and it plays quietly on the canvas in its trim window. The Motion panel's Video section trims it, turns its sound on or off, loops it, and picks the cover frame that stands in for it in thumbnails and still exports. In the preview and in exports the clip is composited live, frame by frame, under its enter animation if it has one.

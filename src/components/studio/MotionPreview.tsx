@@ -1,6 +1,6 @@
 "use client"
 
-import { Pause, Play, Repeat, RotateCcw, X } from "lucide-react"
+import { Pause, Play, Repeat, RotateCcw, Smartphone, X } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { pageAtTime, secondsLabel } from "@/lib/motion"
 import { buildStoryScene, compositeStory, pageHasMotion, type StoryScene } from "@/lib/motion-scene"
@@ -30,6 +30,8 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
   const [error, setError] = useState<string | null>(null)
   const [playing, setPlaying] = useState(false)
   const [loop, setLoop] = useState(true)
+  /** Phone mockup framing; null follows the design's shape. */
+  const [phone, setPhone] = useState<boolean | null>(null)
   const [time, setTime] = useState(0)
   const [wasOpen, setWasOpen] = useState(open)
   /** Bumped on every open, so playback restarts from the top. */
@@ -50,6 +52,7 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
   const pages = allPages(design)
   const hasMotion = !!design.music || pages.some((_, i) => pageHasMotion(pageDesign(design, i))) || pageCount(design) > 1
   const at = story ? pageAtTime(story.durations, Math.min(time, duration)).index : pageIndexOf(design)
+  const inPhone = phone ?? (story ? story.height / story.width >= 1.4 : false)
 
   // Opening starts playback from the top, unless reduced motion is on.
   if (open !== wasOpen) {
@@ -148,13 +151,13 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
       const { index, local } = pageAtTime(story.durations, Math.min(t, story.total))
       story.pages.forEach((page, i) => {
         for (const el of page.elements) {
-          if (!el.live) continue
+          if (!el.live || el.live.kind !== "video" || !el.live.video) continue
           const video = el.live.video
           if (i !== index) {
             video.pause()
             continue
           }
-          const wanted = videoTimeAt(el.live.settings, el.live.sourceDuration, local)
+          const wanted = videoTimeAt(el.live.settings!, el.live.sourceDuration!, local)
           if (isPlaying) {
             if (Math.abs(video.currentTime - wanted) > 0.35) video.currentTime = wanted
             if (video.paused) void video.play().catch(() => {})
@@ -242,12 +245,41 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
         {error ? (
           <p className="py-16 text-center text-[13.5px] text-fg-2">{error}</p>
         ) : story ? (
-          <canvas
-            ref={canvasRef}
-            role="img"
-            aria-label={`Animated preview of ${design.name}`}
-            className="max-h-[62vh] w-auto max-w-full rounded-[10px] shadow-[0_18px_50px_-18px_rgb(0_0_0/0.45)]"
-          />
+          <div
+            data-phone={inPhone || undefined}
+            className={cx(
+              "relative",
+              inPhone &&
+                "rounded-[38px] bg-black p-[10px] shadow-[0_24px_60px_-20px_rgb(0_0_0/0.55)] ring-1 ring-white/15",
+            )}
+          >
+            <canvas
+              ref={canvasRef}
+              role="img"
+              aria-label={`Animated preview of ${design.name}`}
+              className={cx(
+                "block w-auto max-w-full",
+                inPhone ? "max-h-[58vh] rounded-[29px]" : "max-h-[62vh] rounded-[10px] shadow-[0_18px_50px_-18px_rgb(0_0_0/0.45)]",
+              )}
+            />
+            {inPhone && (
+              <>
+                <span aria-hidden className="absolute left-1/2 top-[18px] h-[18px] w-[76px] -translate-x-1/2 rounded-full bg-black" />
+                {pages.length > 1 && (
+                  <span aria-hidden className="absolute inset-x-5 top-[46px] flex gap-1">
+                    {story.durations.map((d, i) => {
+                      const fill = Math.min(1, Math.max(0, (time - story.starts[i]) / d))
+                      return (
+                        <span key={i} className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/35" style={{ flexGrow: d }}>
+                          <span className="block h-full rounded-full bg-white" style={{ width: `${fill * 100}%` }} />
+                        </span>
+                      )
+                    })}
+                  </span>
+                )}
+              </>
+            )}
+          </div>
         ) : (
           <p className="py-16 text-center text-[13.5px] text-fg-2">Building the preview…</p>
         )}
@@ -319,6 +351,9 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
         </span>
         <Chip on={loop} onClick={() => setLoop(!loop)} title="Play again when it ends">
           <Repeat size={13} /> Loop
+        </Chip>
+        <Chip on={inPhone} onClick={() => setPhone(!inPhone)} title="See it on a phone, as the story will play">
+          <Smartphone size={13} /> Phone
         </Chip>
       </div>
     </Modal>

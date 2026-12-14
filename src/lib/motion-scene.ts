@@ -2,7 +2,7 @@
 
 import { withOffscreen } from "@/components/studio/offscreen"
 import type { Design } from "./design"
-import type { CanvasElement, VideoSettings } from "./elements"
+import type { CanvasElement, StickerSettings, VideoSettings } from "./elements"
 import { cleanClone, ready } from "./exporter"
 import { BASE_WIDTH, baseHeight, formatOf } from "./formats"
 import {
@@ -19,6 +19,7 @@ import {
   type TransitionKind,
 } from "./motion"
 import { pageCount, pageDesign } from "./pages"
+import { stickerCanvas, stickerFrameAt, type LottieAnimation } from "./lottie"
 import { loadVideo, seekVideo, videoTimeAt } from "./video"
 
 /**
@@ -64,22 +65,22 @@ export function collectAnimated(design: Design): AnimatedRef[] {
   return [...slots, ...elements]
 }
 
-/** True when anything on the page moves: an element enter, a page enter, a video. */
+/** True when anything on the page moves: an element enter, a page enter, a video, a sticker. */
 export const pageHasMotion = (design: Design) =>
-  !!design.motion?.enter || collectAnimated(design).length > 0 || collectVideos(design).length > 0
+  !!design.motion?.enter || collectAnimated(design).length > 0 || collectLive(design).length > 0
 
 /**
- * Video elements that play live in the scene, in tree order. One
- * inside an animated group rides with the group's cutout as its cover
- * frame instead, so it is not listed.
+ * Elements that play live in the scene — videos and stickers — in
+ * tree order. One inside an animated group rides with the group's
+ * cutout as its cover still instead, so it is not listed.
  */
-export function collectVideos(design: Design): CanvasElement[] {
+export function collectLive(design: Design): CanvasElement[] {
   const out: CanvasElement[] = []
   const walk = (list: CanvasElement[], ancestorAnimated: boolean) => {
     for (const el of list) {
       if (el.hidden) continue
       const animated = !!el.animation && !ancestorAnimated
-      if (el.type === "video" && el.src && !ancestorAnimated) out.push(el)
+      if (!ancestorAnimated && ((el.type === "video" && el.src) || (el.type === "sticker" && el.sticker?.data))) out.push(el)
       if (el.children) walk(el.children, ancestorAnimated || animated)
     }
   }
@@ -96,12 +97,18 @@ export function pageDuration(design: Design): number {
   )
 }
 
-/** A video playing live in the scene, drawn from the clip each frame. */
-export type LiveVideo = {
-  video: HTMLVideoElement
-  settings: VideoSettings
+/** A video or sticker playing live in the scene, drawn each frame. */
+export type LiveDrawable = {
+  kind: "video" | "sticker"
+  video?: HTMLVideoElement
+  settings?: VideoSettings
   /** The clip's own length. */
-  sourceDuration: number
+  sourceDuration?: number
+  stickerCanvas?: HTMLCanvasElement
+  stickerAnim?: LottieAnimation
+  stickerSettings?: StickerSettings
+  /** The sticker loop's length in seconds. */
+  stickerDuration?: number
   /** Box size in output px. */
   w: number
   h: number
@@ -115,12 +122,12 @@ export type LiveVideo = {
 
 export type SceneElement = {
   key: string
-  /** Unset for a live video with no enter of its own: it is just there. */
+  /** Unset for a live element with no enter of its own: it is just there. */
   anim?: ElementAnimation
   /** The element's own pixels, cropped to its box plus room for shadows. */
   bitmap?: HTMLCanvasElement
-  /** Set instead of a bitmap for a video element. */
-  live?: LiveVideo
+  /** Set instead of a bitmap for a video or sticker element. */
+  live?: LiveDrawable
   /** Where the bitmap or video box sits on the page, in output px. */
   x: number
   y: number
@@ -161,17 +168,17 @@ export async function buildPageScene(design: Design, width: number): Promise<Pag
   const height = Math.round((width * layoutH) / BASE_WIDTH)
   const scale = width / BASE_WIDTH
   const slots = collectAnimated(design).filter((a) => !a.key.startsWith("el:"))
-  const videos = new Map(collectVideos(design).map((el) => [el.id, el]))
+  const liveEls = new Map(collectLive(design).map((el) => [el.id, el]))
   // Element entries in tree order: anything that enters, and every
   // live video, interleaved as they stack on the page.
-  type Entry = { key: string; anim?: ElementAnimation; videoEl?: CanvasElement }
+  type Entry = { key: string; anim?: ElementAnimation; liveEl?: CanvasElement }
   const elementEntries: Entry[] = []
   const walk = (list: CanvasElement[], ancestorAnimated: boolean) => {
     for (const el of list) {
       if (el.hidden) continue
       const animated = !!el.animation && !ancestorAnimated
-      const videoEl = videos.get(el.id)
-      if (animated || videoEl) elementEntries.push({ key: `el:${el.id}`, anim: animated ? el.animation : undefined, videoEl })
+      const liveEl = liveEls.get(el.id)
+      if (animated || liveEl) elementEntries.push({ key: `el:${el.id}`, anim: animated ? el.animation : undefined, liveEl })
       if (el.children) walk(el.children, ancestorAnimated || animated)
     }
   }
@@ -205,20 +212,20 @@ export async function buildPageScene(design: Design, width: number): Promise<Pag
     // Boxes and character positions are measured on the settled page,
     // before anything is hidden. A video's box is exact; a cutout gets
     // room around it for shadows.
-    const boxes = found.map(({ el, videoEl }) => {
+    const boxes = found.map(({ el, liveEl }) => {
       // A rotated top-level video is placed from its layout box, so the
       // rotation is applied once, when drawing; the DOM rect of a
       // rotated element is its bounding box, which would double it.
-      if (videoEl?.rotation && design.elements.some((e) => e.id === videoEl.id)) {
+      if (liveEl?.rotation && design.elements.some((e) => e.id === liveEl.id)) {
         return {
-          x: Math.round(videoEl.x * scale),
-          y: Math.round(videoEl.y * scale),
-          w: Math.max(1, Math.round(videoEl.w * scale)),
-          h: Math.max(1, Math.round(videoEl.h * scale)),
+          x: Math.round(liveEl.x * scale),
+          y: Math.round(liveEl.y * scale),
+          w: Math.max(1, Math.round(liveEl.w * scale)),
+          h: Math.max(1, Math.round(liveEl.h * scale)),
         }
       }
       const r = el.getBoundingClientRect()
-      const pad = videoEl ? 0 : PAD * scale
+      const pad = liveEl ? 0 : PAD * scale
       const x = Math.max(0, Math.floor((r.left - rootRect.left) * scale - pad))
       const y = Math.max(0, Math.floor((r.top - rootRect.top) * scale - pad))
       const x2 = Math.min(width, Math.ceil((r.right - rootRect.left) * scale + pad))
@@ -252,30 +259,39 @@ export async function buildPageScene(design: Design, width: number): Promise<Pag
     const elements: SceneElement[] = []
     for (let i = 0; i < found.length; i++) {
       const entry = found[i]
-      if (entry.videoEl) {
-        const el = entry.videoEl
-        const settings = el.video ?? { trimStart: 0, duration: 0 }
-        const video = await loadVideo(el.src!)
-        video.muted = true
-        await seekVideo(video, settings.trimStart || 0)
-        elements.push({
-          key: entry.key,
-          anim: entry.anim,
-          x: boxes[i].x,
-          y: boxes[i].y,
-          live: {
-            video,
-            settings,
-            sourceDuration: video.duration || settings.duration,
-            w: boxes[i].w,
-            h: boxes[i].h,
-            rotation: el.rotation ?? 0,
-            flipH: !!el.flipH,
-            flipV: !!el.flipV,
-            opacity: el.opacity ?? 1,
-            radius: (el.style?.radius ?? 0) * scale,
-          },
-        })
+      if (entry.liveEl) {
+        const el = entry.liveEl
+        const common = {
+          w: boxes[i].w,
+          h: boxes[i].h,
+          rotation: el.rotation ?? 0,
+          flipH: !!el.flipH,
+          flipV: !!el.flipV,
+          opacity: el.opacity ?? 1,
+          radius: (el.style?.radius ?? 0) * scale,
+        }
+        if (el.type === "sticker") {
+          const { canvas, anim, duration: stickerDuration } = await stickerCanvas(el.sticker!.data, boxes[i].w, boxes[i].h)
+          elements.push({
+            key: entry.key,
+            anim: entry.anim,
+            x: boxes[i].x,
+            y: boxes[i].y,
+            live: { kind: "sticker", stickerCanvas: canvas, stickerAnim: anim, stickerSettings: el.sticker, stickerDuration, ...common },
+          })
+        } else {
+          const settings = el.video ?? { trimStart: 0, duration: 0 }
+          const video = await loadVideo(el.src!)
+          video.muted = true
+          await seekVideo(video, settings.trimStart || 0)
+          elements.push({
+            key: entry.key,
+            anim: entry.anim,
+            x: boxes[i].x,
+            y: boxes[i].y,
+            live: { kind: "video", video, settings, sourceDuration: video.duration || settings.duration, ...common },
+          })
+        }
         continue
       }
       const restore = hide([entry.el])
@@ -308,9 +324,12 @@ export async function buildPageScene(design: Design, width: number): Promise<Pag
       dispose: () => {
         for (const el of elements) {
           if (!el.live) continue
-          el.live.video.pause()
-          el.live.video.removeAttribute("src")
-          el.live.video.load()
+          if (el.live.video) {
+            el.live.video.pause()
+            el.live.video.removeAttribute("src")
+            el.live.video.load()
+          }
+          el.live.stickerAnim?.destroy()
         }
       },
     }
@@ -449,7 +468,8 @@ function drawPage(ctx: CanvasRenderingContext2D, scene: PageScene, t: number) {
         ctx.roundRect(0, 0, boxW, boxH, el.live.radius)
         ctx.clip()
       }
-      drawVideoCover(ctx, el.live.video, boxW, boxH)
+      if (el.live.kind === "video" && el.live.video) drawVideoCover(ctx, el.live.video, boxW, boxH)
+      else if (el.live.stickerCanvas) ctx.drawImage(el.live.stickerCanvas, 0, 0, boxW, boxH)
     } else {
       ctx.translate(-cx, -cy)
       ctx.drawImage(el.bitmap!, el.x, el.y)
@@ -587,8 +607,19 @@ export async function prepareStoryFrame(story: StoryScene, t: number): Promise<v
   const seekPage = (page: PageScene, pageTime: number) => {
     for (const el of page.elements) {
       if (!el.live) continue
-      el.live.video.pause()
-      jobs.push(seekVideo(el.live.video, videoTimeAt(el.live.settings, el.live.sourceDuration, pageTime)))
+      if (el.live.kind === "video" && el.live.video) {
+        el.live.video.pause()
+        jobs.push(seekVideo(el.live.video, videoTimeAt(el.live.settings!, el.live.sourceDuration!, pageTime)))
+      } else if (el.live.stickerAnim) {
+        const frame = stickerFrameAt(
+          el.live.stickerDuration ?? 2,
+          el.live.stickerAnim.totalFrames,
+          el.live.stickerSettings?.speed ?? 1,
+          el.live.stickerSettings?.loop !== false,
+          pageTime,
+        )
+        el.live.stickerAnim.goToAndStop(frame, true)
+      }
     }
   }
   seekPage(story.pages[index], local)

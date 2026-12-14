@@ -22,7 +22,7 @@ import type { TextLayout } from "./text-fit"
  * at any format.
  */
 
-export type ElementKind = "text" | "image" | "shape" | "line" | "icon" | "emoji" | "qr" | "divider" | "group" | "frame" | "video"
+export type ElementKind = "text" | "image" | "shape" | "line" | "icon" | "emoji" | "qr" | "divider" | "group" | "frame" | "video" | "sticker"
 
 /** The frame an image is masked to: the same shapes the template photo offers. */
 export type ImageMask = "circle" | "rounded" | "square" | "arch" | "blob"
@@ -227,6 +227,20 @@ export type CanvasElement = {
   animation?: ElementAnimation
   /** Trim, sound and cover for a video element (Stage 7). The clip itself is `src`. */
   video?: VideoSettings
+  /** The Lottie animation and its playback settings, for a sticker (Stage 7). */
+  sticker?: StickerSettings
+}
+
+/** An animated sticker: its Lottie data and how it plays. */
+export type StickerSettings = {
+  name: string
+  /** The Lottie JSON, kept with the design. */
+  data: unknown
+  speed?: number
+  /** Unset loops. */
+  loop?: boolean
+  /** A still from the animation, for thumbnails and still exports. */
+  cover?: string
 }
 
 /** A video element's playback settings. Times are seconds into the clip. */
@@ -255,6 +269,7 @@ export const DEFAULT_ELEMENT_NAMES: Record<ElementKind, string> = {
   group: "Group",
   frame: "Frame",
   video: "Video",
+  sticker: "Sticker",
 }
 
 /** The element's own name, or its kind's default. */
@@ -289,6 +304,8 @@ export function newElement(type: ElementKind, at?: { x: number; y: number }): Ca
       return { ...base, w: 480, h: 320, children: [], clip: true, style: { fill: "var(--paper)" } }
     case "video":
       return { ...base, w: 640, h: 360, video: { trimStart: 0, duration: 0, muted: true, loop: true } }
+    case "sticker":
+      return { ...base, w: 320, h: 320 }
   }
 }
 

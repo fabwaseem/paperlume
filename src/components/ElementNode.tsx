@@ -421,6 +421,36 @@ function VideoBody({ el }: { el: CanvasElement }) {
   )
 }
 
+/**
+ * An animated sticker on the editing canvas, playing its loop.
+ * Everywhere else its cover still stands in, and the motion scene
+ * draws the animation frame by frame.
+ */
+function StickerBody({ el }: { el: CanvasElement }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const data = el.sticker?.data
+  const speed = el.sticker?.speed
+  const loop = el.sticker?.loop
+  useEffect(() => {
+    const container = ref.current
+    if (!container || !data) return
+    let anim: { destroy: () => void } | null = null
+    let dropped = false
+    void import("@/lib/lottie").then(({ playSticker }) =>
+      playSticker(container, data, { loop: loop !== false, speed }).then((a) => {
+        if (dropped) a.destroy()
+        else anim = a
+      }),
+    )
+    return () => {
+      dropped = true
+      anim?.destroy()
+      container.replaceChildren()
+    }
+  }, [data, speed, loop])
+  return <div ref={ref} style={{ width: "100%", height: "100%", pointerEvents: "none" }} />
+}
+
 export function ElementNode({ el, design, edit }: { el: CanvasElement; design: Design; edit?: EditHooks }) {
   if (el.hidden) return null
   const s = el.style ?? {}
@@ -537,6 +567,17 @@ export function ElementNode({ el, design, edit }: { el: CanvasElement; design: D
           ) : el.video?.cover ? (
             // eslint-disable-next-line @next/next/no-img-element -- a data URL still from the clip
             <img src={el.video.cover} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+          ) : null}
+        </div>
+      )
+    case "sticker":
+      return (
+        <div {...common}>
+          {edit ? (
+            <StickerBody el={el} />
+          ) : el.sticker?.cover ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a data URL still from the sticker
+            <img src={el.sticker.cover} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
           ) : null}
         </div>
       )

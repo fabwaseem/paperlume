@@ -17,6 +17,7 @@ import {
   Smile,
   Square,
   Star,
+  Sticker,
   Type,
 } from "lucide-react"
 import { useEffect, useMemo, useState, type ReactNode } from "react"
@@ -46,6 +47,7 @@ const KIND_ICON: Record<ElementKind, typeof Type> = {
   group: Group,
   frame: Frame,
   video: Clapperboard,
+  sticker: Sticker,
 }
 
 /** Keeps a branch when it or any descendant matches the query. */

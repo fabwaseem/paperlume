@@ -1,11 +1,13 @@
 "use client"
 
 import { Download, Music, Play, RotateCcw, Sparkles, Trash2, Volume2, VolumeX } from "lucide-react"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { kindOfKey, pathLabel, useEditor } from "@/lib/editor"
-import { elementName, findElement, updateElement, type CanvasElement } from "@/lib/elements"
+import { elementName, findElement, newElement, updateElement, type CanvasElement } from "@/lib/elements"
+import { isLottieData, playSticker, stickerCover } from "@/lib/lottie"
+import { BUILTIN_STICKERS } from "@/lib/stickers"
+import { BASE_WIDTH, baseHeight, formatOf } from "@/lib/formats"
 import { download, fileNameFor } from "@/lib/exporter"
-import { formatOf } from "@/lib/formats"
 import {
   DEFAULT_TRANSITION,
   DEFAULT_TRANSITION_DURATION,
@@ -257,6 +259,8 @@ export function MotionPanel() {
         <TimelineSection />
 
         {selectedEl?.type === "video" && <VideoSection el={selectedEl} />}
+
+        <StickersSection selected={selectedEl?.type === "sticker" ? selectedEl : null} />
 
         <MusicSection />
 
@@ -707,6 +711,127 @@ function MusicSection() {
               {snapped}
             </p>
           )}
+        </>
+      )}
+    </Section>
+  )
+}
+
+/** A sticker playing small in the panel grid. */
+function StickerThumb({ data }: { data: unknown }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const container = ref.current
+    if (!container) return
+    let anim: { destroy: () => void } | null = null
+    let dropped = false
+    void playSticker(container, data).then((a) => {
+      if (dropped) a.destroy()
+      else anim = a
+    })
+    return () => {
+      dropped = true
+      anim?.destroy()
+      container.replaceChildren()
+    }
+  }, [data])
+  return <div ref={ref} className="pointer-events-none h-14 w-14" aria-hidden />
+}
+
+/**
+ * Animated stickers: the built-in set, authored as Lottie data in the
+ * app, plus a person's own Lottie JSON. Picking one drops it in the
+ * middle of the page, playing.
+ */
+function StickersSection({ selected }: { selected: CanvasElement | null }) {
+  const design = useCurrent()
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const add = async (name: string, data: unknown) => {
+    setError(null)
+    const cover = await stickerCover(data).catch(() => undefined)
+    const el = newElement("sticker")
+    el.name = name
+    el.sticker = { name, data, speed: 1, loop: true, cover }
+    const pageH = baseHeight(formatOf(design))
+    el.x = Math.round((BASE_WIDTH - el.w) / 2)
+    el.y = Math.round((pageH - el.h) / 2)
+    edit((d) => {
+      d.elements = [...d.elements, el]
+    }, "add:sticker")
+    useEditor.getState().select(`el:${el.id}`, "element")
+  }
+
+  const addFile = async (file: File) => {
+    try {
+      const data: unknown = JSON.parse(await file.text())
+      if (!isLottieData(data)) throw new Error("That file is not a Lottie animation.")
+      await add(file.name.replace(/\.[^.]+$/, "") || "Sticker", data)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That sticker could not be added.")
+    }
+  }
+
+  const patch = (p: Partial<NonNullable<CanvasElement["sticker"]>>, key?: string) => {
+    if (!selected) return
+    edit((d) => {
+      d.elements = updateElement(d.elements, selected.id, (e) => ({ ...e, sticker: { ...e.sticker!, ...p } }))
+    }, key)
+  }
+
+  return (
+    <Section title="Stickers">
+      <p className="-mt-1 text-[12.5px] leading-[1.45] text-fg-3">
+        Animated stickers for the page. The built-in set is made here in the app; your own Lottie JSON works too.
+      </p>
+      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Animated stickers">
+        {BUILTIN_STICKERS.map((sticker) => (
+          <button
+            key={sticker.id}
+            type="button"
+            aria-label={`Add ${sticker.name} sticker`}
+            title={sticker.name}
+            onClick={() => void add(sticker.name, sticker.data)}
+            className="press grid place-items-center rounded-[14px] bg-card-2/70 py-2 transition-colors hover:bg-card-2"
+          >
+            <StickerThumb data={sticker.data} />
+            <span className="px-1 text-center text-[11px] font-[600] leading-tight text-fg-3">{sticker.name}</span>
+          </button>
+        ))}
+      </div>
+      <Button onClick={() => fileInput.current?.click()}>Add your own Lottie sticker</Button>
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".json,application/json"
+        className="hidden"
+        aria-label="Choose a Lottie JSON file"
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ""
+          if (file) void addFile(file)
+        }}
+      />
+      {error && <p className="text-[12px] leading-[1.45] text-fg-3">{error}</p>}
+      {selected?.sticker && (
+        <>
+          <Slider
+            label="Sticker speed"
+            value={selected.sticker.speed ?? 1}
+            min={0.25}
+            max={2.5}
+            step={0.25}
+            format={(v) => `${v}×`}
+            defaultValue={1}
+            onChange={(v) => patch({ speed: v }, "sticker-speed")}
+          />
+          <Toggle
+            label="Loop the sticker"
+            hint="Play it again when it ends, until the page is done"
+            checked={selected.sticker.loop !== false}
+            onChange={(on) => patch({ loop: on })}
+          />
         </>
       )}
     </Section>
