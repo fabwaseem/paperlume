@@ -187,9 +187,9 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 - Product mockups: a design on a t-shirt, mug, sign or phone, exported for shops (done 2026-12-14)
 
 **Business model**
-- Free: everything that runs locally, unlimited designs and exports, no watermark.
-- Pro: sync, sharing, brand kits beyond one, premium template packs, hosted AI credits, scheduling.
-- Teams: shared brand kits and templates, roles, approvals, invoices.
+- Free: everything that runs locally, unlimited designs and exports, no watermark (done 2026-12-14; held by a test that no local feature is ever gated)
+- Pro: sync, sharing, brand kits beyond one, premium template packs, hosted AI credits, scheduling (done 2026-12-14 as plan definitions, flags and upgrade prompts; hosted services and payments await the user's server and payment provider, and local brand kits stay free)
+- Teams: shared brand kits and templates, roles, approvals, invoices (done 2026-12-14 as local scaffolding: members, roles, seat pricing and invoices; shared sync awaits a server)
 - A template marketplace with revenue share for designers, after the template format settles in stage 4.
 
 **Growth**

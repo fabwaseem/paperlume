@@ -24,6 +24,7 @@ import { Button, Chip, PanelHeader, Section, TextField } from "../ui"
 import { PreviewsSection } from "./publish/PreviewsSection"
 import { PrintSection } from "./publish/PrintSection"
 import { MockupsSection } from "./publish/MockupsSection"
+import { PlansSection } from "./publish/PlansSection"
 
 /**
  * Publish (Stage 9): scheduling, platform previews, print ordering,
@@ -44,6 +45,7 @@ export function PublishPanel() {
         <PreviewsSection />
         <PrintSection />
         <MockupsSection />
+        <PlansSection />
         <CalendarSection />
         <TokensSection />
       </div>

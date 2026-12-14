@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 9, Feature 5: Free, Pro and Teams
+
+The Publish tab gains Plans, and with it the business model the stage hangs on: everything that runs locally is free, unlimited and without a watermark, on every plan. Free lists what that includes. Pro adds only hosted things: sync and sharing across devices, scheduling that posts while the person is away, premium template packs, hosted AI credits, and brand kits synced everywhere (local brand kits, however many, stay free; nothing already free is taken away). Teams adds shared brand kits and templates, roles, approvals and invoices, priced per seat.
+
+The structure is real and the money is not connected yet. Plan definitions, feature flags and upgrade prompts are in code, with a test holding the line that no local feature is ever gated on any plan. Choosing Pro or Teams previews the plan in this browser, labelled as a preview, with hosted AI credits to spend against; no card is taken and nothing is charged. The team section manages members and roles, seat pricing and what an invoice will look like. Real checkout, hosted sync and shared team spaces await the user's own payment provider and server.
+
+- `src/lib/plans.ts`: plan definitions and prices, the hosted-feature flags with `canUse` (local features always included), upgrade prompts, the current-plan and credits store, and team members, roles, seat pricing and invoices. `src/components/studio/panels/publish/PlansSection.tsx`: the plan cards, preview switching, and the team section.
+- `tests/plans.spec.ts`: 4 tests. The plan ladder, no local feature gated on any plan, hosted features by plan, and through the real panel: preview Pro with credits, preview Teams, invite a teammate, come back to Free.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 4/4, full suite green (421 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-14 — Stage 9, Feature 4: product mockups
 
 The Publish tab gains Product mockups: the open design on a t-shirt, a mug, a shop sign or a phone, previewed live as the design changes and exported as a 2000 × 2000 PNG for shop listings. Each product has colours to choose from, and the design prints into the area a printer would use, with the surface's shading over it so it sits on the product instead of floating. A phone screen fills edge to edge, as a wallpaper does.
