@@ -21,6 +21,15 @@ import { getSession as cloudSession } from "@/lib/cloud"
 import { pageIndexOf } from "@/lib/pages"
 import { usePresence } from "@/lib/presence"
 import { bioPageLink, ogImage, ogMetaTags, publicPageLink } from "@/lib/publish"
+import {
+  creditOptIn,
+  referralBalance,
+  referralCode,
+  referralLink,
+  REFERRER_CREDITS,
+  setCreditOptIn,
+  WELCOME_CREDITS,
+} from "@/lib/referral"
 import { CLOUD_DRIVES, getDriveToken, printerLink, saveDriveToken, sendToDrive, type CloudDriveId } from "@/lib/send"
 import { useCurrent } from "@/lib/store"
 import { ago } from "@/lib/time"
@@ -286,6 +295,8 @@ function LinksSection() {
 
 function PublishSection() {
   const design = useCurrent()
+  const [credit, setCredit] = useState(() => creditOptIn())
+  const [balance] = useState(() => referralBalance())
   const [page, setPage] = useState("")
   const [bio, setBio] = useState("")
   const [tags, setTags] = useState("")
@@ -339,6 +350,25 @@ function PublishSection() {
           <Eye size={15} /> {busy ? "Making the image…" : "Download OG image"}
         </Button>
       </div>
+      <Toggle
+        label="“Made with Paperlume” credit"
+        hint={`Off by default. On, shared pages carry a small credit linking back with your referral code: a new person gets ${WELCOME_CREDITS} hosted AI credits, you earn ${REFERRER_CREDITS}.`}
+        checked={credit}
+        onChange={(on) => {
+          setCredit(on)
+          setCreditOptIn(on)
+        }}
+      />
+      {credit && (
+        <div className="grid gap-1.5">
+          <TextField label="Your referral link" value={referralLink(referralCode(authorName()))} onChange={() => {}} />
+          <p className="text-[12px] leading-[1.45] text-fg-3">
+            {balance > 0 ? `Referral credits so far: ${balance}. ` : ""}
+            Credits and attribution are kept in this browser until a server and payments are connected; no credit
+            here is money.
+          </p>
+        </div>
+      )}
       {page && <TextField label="Public page" value={page} onChange={setPage} />}
       {bio && <TextField label="Link in bio" value={bio} onChange={setBio} />}
       {tags && (

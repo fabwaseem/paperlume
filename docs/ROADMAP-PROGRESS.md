@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-15 — Stage 9, Feature 8: "Made with Paperlume" and referrals
+
+Shared pages no longer carry a credit by default. In the Share panel's Publish section, a "Made with Paperlume" toggle (off unless turned on) adds a small credit line to public and link-in-bio pages, linking back to the app with the sharer's referral code. The panel shows the referral link to share anywhere, and the credit balance.
+
+Arriving through a referral link welcomes the new person with 50 hosted AI credits, once; arriving through your own code earns nothing. The referrer earns 100 credits per signup. Attribution and balances live in this browser until a server and payments are connected, and the panel says so: no credit here is money yet.
+
+- `src/lib/referral.ts`: the opt-in flag, readable referral codes, the link, balances and the once-only claim. `src/lib/share.ts`: the payload carries the credit code only when opted in. `src/lib/publish.ts`: page and bio links attach it. `src/components/studio/SharedView.tsx`: the credit line, only when the payload carries it. `src/components/studio/panels/SharePanel.tsx`: the toggle, referral link and balance. `src/components/studio/Studio.tsx`: claims the welcome on arrival.
+- `tests/referral.spec.ts`: 3 tests. Codes and the once-only welcome through the real app, no credit without the opt-in, and through the real panel: turn it on, copy a public page link, and the shared page links back with the code.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 3/3, full suite green (431 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-14 — Stage 9, Feature 7: onboarding
 
 The Templates panel opens with a welcome card: what are you making, and your name or business. Eight choices (flyer, social post, story, banner, business card, menu, invitation, logo) each open the right template with the name already filled into the brand and the design named after them, so the first thing a new person sees is already theirs. It shows once, can be dismissed, and a small "Help me start something" button brings it back. It never blocks the editor: ignoring it and picking a template by hand works exactly as before, which is also why it is a card in the panel rather than a modal over the canvas.

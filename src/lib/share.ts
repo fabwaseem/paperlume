@@ -37,6 +37,8 @@ export type SharePayload = {
   templateId?: string
   /** Who shared it, when they chose to say. */
   by?: string
+  /** Referral code for the opt-in "Made with Paperlume" credit line. Absent unless opted in. */
+  credit?: string
   at: number
 }
 
@@ -73,8 +75,8 @@ export function decodeShare(encoded: string): SharePayload | null {
 const base = () => `${location.origin}${location.pathname}`
 
 /** A share link for this design in the given mode. */
-export function shareLink(mode: Exclude<ShareMode, "template">, design: Design, by?: string): string {
-  const payload: SharePayload = { v: 1, mode, design, by: by || undefined, at: Date.now() }
+export function shareLink(mode: Exclude<ShareMode, "template">, design: Design, by?: string, credit?: string): string {
+  const payload: SharePayload = { v: 1, mode, design, by: by || undefined, credit: credit || undefined, at: Date.now() }
   return `${base()}#/${mode}/${encodeShare(payload)}`
 }
 

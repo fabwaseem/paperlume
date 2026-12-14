@@ -53,6 +53,19 @@ export function ScaledDesign({ design, maxWidth = 960 }: { design: Design; maxWi
   )
 }
 
+/** The opt-in credit line: shown only when the sharer turned it on, linking back with their referral code. */
+function CreditLine({ credit, extra }: { credit?: string; extra?: string }) {
+  if (!credit) return extra ? <p className="pb-4 text-center text-[12.5px] text-fg-3">{extra}</p> : null
+  return (
+    <p className="pb-4 text-center text-[12.5px] text-fg-3">
+      <a href={`/?ref=${encodeURIComponent(credit)}`} className="underline underline-offset-2">
+        Made with Paperlume
+      </a>
+      .{extra ? ` ${extra}` : ""}
+    </p>
+  )
+}
+
 function Pages({ design, maxWidth }: { design: Design; maxWidth?: number }) {
   const pages = allPages(design)
   return (
@@ -142,9 +155,8 @@ export function SharedView({ onDone }: { onDone: () => void }) {
               ))}
             </nav>
           )}
-          <p className="pb-4 text-center text-[12.5px] text-fg-3">
-            {by ? `Published by ${by} · ` : ""}Made with Paperlume.
-          </p>
+          {by && <p className="text-center text-[12.5px] text-fg-3">Published by {by}</p>}
+          <CreditLine credit={payload.credit} />
         </div>
       </main>
     )
@@ -188,7 +200,9 @@ export function SharedView({ onDone }: { onDone: () => void }) {
               <p className="text-center text-[13px] text-fg-3">No links on this design yet.</p>
             )}
           </nav>
-          <p className="pt-4 text-center text-[12.5px] text-fg-3">Made with Paperlume.</p>
+          <div className="pt-4">
+            <CreditLine credit={payload.credit} />
+          </div>
         </div>
       </main>
     )
@@ -224,7 +238,7 @@ export function SharedView({ onDone }: { onDone: () => void }) {
             <Button onClick={() => void grab("png")}>Download PNG</Button>
           </div>
           <Pages design={design} />
-          <p className="pb-4 text-center text-[12.5px] text-fg-3">Made with Paperlume.</p>
+          <CreditLine credit={payload.credit} />
         </div>
       </main>
     )
@@ -256,9 +270,10 @@ export function SharedView({ onDone }: { onDone: () => void }) {
       <div className="mx-auto grid max-w-[1080px] justify-items-center gap-5 px-4 py-8">
         <h1 className="text-center text-[24px] font-[750] tracking-[-0.02em]">{design.name}</h1>
         <Pages design={design} />
-        <p className="pb-4 text-center text-[12.5px] text-fg-3">
-          Made with Paperlume. This link carries the design itself, so it shows exactly what was shared.
-        </p>
+        <CreditLine
+          credit={payload.credit}
+          extra="This link carries the design itself, so it shows exactly what was shared."
+        />
       </div>
     </main>
   )

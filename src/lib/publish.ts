@@ -18,6 +18,7 @@
  */
 
 import type { Design } from "./design"
+import { creditOptIn, referralCode } from "./referral"
 import { shareLink } from "./share"
 
 export type BioLink = { label: string; url: string }
@@ -50,10 +51,13 @@ export function bioLinks(design: Design): BioLink[] {
 }
 
 /** The public page link for a design. */
-export const publicPageLink = (design: Design, by?: string) => shareLink("page", design, by)
+/** The opt-in credit code, or undefined: shared pages carry no credit unless turned on. */
+const credit = (by?: string) => (creditOptIn() ? referralCode(by ?? "") : undefined)
+
+export const publicPageLink = (design: Design, by?: string) => shareLink("page", design, by, credit(by))
 
 /** The link-in-bio link for a design. */
-export const bioPageLink = (design: Design, by?: string) => shareLink("bio", design, by)
+export const bioPageLink = (design: Design, by?: string) => shareLink("bio", design, by, credit(by))
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")
 

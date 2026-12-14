@@ -159,6 +159,11 @@ export function Studio() {
     void useBrands.getState().load()
     // The templates the person saved, so they are in the catalogue before any design needs them.
     void useMyTemplates.getState().load()
+    // Arriving through someone's referral link: welcome credits, once.
+    void import("@/lib/referral").then(({ claimReferral }) => {
+      const granted = claimReferral(new URLSearchParams(location.search).get("ref"))
+      if (granted > 0) toast(`Welcome to Paperlume: ${granted} hosted AI credits are yours.`, { tone: "success" })
+    })
   }, [])
   useServiceWorker()
   useEffect(() => {
