@@ -34,7 +34,7 @@ test("the welcome card starts a named design and then stays out of the way", asy
   await expect(panel.getByText("What are you making?")).toBeVisible()
 
   await panel.getByRole("group", { name: "What are you making" }).getByRole("button", { name: "A menu" }).click()
-  await panel.getByLabel("Your name or business").fill("Sunrise Bakery")
+  await panel.getByLabel("Business or brand").fill("Sunrise Bakery")
   await panel.getByRole("button", { name: "Start designing" }).click()
   await expect(panel.getByText("What are you making?")).toHaveCount(0)
   await expect(page.getByText("Sunrise Bakery").first()).toBeVisible()

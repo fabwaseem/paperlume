@@ -71,7 +71,7 @@ export function OnboardingCard() {
             </Chip>
           ))}
         </div>
-        <TextField label="Your name or business" value={name} onChange={setName} placeholder="e.g. Sunrise Bakery" />
+        <TextField label="Business or brand" value={name} onChange={setName} placeholder="e.g. Sunrise Bakery" />
         <Button variant="primary" onClick={start}>
           <Sparkles size={15} /> Start designing
         </Button>

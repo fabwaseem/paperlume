@@ -19,6 +19,9 @@ const JS_BUDGET_BYTES = 400_000
 const MAX_MOUNTED_THUMBS_AT_REST = 12
 
 async function waitForStudio(page: Page) {
+  // The welcome card sits above the template list; this spec measures
+  // the list, so arrive as someone who has seen the card.
+  await page.addInitScript(() => localStorage.setItem("paperlume:onboarded", "1"))
   await page.goto("/")
   await expect(page.getByTitle("Rename")).toBeVisible({ timeout: 20_000 })
 }
