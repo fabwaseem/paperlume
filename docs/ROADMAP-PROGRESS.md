@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 9, Feature 6: the template marketplace
+
+The Publish tab gains the Template marketplace, now that the template format settled in Stage 4. Premium packs sit on a shelf with live thumbnails, prices, and what the designer earns from each sale: 70% of the price, shown on the card before anyone buys. The starter packs are built from templates already in the catalogue, so the shelf is real to browse today. Buying a pack joins it to the picker and records the sale with the designer's share; selling lists the open design as a template at a chosen price, and it joins the picker straight away.
+
+Buying and selling here are local demos, labelled as such: no money moves. A shared catalogue, real sales and payouts await the user's own server and payment provider. Free templates are untouched; the marketplace only ever adds.
+
+- `src/lib/marketplace.ts`: the pack catalogue, the 70% revenue split, listing validation, and the owned packs, listings and sales store in IndexedDB. `src/components/studio/panels/publish/MarketplaceSection.tsx`: the shelf, buying, and listing the open design.
+- `tests/marketplace.spec.ts`: 4 tests. Packs are real catalogue templates, the revenue split, listing validation, and through the real panel: buy a pack as a demo and list the open design for sale.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 4/4, full suite green (425 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-14 — Stage 9, Feature 5: Free, Pro and Teams
 
 The Publish tab gains Plans, and with it the business model the stage hangs on: everything that runs locally is free, unlimited and without a watermark, on every plan. Free lists what that includes. Pro adds only hosted things: sync and sharing across devices, scheduling that posts while the person is away, premium template packs, hosted AI credits, and brand kits synced everywhere (local brand kits, however many, stay free; nothing already free is taken away). Teams adds shared brand kits and templates, roles, approvals and invoices, priced per seat.

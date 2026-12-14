@@ -25,6 +25,7 @@ import { PreviewsSection } from "./publish/PreviewsSection"
 import { PrintSection } from "./publish/PrintSection"
 import { MockupsSection } from "./publish/MockupsSection"
 import { PlansSection } from "./publish/PlansSection"
+import { MarketplaceSection } from "./publish/MarketplaceSection"
 
 /**
  * Publish (Stage 9): scheduling, platform previews, print ordering,
@@ -46,6 +47,7 @@ export function PublishPanel() {
         <PrintSection />
         <MockupsSection />
         <PlansSection />
+        <MarketplaceSection />
         <CalendarSection />
         <TokensSection />
       </div>

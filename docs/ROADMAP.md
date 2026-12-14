@@ -190,7 +190,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 - Free: everything that runs locally, unlimited designs and exports, no watermark (done 2026-12-14; held by a test that no local feature is ever gated)
 - Pro: sync, sharing, brand kits beyond one, premium template packs, hosted AI credits, scheduling (done 2026-12-14 as plan definitions, flags and upgrade prompts; hosted services and payments await the user's server and payment provider, and local brand kits stay free)
 - Teams: shared brand kits and templates, roles, approvals, invoices (done 2026-12-14 as local scaffolding: members, roles, seat pricing and invoices; shared sync awaits a server)
-- A template marketplace with revenue share for designers, after the template format settles in stage 4.
+- A template marketplace with revenue share for designers, after the template format settles in stage 4 (done 2026-12-14; catalogue, 70% designer share and listing work locally, real sales and payouts await a server and payments)
 
 **Growth**
 - Onboarding that asks what you're making and opens the right template with your name filled in.
