@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 9, Feature 3: order prints in the app
+
+The Publish tab gains Order prints: flyers, business cards, posters and stickers, each with sizes, papers and finishes, quantity tiers and standard or express delivery. Before ordering, a preflight check reads the design itself: the shape must match the product (a mismatch blocks the order, a near miss warns about the crop), the print file's 3 mm bleed and crop marks are confirmed, and the CMYK conversion is explained before money is involved. The price quote breaks down unit price, delivery and total, with bigger runs costing less each.
+
+The built-in demo partner prices from a sample table and records the order in this browser, labelled as a demo: no print is made and no money moves. A real partner is the person's own print-on-demand account: its API endpoint and key are entered in the panel and kept locally, and the order request carries the design's printer link so the partner fetches the print-ready PDF. Real prints await that account, which only the user can open.
+
+- `src/lib/print-order.ts`: the product catalogue, quote maths, print preflight, partner settings, and the orders store in IndexedDB. `src/components/studio/panels/publish/PrintSection.tsx`: product, size, finish, quantity and delivery pickers, preflight, quote, ordering, partner settings and past orders.
+- `tests/print-order.spec.ts`: 4 tests. The catalogue, quote tiers and delivery, preflight blocking and warnings, and through the real panel: quote, demo order recorded, and a card shape blocking a flyer design.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 4/4, full suite green (414 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-14 — Stage 9, Feature 2: platform previews
 
 The Publish tab gains Platform previews: the open design as each of the seven platforms will show it, before anything is posted. Feed shows the platform's chrome, the centre crop it applies, and the caption folded where that platform folds it, with a plain warning when the crop would cut a lot of the design away. Grid shows the design landing first in a profile grid where the platform has one. Story shows the full-screen frame with its interface overlay, progress bar, profile row and reply box, and dashed safe-zone guides so no word hides under the chrome. The panel says the previews are close to today's apps, not a promise, since platforms change their interfaces.
