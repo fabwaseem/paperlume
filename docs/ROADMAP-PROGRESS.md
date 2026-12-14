@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 9, Feature 4: product mockups
+
+The Publish tab gains Product mockups: the open design on a t-shirt, a mug, a shop sign or a phone, previewed live as the design changes and exported as a 2000 × 2000 PNG for shop listings. Each product has colours to choose from, and the design prints into the area a printer would use, with the surface's shading over it so it sits on the product instead of floating. A phone screen fills edge to edge, as a wallpaper does.
+
+The scenes are drawn, not photographed: a clean studio backdrop, the product shape and soft shading. That keeps mockups free, instant and honest, a listing image that shows the design clearly rather than a fake photograph.
+
+- `src/lib/mockups.ts`: the product catalogue with print areas and colours, the fit maths, the drawn scenes, and rendering the design into them. `src/components/studio/panels/publish/MockupsSection.tsx`: product and colour pickers, the live preview, and the PNG download.
+- `tests/mockups.spec.ts`: 3 tests. The catalogue, fit maths, and through the real panel: preview a t-shirt, switch to a mug, download the mockup.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 3/3, full suite green (417 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-14 — Stage 9, Feature 3: order prints in the app
 
 The Publish tab gains Order prints: flyers, business cards, posters and stickers, each with sizes, papers and finishes, quantity tiers and standard or express delivery. Before ordering, a preflight check reads the design itself: the shape must match the product (a mismatch blocks the order, a near miss warns about the crop), the print file's 3 mm bleed and crop marks are confirmed, and the CMYK conversion is explained before money is involved. The price quote breaks down unit price, delivery and total, with bigger runs costing less each.

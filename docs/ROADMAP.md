@@ -184,7 +184,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 
 **Print**
 - Order prints in the app (flyers, cards, posters, stickers) through a print-on-demand partner API, with a preflight check and a price quote (done 2026-12-14; demo partner prices and records locally, real orders use the person's own partner account)
-- Product mockups: a design on a t-shirt, mug, sign or phone, exported for shops.
+- Product mockups: a design on a t-shirt, mug, sign or phone, exported for shops (done 2026-12-14)
 
 **Business model**
 - Free: everything that runs locally, unlimited designs and exports, no watermark.

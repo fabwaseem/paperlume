@@ -23,6 +23,7 @@ import { toast } from "@/lib/toast"
 import { Button, Chip, PanelHeader, Section, TextField } from "../ui"
 import { PreviewsSection } from "./publish/PreviewsSection"
 import { PrintSection } from "./publish/PrintSection"
+import { MockupsSection } from "./publish/MockupsSection"
 
 /**
  * Publish (Stage 9): scheduling, platform previews, print ordering,
@@ -42,6 +43,7 @@ export function PublishPanel() {
         <ScheduleSection />
         <PreviewsSection />
         <PrintSection />
+        <MockupsSection />
         <CalendarSection />
         <TokensSection />
       </div>
