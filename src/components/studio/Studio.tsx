@@ -2,6 +2,7 @@
 
 import {
   BadgeCheck,
+  Clapperboard,
   Download,
   Ellipsis,
   FolderOpen,
@@ -61,6 +62,11 @@ const BulkPanel = dynamic(() => import("./panels/BulkPanel").then((m) => m.BulkP
   ssr: false,
   loading: () => <p className="p-4 text-[13px] text-fg-2">Loading Bulk create…</p>,
 })
+/** Motion loads on demand too: the scene renderer and exporters are only needed when the tab opens. */
+const MotionPanel = dynamic(() => import("./panels/MotionPanel").then((m) => m.MotionPanel), {
+  ssr: false,
+  loading: () => <p className="p-4 text-[13px] text-fg-2">Loading Motion…</p>,
+})
 import { AssetsPanel } from "./panels/AssetsPanel"
 import { BrandPanel } from "./panels/BrandPanel"
 import { DesignsPanel } from "./panels/DesignsPanel"
@@ -88,6 +94,7 @@ const TABS = [
   { id: "brand", label: "Brand", short: "Brand", icon: BadgeCheck, Panel: BrandPanel },
   { id: "ai", label: "Smart help", short: "AI", icon: Sparkles, Panel: AiPanel },
   { id: "bulk", label: "Bulk", short: "Bulk", icon: Table2, Panel: BulkPanel },
+  { id: "motion", label: "Motion", short: "Motion", icon: Clapperboard, Panel: MotionPanel },
 ] as const
 
 type TabId = (typeof TABS)[number]["id"]
@@ -462,7 +469,7 @@ function Workspace() {
       )}
 
       <main className="flex min-h-0 flex-1 max-md:flex-col">
-        {/* Rail: side on tablet and desktop. Twelve tabs outgrow a short
+        {/* Rail: side on tablet and desktop. Thirteen tabs outgrow a short
             window, so the rail scrolls instead of pushing the canvas. */}
         <nav className="scroll-thin hidden w-[78px] flex-none flex-col items-center gap-1 overflow-y-auto border-r border-hair bg-bg py-3 md:flex" aria-label="Panels">
           {TABS.map((t, i) => {
@@ -537,7 +544,7 @@ function Workspace() {
           </section>
         )}
 
-        {/* Phone: bottom tab bar. Twelve tabs do not fit a phone's width,
+        {/* Phone: bottom tab bar. Thirteen tabs do not fit a phone's width,
             so the bar scrolls sideways with full-size targets. */}
         <nav className="safe-b scroll-thin relative z-20 flex flex-none overflow-x-auto border-t border-hair bg-bg/90 px-1.5 backdrop-blur-xl md:hidden" aria-label="Panels">
           {TABS.map((t) => {

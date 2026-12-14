@@ -1,5 +1,6 @@
 import { uid, type Content, type Design, type ElementStyle } from "./design"
 import type { CanvasElement } from "./elements"
+import type { PageMotion } from "./motion"
 
 /**
  * Multi-page designs. The page being edited lives in the design's own
@@ -20,6 +21,8 @@ export type PageState = {
   hidden: string[]
   overrides?: Record<string, ElementStyle>
   elements: CanvasElement[]
+  /** The page's motion settings (Stage 7): enter, duration, transition. */
+  motion?: PageMotion
 }
 
 export const MAX_PAGES = 30
@@ -41,6 +44,7 @@ function live(d: Design, id: string, name: string): PageState {
     hidden: [...d.hidden],
     overrides: d.overrides ? structuredClone(d.overrides) : undefined,
     elements: structuredClone(d.elements),
+    motion: d.motion ? structuredClone(d.motion) : undefined,
   }
 }
 
@@ -51,6 +55,7 @@ function load(d: Design, p: PageState) {
   d.hidden = [...p.hidden]
   d.overrides = p.overrides ? structuredClone(p.overrides) : {}
   d.elements = structuredClone(p.elements)
+  d.motion = p.motion ? structuredClone(p.motion) : undefined
 }
 
 const defaultName = (i: number) => `Page ${i + 1}`
@@ -80,7 +85,7 @@ export function allPages(d: Design): PageState[] {
 export function pageDesign(d: Design, i: number): Design {
   const pages = allPages(d)
   const p = pages[Math.min(Math.max(i, 0), pages.length - 1)]
-  const out: Design = { ...d, templateId: p.templateId, content: p.content, hidden: p.hidden, overrides: p.overrides, elements: p.elements }
+  const out: Design = { ...d, templateId: p.templateId, content: p.content, hidden: p.hidden, overrides: p.overrides, elements: p.elements, motion: p.motion }
   delete out.pages
   delete out.pageIndex
   delete out.linked

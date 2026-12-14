@@ -3,6 +3,7 @@ import type { AdjustParams, CutoutFx } from "./adjust"
 import type { CanvasElement } from "./elements"
 import type { OpenTypeFeatures } from "./fonts"
 import type { LinkedSizes } from "./linked-sizes"
+import type { ElementAnimation, PageMotion } from "./motion"
 import type { PageState } from "./pages"
 import type { TextEffect } from "./text-effects"
 import type { TextLayout } from "./text-fit"
@@ -179,6 +180,8 @@ export type ElementStyle = {
   layout?: TextLayout
   /** The shared text style this text follows, if any. Editing a governed property unlinks it. */
   textStyle?: TextStyleId
+  /** How this slot enters its page when the design moves (Stage 7). */
+  animation?: ElementAnimation
 }
 
 export type Design = {
@@ -202,6 +205,8 @@ export type Design = {
   pages?: PageState[]
   /** Which page is open, 0-based. */
   pageIndex?: number
+  /** The open page's motion settings (Stage 7). Parked pages keep their own. */
+  motion?: PageMotion
   /** Magic resize: sizes kept in step with a master size. */
   linked?: LinkedSizes
   updatedAt: number
@@ -350,6 +355,7 @@ export function normalize(d: Design): Design {
     elements: Array.isArray(d.elements) ? d.elements : [],
     pages: Array.isArray(d.pages) && d.pages.length > 1 ? d.pages.map(normalizePage) : undefined,
     pageIndex: Array.isArray(d.pages) && d.pages.length > 1 ? d.pageIndex : undefined,
+    motion: d.motion && typeof d.motion === "object" ? d.motion : undefined,
     linked: d.linked && typeof d.linked === "object" && d.linked.sizes && d.linked.variants ? d.linked : undefined,
   }
 }
@@ -371,6 +377,7 @@ function normalizePage(p: PageState): PageState {
     },
     hidden: Array.isArray(p.hidden) ? p.hidden : [],
     elements: Array.isArray(p.elements) ? p.elements : [],
+    motion: p.motion && typeof p.motion === "object" ? p.motion : undefined,
   }
 }
 

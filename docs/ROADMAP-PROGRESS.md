@@ -3,6 +3,18 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 7, Feature 1: elements and pages enter, with presets and timing
+
+Motion starts. A new Motion tab animates how elements enter their page: fade, rise, pop, typewriter and wipe, each with a delay, a duration and an ease, applied to the selection (shift-click picks several) or staggered across everything on the page in one click. The page as a whole can arrive too, under the elements' own enters. A preview plays the result, scrubbed or looped, and it composites frames exactly as the motion exports will: the page is rasterised settled, with every animated element hidden, and once per animated element with only that one hidden; the difference is the element's own pixels, cut out with a feathered edge, and each frame is the base with every cutout drawn where its enter puts it. Typewriter reveals by measured character boxes, so lines wrap exactly as they do at rest, caret blinking at the typing point.
+
+- `src/lib/motion.ts`: `ElementAnimation`, `PageEnter`, `PageMotion`, the preset and ease catalogues with their default timings, `enterState` and `pageEnterState` (the one description of where an entering element is at time t), and `defaultPageDuration`.
+- `src/lib/motion-scene.ts`: `collectAnimated` (slots before elements, an animated group's children ride with it, a bound slot belongs to its element), `buildPageScene` (base plus cutouts) and `compositePage`. It loads only with the Motion tab, so the first-load budget holds.
+- `src/lib/elements.ts`, `src/lib/design.ts`, `src/lib/pages.ts`: animation on free elements, on template slots through the existing overrides, and page motion that parks and reloads with its page.
+- `src/components/studio/panels/MotionPanel.tsx` and `src/components/studio/MotionPreview.tsx`: the panel (animate element, page, stagger, clear all) and the preview modal. The tab is appended last so the number shortcuts other tests rely on do not move.
+- `tests/motion.spec.ts`: 5 tests. Enter timing (waiting, entering, settled, the pop overshoot), page duration, what `collectAnimated` lists, a UI round trip (preset on the headline, page fade, preview, undo twice), and a pixel check that the preview composites the enter: absent at the start, settled at the end.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 5/5, full suite green (362 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-14 — Stage 6, Feature 6: A/B variants, and the stage closes
 
 The Bulk panel's last section is A/B variants. Variant B is the same design with a different headline, palette or photo, previewed side by side with A as it changes. Use B makes it the design in one undo step, Save B puts it in the saved designs as "… (B)", and Export both zips the two as named PNGs. Making a variant never touches the original, and Use B and Save B stay disabled until B actually differs.

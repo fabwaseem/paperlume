@@ -2,6 +2,7 @@ import type { AdjustParams, CutoutFx } from "./adjust"
 import { uid, displayPhotoSrc, type Design, type IconName, type Photo, type TextStyleId } from "./design"
 import { getPath } from "./editor"
 import type { OpenTypeFeatures } from "./fonts"
+import type { ElementAnimation } from "./motion"
 import type { TextEffect } from "./text-effects"
 import type { TextLayout } from "./text-fit"
 
@@ -222,6 +223,8 @@ export type CanvasElement = {
   /** Frames clip their children. */
   clip?: boolean
   constraints?: ElementConstraints
+  /** How the element enters its page when the design moves (Stage 7). */
+  animation?: ElementAnimation
 }
 
 export const DEFAULT_ELEMENT_NAMES: Record<ElementKind, string> = {

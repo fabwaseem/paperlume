@@ -42,7 +42,7 @@ export type ExportOptions = {
 const MIME: Record<"png" | "jpg" | "webp", string> = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" }
 
 /** Waits for the design's fonts and images so nothing renders with a fallback. */
-async function ready(node: HTMLElement, design: Design) {
+export async function ready(node: HTMLElement, design: Design) {
   await Promise.all([ensureFont(design.style.headingFont), ensureFont(design.style.bodyFont)])
   await document.fonts.ready
   await Promise.all(
@@ -75,7 +75,7 @@ function isTextBox(el: HTMLElement) {
  * text boxes wrap. Text boxes get those sizes as minimums instead, so they
  * keep their size but may grow. Editor-only marks are dropped too.
  */
-function cleanClone(node: Node) {
+export function cleanClone(node: Node) {
   if (!(node instanceof HTMLElement)) return
   const st = node.style
   if (node.hasAttribute("data-k") || node.hasAttribute("data-el-id")) {
