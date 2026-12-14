@@ -5,7 +5,20 @@ import type { Design } from "./design"
 import type { CanvasElement } from "./elements"
 import { cleanClone, ready } from "./exporter"
 import { BASE_WIDTH, baseHeight, formatOf } from "./formats"
-import { defaultPageDuration, enterState, pageEnterState, type ElementAnimation, type PageEnter } from "./motion"
+import {
+  DEFAULT_TRANSITION,
+  DEFAULT_TRANSITION_DURATION,
+  defaultPageDuration,
+  enterState,
+  pageAtTime,
+  pageEnterState,
+  storyTiming,
+  transitionState,
+  type ElementAnimation,
+  type PageEnter,
+  type TransitionKind,
+} from "./motion"
+import { pageCount, pageDesign } from "./pages"
 
 /**
  * Turning a page into moving pictures. The page is rasterised once as
@@ -53,6 +66,15 @@ export function collectAnimated(design: Design): AnimatedRef[] {
 /** True when anything on the page moves: an element enter or a page enter. */
 export const pageHasMotion = (design: Design) => !!design.motion?.enter || collectAnimated(design).length > 0
 
+/** How long one page of a design plays: its set duration, or the default. */
+export function pageDuration(design: Design): number {
+  if (design.motion?.duration) return design.motion.duration
+  return defaultPageDuration(
+    collectAnimated(design).map((a) => a.anim),
+    design.motion?.enter,
+  )
+}
+
 export type SceneElement = {
   key: string
   anim: ElementAnimation
@@ -97,10 +119,7 @@ export async function buildPageScene(design: Design, width: number): Promise<Pag
   const scale = width / BASE_WIDTH
   const animated = collectAnimated(design)
   const enter = design.motion?.enter
-  const duration = defaultPageDuration(
-    animated.map((a) => a.anim),
-    enter,
-  )
+  const duration = pageDuration(design)
 
   return withOffscreen(design, async (node) => {
     await ready(node, design)
@@ -318,5 +337,87 @@ function drawPage(ctx: CanvasRenderingContext2D, scene: PageScene, t: number) {
       ctx.restore()
     }
   }
+  ctx.restore()
+}
+
+/** Every page's scene, with the story's timing and transitions. */
+export type StoryScene = {
+  width: number
+  height: number
+  scale: number
+  pages: PageScene[]
+  durations: number[]
+  starts: number[]
+  total: number
+  /** How each page arrives; index 0 never transitions. */
+  transitions: { kind: TransitionKind; duration: number }[]
+  paper: string
+}
+
+/** Builds every page's scene at an output width, in page order. */
+export async function buildStoryScene(design: Design, width: number): Promise<StoryScene> {
+  const count = pageCount(design)
+  const pages: PageScene[] = []
+  for (let i = 0; i < count; i++) {
+    pages.push(await buildPageScene(pageDesign(design, i), width))
+  }
+  const durations = pages.map((p) => p.duration)
+  const { starts, total } = storyTiming(durations)
+  const transitions = pages.map((_, i) => {
+    const motion = pageDesign(design, i).motion
+    return {
+      kind: i === 0 ? ("none" as TransitionKind) : (motion?.transition ?? DEFAULT_TRANSITION),
+      duration: motion?.transitionDuration ?? DEFAULT_TRANSITION_DURATION,
+    }
+  })
+  const first = pages[0]
+  return { width: first.width, height: first.height, scale: first.scale, pages, durations, starts, total, transitions, paper: first.paper }
+}
+
+const sizedScratch = (scratch: HTMLCanvasElement | undefined, w: number, h: number) => {
+  const c = scratch ?? makeCanvas(w, h)
+  if (c.width !== w) c.width = w
+  if (c.height !== h) c.height = h
+  return c
+}
+
+/**
+ * Draws the story at story time t. Inside a transition the outgoing
+ * page keeps its own clock (its elements are settled by then) while
+ * the incoming page starts its own, and the two are placed by the
+ * transition state.
+ */
+export function compositeStory(
+  ctx: CanvasRenderingContext2D,
+  story: StoryScene,
+  t: number,
+  scratchA?: HTMLCanvasElement,
+  scratchB?: HTMLCanvasElement,
+) {
+  const { index, local } = pageAtTime(story.durations, t)
+  const transition = story.transitions[index]
+  if (index === 0 || transition.kind === "none" || local >= transition.duration) {
+    compositePage(ctx, story.pages[index], local, scratchA)
+    return
+  }
+  const p = transition.duration <= 0 ? 1 : local / transition.duration
+  const s = transitionState(transition.kind, p)
+  const out = sizedScratch(scratchA, story.width, story.height)
+  const into = sizedScratch(scratchB, story.width, story.height)
+  compositePage(out.getContext("2d")!, story.pages[index - 1], story.durations[index - 1] + local)
+  compositePage(into.getContext("2d")!, story.pages[index], local)
+
+  ctx.save()
+  ctx.fillStyle = story.paper
+  ctx.fillRect(0, 0, story.width, story.height)
+  ctx.globalAlpha = s.outOpacity
+  ctx.drawImage(out, s.outDx * story.width, s.outDy * story.height)
+  ctx.globalAlpha = s.inOpacity
+  if (s.inReveal < 1) {
+    ctx.beginPath()
+    ctx.rect(0, 0, story.width * s.inReveal, story.height)
+    ctx.clip()
+  }
+  ctx.drawImage(into, s.inDx * story.width, s.inDy * story.height)
   ctx.restore()
 }

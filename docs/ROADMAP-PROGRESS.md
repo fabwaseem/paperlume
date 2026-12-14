@@ -3,6 +3,18 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 7, Feature 2: a timeline for multi-page stories
+
+The Motion panel gains a Timeline: every page with how long it stays and how it arrives from the one before — cut, fade, slide, slide up or wipe, with the transition's own timing. A duration left alone follows the page's animation (long enough for everything to enter and rest); setting one pins it, and a reset returns it to automatic. The preview now plays the whole story in order, with a segment bar per page that fills as it plays and seeks when tapped, and the current page named in the header. Inside a transition the outgoing page keeps its own clock while the incoming page starts its own, so elements can already be entering as the page arrives.
+
+- `src/lib/motion.ts`: `TransitionKind` and its catalogue, `transitionState` (where both pages are mid-transition, in page fractions so any export size draws the same), `storyTiming` and `pageAtTime`; `PageMotion` gains duration, transition and transition duration.
+- `src/lib/pages.ts`: `pageMotionOf` and `setPageMotion`, so a parked page's timing edits without opening it.
+- `src/lib/motion-scene.ts`: `pageDuration` (pinned or automatic), `buildStoryScene` and `compositeStory`.
+- `src/components/studio/panels/MotionPanel.tsx`: the Timeline section; `src/components/studio/MotionPreview.tsx` plays the story. `Select` in `ui.tsx` gains an `ariaLabel` for fields under a shared label.
+- `tests/motion-timeline.spec.ts`: 3 tests. Transition endpoints, story timing agreement, and a seeded two-page story through the real editor: durations listed, pinning one stretches the total and undo restores it, and the preview composites red page, mid-fade blend, then blue page.
+
+Verification: type check clean, lint clean, production build clean, targeted specs 8/8, full suite green (365 tests, including the 623 visual baselines, unchanged). The first full run was interrupted by a runtime restart with no confirmed result, so it was rerun in full.
+
 ## 2026-12-14 — Stage 7, Feature 1: elements and pages enter, with presets and timing
 
 Motion starts. A new Motion tab animates how elements enter their page: fade, rise, pop, typewriter and wipe, each with a delay, a duration and an ease, applied to the selection (shift-click picks several) or staggered across everything on the page in one click. The page as a whole can arrive too, under the elements' own enters. A preview plays the result, scrubbed or looped, and it composites frames exactly as the motion exports will: the page is rasterised settled, with every animated element hidden, and once per animated element with only that one hidden; the difference is the element's own pixels, cut out with a feathered edge, and each frame is the base with every cutout drawn where its enter puts it. Typewriter reveals by measured character boxes, so lines wrap exactly as they do at rest, caret blinking at the typing point.

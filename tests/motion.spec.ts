@@ -90,12 +90,12 @@ test("picking a preset animates the selected text, and undo takes it back", asyn
   await expect(page.getByRole("complementary").getByText("Headline", { exact: true })).toBeVisible()
 
   await page.getByRole("group", { name: "Enter preset", exact: true }).getByRole("button", { name: "Rise" }).click()
-  await expect(page.getByLabel("Delay")).toBeVisible()
-  await expect(page.getByLabel("Duration")).toBeVisible()
+  await expect(page.getByLabel("Delay", { exact: true })).toBeVisible()
+  await expect(page.getByLabel("Duration", { exact: true })).toBeVisible()
 
   // The page as a whole can arrive too.
   await page.getByRole("group", { name: "Page enter preset" }).getByRole("button", { name: "Fade" }).click()
-  await expect(page.getByLabel("Page duration")).toBeVisible()
+  await expect(page.getByLabel("Page duration", { exact: true })).toBeVisible()
 
   await page.getByRole("button", { name: "Play preview" }).click()
   const dialog = page.getByRole("dialog", { name: "Motion preview" })
@@ -107,9 +107,9 @@ test("picking a preset animates the selected text, and undo takes it back", asyn
 
   // Two edits, two undos: the page enter, then the element enter.
   await page.keyboard.press("Control+z")
-  await expect(page.getByLabel("Page duration")).toBeHidden()
+  await expect(page.getByLabel("Page duration", { exact: true })).toBeHidden()
   await page.keyboard.press("Control+z")
-  await expect(page.getByLabel("Duration")).toBeHidden()
+  await expect(page.getByLabel("Duration", { exact: true })).toBeHidden()
 })
 
 test("the preview composites the enter: absent at the start, settled at the end", async ({ page }) => {

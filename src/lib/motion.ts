@@ -26,10 +26,31 @@ export type PageEnter = {
   ease?: EaseName
 }
 
-/** A page's motion settings. Later features add duration and transitions. */
+/** How a page arrives from the one before it. */
+export type TransitionKind = "none" | "fade" | "slide" | "slide-up" | "wipe"
+
+/** A page's motion settings: how it enters, how long it stays, how it arrives. */
 export type PageMotion = {
   enter?: PageEnter
+  /** Seconds the page stays on screen. Unset means the default below. */
+  duration?: number
+  /** How this page arrives from the one before it. The first page ignores it. */
+  transition?: TransitionKind
+  /** Seconds the transition takes, at the start of this page. */
+  transitionDuration?: number
 }
+
+export const TRANSITIONS: { id: TransitionKind; label: string; hint: string }[] = [
+  { id: "none", label: "Cut", hint: "Straight to the next page" },
+  { id: "fade", label: "Fade", hint: "One page dissolves into the next" },
+  { id: "slide", label: "Slide", hint: "The next page pushes in from the right" },
+  { id: "slide-up", label: "Slide up", hint: "The next page pushes up from below" },
+  { id: "wipe", label: "Wipe", hint: "The next page reveals left to right" },
+]
+
+/** The transition a page uses when nothing is picked. */
+export const DEFAULT_TRANSITION: TransitionKind = "fade"
+export const DEFAULT_TRANSITION_DURATION = 0.5
 
 export const ENTER_PRESETS: { id: EnterPreset; label: string; hint: string; duration: number; ease: EaseName }[] = [
   { id: "fade", label: "Fade", hint: "Fades in where it sits", duration: 0.6, ease: "ease-out" },
@@ -125,6 +146,61 @@ export function pageEnterState(enter: PageEnter | undefined, t: number): EnterSt
 export function defaultPageDuration(animations: ElementAnimation[], enter?: PageEnter): number {
   const last = Math.max(0, enter?.duration ?? 0, ...animations.map(animationEnd))
   return Math.max(3, Math.ceil((last + 0.6) * 10) / 10)
+}
+
+/**
+ * Where the outgoing and incoming pages are during a transition.
+ * Shifts are fractions of the page's width or height, so the same
+ * state draws at any export size.
+ */
+export type TransitionState = {
+  outOpacity: number
+  outDx: number
+  outDy: number
+  inOpacity: number
+  inDx: number
+  inDy: number
+  /** Fraction of the incoming page revealed (wipe); 1 otherwise. */
+  inReveal: number
+}
+
+export function transitionState(kind: TransitionKind, p: number): TransitionState {
+  const e = ease("ease-in-out", p)
+  const base: TransitionState = { outOpacity: 1, outDx: 0, outDy: 0, inOpacity: 1, inDx: 0, inDy: 0, inReveal: 1 }
+  switch (kind) {
+    case "none":
+      return base
+    case "fade":
+      return { ...base, inOpacity: e }
+    case "slide":
+      return { ...base, outDx: e === 0 ? 0 : -e, inDx: 1 - e }
+    case "slide-up":
+      return { ...base, outDy: e === 0 ? 0 : -e, inDy: 1 - e }
+    case "wipe":
+      return { ...base, inReveal: e }
+  }
+}
+
+/** Page start times and the story's whole length, from page durations. */
+export function storyTiming(durations: number[]): { starts: number[]; total: number } {
+  const starts: number[] = []
+  let at = 0
+  for (const d of durations) {
+    starts.push(at)
+    at += d
+  }
+  return { starts, total: at }
+}
+
+/** Which page story time t falls on, and how far into it. */
+export function pageAtTime(durations: number[], t: number): { index: number; local: number } {
+  const { starts, total } = storyTiming(durations)
+  const clamped = Math.min(Math.max(t, 0), Math.max(0, total - 0.0001))
+  let index = 0
+  for (let i = 0; i < durations.length; i++) {
+    if (clamped >= starts[i]) index = i
+  }
+  return { index, local: clamped - starts[index] }
 }
 
 /** Seconds as the panel shows them: "0.6s", "3s". */

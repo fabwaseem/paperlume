@@ -1,14 +1,27 @@
 "use client"
 
-import { Play, Sparkles, Trash2 } from "lucide-react"
+import { Play, RotateCcw, Sparkles, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { kindOfKey, pathLabel, useEditor } from "@/lib/editor"
 import { elementName, findElement, updateElement, type CanvasElement } from "@/lib/elements"
-import { defaultAnimation, EASES, ENTER_PRESETS, secondsLabel, type EaseName, type ElementAnimation, type EnterPreset } from "@/lib/motion"
-import { allPages, pageCount, pageIndexOf } from "@/lib/pages"
+import {
+  DEFAULT_TRANSITION,
+  DEFAULT_TRANSITION_DURATION,
+  defaultAnimation,
+  EASES,
+  ENTER_PRESETS,
+  secondsLabel,
+  TRANSITIONS,
+  type EaseName,
+  type ElementAnimation,
+  type EnterPreset,
+  type TransitionKind,
+} from "@/lib/motion"
+import { pageDuration } from "@/lib/motion-scene"
+import { allPages, goToPage, pageCount, pageDesign, pageIndexOf, pageMotionOf, setPageMotion } from "@/lib/pages"
 import { useCurrent, useStudio } from "@/lib/store"
 import { MotionPreview } from "../MotionPreview"
-import { Button, Chip, PanelHeader, Section, Segmented, Slider } from "../ui"
+import { Button, Chip, cx, NumberField, PanelHeader, Section, Segmented, Select, Slider } from "../ui"
 
 const edit = (recipe: Parameters<ReturnType<typeof useStudio.getState>["update"]>[0], key?: string) => useStudio.getState().update(recipe, key)
 
@@ -236,6 +249,8 @@ export function MotionPanel() {
           )}
         </Section>
 
+        <TimelineSection />
+
         <div className="grid gap-2 pb-6 pt-4">
           <Button variant="primary" onClick={() => setPreviewOpen(true)}>
             <Play size={15} /> Play preview
@@ -245,6 +260,101 @@ export function MotionPanel() {
       </div>
       <MotionPreview open={previewOpen} onClose={() => setPreviewOpen(false)} />
     </div>
+  )
+}
+
+/**
+ * The story timeline: how long each page stays and how it arrives
+ * from the one before. Durations left alone follow the page's own
+ * animation; setting one pins it.
+ */
+function TimelineSection() {
+  const design = useCurrent()
+  const pages = allPages(design)
+  const at = pageIndexOf(design)
+  const durations = pages.map((_, i) => pageDuration(pageDesign(design, i)))
+  const total = durations.reduce((a, b) => a + b, 0)
+  const openMotion = pageMotionOf(design, at)
+  const openTransition = at > 0 ? (openMotion?.transition ?? DEFAULT_TRANSITION) : "none"
+
+  return (
+    <Section title="Timeline" count={pages.length > 1 ? pages.length : undefined}>
+      <p className="-mt-1 text-[12.5px] leading-[1.45] text-fg-3">
+        {pages.length > 1
+          ? `The whole story plays ${secondsLabel(total)}. Each page stays for its duration, then the next arrives.`
+          : "How long the page plays. Add pages in the Size panel to make a story, each with its own duration and transition."}
+      </p>
+      <ul className="grid gap-1.5" aria-label="Story timeline">
+        {pages.map((p, i) => {
+          const motion = pageMotionOf(design, i)
+          const explicit = motion?.duration != null
+          return (
+            <li
+              key={p.id}
+              className={cx("grid gap-1.5 rounded-[14px] bg-card-2/70 p-2 pl-3", i === at && pages.length > 1 && "shadow-[inset_0_0_0_2px_var(--fg)]")}
+            >
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="min-w-0 flex-1 truncate text-left text-[13px] font-[700]"
+                  aria-label={`Open ${p.name}`}
+                  onClick={() => edit((d) => void goToPage(d, i), "page")}
+                >
+                  {pages.length > 1 ? `${i + 1}. ${p.name}` : p.name}
+                </button>
+                {explicit && (
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={`Automatic duration for ${p.name}`}
+                    title="Back to the automatic duration"
+                    onClick={() => edit((d) => setPageMotion(d, i, { duration: undefined }))}
+                  >
+                    <RotateCcw size={13} />
+                  </Button>
+                )}
+                <div className="w-[128px] flex-none">
+                  <NumberField
+                    ariaLabel={`Duration of ${p.name} in seconds`}
+                    value={durations[i]}
+                    min={0.5}
+                    max={30}
+                    step={0.5}
+                    suffix="s"
+                    onChange={(v) => edit((d) => setPageMotion(d, i, { duration: v }), `page-duration:${i}`)}
+                  />
+                </div>
+              </div>
+              {i > 0 && (
+                <div className="flex items-center gap-2">
+                  <span className="flex-1 text-[12px] font-[600] text-fg-3">Arrives by</span>
+                  <div className="w-[132px] flex-none">
+                    <Select
+                      ariaLabel={`Transition into ${p.name}`}
+                      value={motion?.transition ?? DEFAULT_TRANSITION}
+                      options={TRANSITIONS.map((t) => ({ value: t.id, label: t.label, hint: t.hint }))}
+                      onChange={(v: TransitionKind) => edit((d) => setPageMotion(d, i, { transition: v }))}
+                    />
+                  </div>
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      {openTransition !== "none" && (
+        <Slider
+          label="Transition time"
+          value={openMotion?.transitionDuration ?? DEFAULT_TRANSITION_DURATION}
+          min={0.2}
+          max={1.5}
+          step={0.05}
+          format={secondsLabel}
+          defaultValue={DEFAULT_TRANSITION_DURATION}
+          onChange={(v) => edit((d) => setPageMotion(d, at, { transitionDuration: v }), "transition-duration")}
+        />
+      )}
+    </Section>
   )
 }
 

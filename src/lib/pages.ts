@@ -169,6 +169,25 @@ export function renamePage(d: Design, at: number, name: string) {
   d.pages[at].name = clean
 }
 
+/** One page's motion settings, open or parked. */
+export function pageMotionOf(d: Design, at: number): PageMotion | undefined {
+  if (!d.pages || d.pages.length < 2) return d.motion
+  return at === pageIndexOf(d) ? d.motion : d.pages[at]?.motion
+}
+
+/**
+ * Patches one page's motion settings, open or parked, inside a store
+ * recipe. A patch field set to undefined clears it back to the default.
+ */
+export function setPageMotion(d: Design, at: number, patch: Partial<PageMotion>) {
+  if (!d.pages || d.pages.length < 2 || at === pageIndexOf(d)) {
+    d.motion = { ...d.motion, ...patch }
+    return
+  }
+  const page = d.pages[at]
+  if (page) page.motion = { ...page.motion, ...patch }
+}
+
 /** Turns the design into a front and a back, for double-sided print. */
 export function makeDoubleSided(d: Design): boolean {
   if (pageCount(d) > 1) return false

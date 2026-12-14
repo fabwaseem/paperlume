@@ -149,7 +149,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 *Goal: posts and stories that move. Here Paperlume stops being "only print".*
 
 - Animate elements on enter (fade, rise, pop, typewriter, wipe) and pages as a whole, with presets and timing. (done 2026-12-14)
-- A timeline for multi-page stories, adjustable page duration, transitions.
+- A timeline for multi-page stories, adjustable page duration, transitions. (done 2026-12-14)
 - Export as MP4 (WebCodecs), GIF, WebM, and APNG/animated WebP, all in the browser.
 - Video as an element: trim, mute, loop, cover a frame. Background music from a licence-free library, with a beat-synced cut.
 - Animated stickers (Lottie), a live preview on a phone mockup.

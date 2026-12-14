@@ -605,6 +605,7 @@ export function Select<T extends string | number | null>({
   renderValue,
   width,
   onOpen,
+  ariaLabel,
 }: {
   label?: string
   value: T
@@ -613,6 +614,8 @@ export function Select<T extends string | number | null>({
   renderValue?: (o: SelectOption<T> | undefined) => ReactNode
   width?: number
   onOpen?: () => void
+  /** Spoken name when the field sits under a shared visible label. */
+  ariaLabel?: string
 }) {
   const id = useId()
   const btn = useRef<HTMLButtonElement>(null)
@@ -666,6 +669,7 @@ export function Select<T extends string | number | null>({
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-label={ariaLabel}
         onClick={() => !justClosed(btn.current) && (open ? setOpen(false) : show())}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {

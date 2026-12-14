@@ -2,24 +2,25 @@
 
 import { Pause, Play, Repeat, RotateCcw, X } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { secondsLabel } from "@/lib/motion"
-import { buildPageScene, compositePage, pageHasMotion, type PageScene } from "@/lib/motion-scene"
-import { pageDesign, pageIndexOf } from "@/lib/pages"
+import { pageAtTime, secondsLabel } from "@/lib/motion"
+import { buildStoryScene, compositeStory, pageHasMotion, type StoryScene } from "@/lib/motion-scene"
+import { allPages, pageCount, pageDesign, pageIndexOf } from "@/lib/pages"
 import { useCurrent } from "@/lib/store"
-import { Button, Chip, Modal } from "./ui"
+import { Button, Chip, Modal, cx } from "./ui"
 
 /** Preview renders at this width: crisp on screen, quick to build. */
 const PREVIEW_WIDTH = 720
 
 /**
- * Plays the open page's animation. The frames are composited exactly
- * as the motion exports composite them, so the preview is the export.
- * Editing while it is open rebuilds the scene after a short pause.
+ * Plays the design as a story: every page in order, with its
+ * transitions. The frames are composited exactly as the motion
+ * exports composite them, so the preview is the export. Editing while
+ * it is open rebuilds the scenes after a short pause.
  */
 export function MotionPreview({ open, onClose }: { open: boolean; onClose: () => void }) {
   const design = useCurrent()
-  const [scene, setScene] = useState<PageScene | null>(null)
-  /** The design the current scene (or error) was built for. */
+  const [story, setStory] = useState<StoryScene | null>(null)
+  /** The design the current story (or error) was built for. */
   const [builtFor, setBuiltFor] = useState<typeof design | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [playing, setPlaying] = useState(false)
@@ -29,15 +30,18 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
   /** Bumped on every open, so playback restarts from the top. */
   const [epoch, setEpoch] = useState(0)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const scratchRef = useRef<HTMLCanvasElement | null>(null)
+  const scratchA = useRef<HTMLCanvasElement | null>(null)
+  const scratchB = useRef<HTMLCanvasElement | null>(null)
   const startRef = useRef(0)
   const timeRef = useRef(0)
   const seenEpoch = useRef(0)
   const buildToken = useRef(0)
 
-  const duration = scene?.duration ?? 3
+  const duration = story?.total ?? 3
   const building = open && builtFor !== design
-  const hasMotion = pageHasMotion(pageDesign(design, pageIndexOf(design)))
+  const pages = allPages(design)
+  const hasMotion = pages.some((_, i) => pageHasMotion(pageDesign(design, i))) || pageCount(design) > 1
+  const at = story ? pageAtTime(story.durations, Math.min(time, duration)).index : pageIndexOf(design)
 
   // Opening starts playback from the top, unless reduced motion is on.
   if (open !== wasOpen) {
@@ -52,16 +56,15 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
     }
   }
 
-  // Build (and rebuild) the scene while the preview is open.
+  // Build (and rebuild) the story while the preview is open.
   useEffect(() => {
     if (!open || builtFor === design) return
     const token = ++buildToken.current
     const timer = setTimeout(() => {
-      const page = pageDesign(design, pageIndexOf(design))
-      buildPageScene(page, PREVIEW_WIDTH)
+      buildStoryScene(design, PREVIEW_WIDTH)
         .then((s) => {
           if (buildToken.current !== token) return
-          setScene(s)
+          setStory(s)
           setError(null)
           setBuiltFor(design)
         })
@@ -70,7 +73,7 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
           setError("The preview could not be built. Try again in a moment.")
           setBuiltFor(design)
         })
-    }, scene ? 350 : 0)
+    }, story ? 350 : 0)
     return () => clearTimeout(timer)
     // The design object changes on every edit; that is the rebuild signal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -79,20 +82,18 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
   const draw = useCallback(
     (t: number) => {
       const canvas = canvasRef.current
-      if (!canvas || !scene) return
-      if (canvas.width !== scene.width) canvas.width = scene.width
-      if (canvas.height !== scene.height) canvas.height = scene.height
-      if (!scratchRef.current) scratchRef.current = document.createElement("canvas")
-      const scratch = scratchRef.current
-      if (scratch.width !== scene.width) scratch.width = scene.width
-      if (scratch.height !== scene.height) scratch.height = scene.height
-      compositePage(canvas.getContext("2d")!, scene, t, scratch)
+      if (!canvas || !story) return
+      if (canvas.width !== story.width) canvas.width = story.width
+      if (canvas.height !== story.height) canvas.height = story.height
+      scratchA.current ??= document.createElement("canvas")
+      scratchB.current ??= document.createElement("canvas")
+      compositeStory(canvas.getContext("2d")!, story, t, scratchA.current, scratchB.current)
     },
-    [scene],
+    [story],
   )
 
   useEffect(() => {
-    if (!scene) return
+    if (!story) return
     if (seenEpoch.current !== epoch) {
       seenEpoch.current = epoch
       timeRef.current = 0
@@ -105,12 +106,12 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
     let raf = 0
     const tick = () => {
       let t = (performance.now() - startRef.current) / 1000
-      if (t >= scene.duration) {
+      if (t >= story.total) {
         if (loop) {
           startRef.current = performance.now()
           t = 0
         } else {
-          t = scene.duration
+          t = story.total
           timeRef.current = t
           setTime(t)
           draw(t)
@@ -125,7 +126,7 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [scene, playing, loop, draw, epoch])
+  }, [story, playing, loop, draw, epoch])
 
   const seek = (t: number) => {
     timeRef.current = t
@@ -138,7 +139,12 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
     <Modal open={open} onClose={onClose} label="Motion preview" className="w-[min(680px,94vw)] rounded-[24px]">
       <div className="flex items-center gap-2 px-5 pb-1 pt-4">
         <h2 className="flex-1 text-[17px] font-[750] tracking-[-0.02em]">Preview</h2>
-        {building && scene && <span className="text-[12px] font-[600] text-fg-3">Updating…</span>}
+        {pages.length > 1 && (
+          <span className="text-[12px] font-[600] text-fg-3">
+            {pages[at]?.name} · {at + 1} of {pages.length}
+          </span>
+        )}
+        {building && story && <span className="text-[12px] font-[600] text-fg-3">Updating…</span>}
         <Button size="icon-sm" variant="ghost" aria-label="Close preview" onClick={onClose}>
           <X size={16} />
         </Button>
@@ -146,7 +152,7 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
       <div className="grid place-items-center px-5 py-3">
         {error ? (
           <p className="py-16 text-center text-[13.5px] text-fg-2">{error}</p>
-        ) : scene ? (
+        ) : story ? (
           <canvas
             ref={canvasRef}
             role="img"
@@ -157,9 +163,30 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
           <p className="py-16 text-center text-[13.5px] text-fg-2">Building the preview…</p>
         )}
       </div>
+      {story && pages.length > 1 && (
+        <div className="flex gap-1 px-5" role="group" aria-label="Story pages">
+          {story.durations.map((d, i) => {
+            const fill = Math.min(1, Math.max(0, (time - story.starts[i]) / d))
+            return (
+              <button
+                key={pages[i]?.id ?? i}
+                type="button"
+                aria-label={`Go to ${pages[i]?.name ?? `page ${i + 1}`}`}
+                onClick={() => seek(story.starts[i] + 0.001)}
+                className="group relative h-4 flex-1"
+                style={{ flexGrow: d }}
+              >
+                <span className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 overflow-hidden rounded-full bg-hair">
+                  <span className={cx("block h-full rounded-full bg-fg", i === at && "bg-volt")} style={{ width: `${fill * 100}%` }} />
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
       {!hasMotion && (
-        <p className="px-5 pb-1 text-center text-[12.5px] leading-[1.45] text-fg-3">
-          Nothing is animated on this page yet. Pick an element on the canvas and choose an enter preset.
+        <p className="px-5 pb-1 pt-1 text-center text-[12.5px] leading-[1.45] text-fg-3">
+          Nothing is animated yet. Pick an element on the canvas and choose an enter preset.
         </p>
       )}
       <div className="flex items-center gap-2 px-5 pb-5 pt-2">
@@ -167,7 +194,7 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
           size="icon"
           variant="primary"
           aria-label={playing ? "Pause preview" : "Play preview"}
-          disabled={!scene}
+          disabled={!story}
           onClick={() => {
             if (!playing && timeRef.current >= duration) seek(0)
             setPlaying(!playing)
@@ -179,7 +206,7 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
           size="icon"
           variant="ghost"
           aria-label="Restart preview"
-          disabled={!scene}
+          disabled={!story}
           onClick={() => {
             seek(0)
             setPlaying(true)
@@ -194,7 +221,7 @@ export function MotionPreview({ open, onClose }: { open: boolean; onClose: () =>
           max={duration}
           step={0.01}
           value={Math.min(time, duration)}
-          disabled={!scene}
+          disabled={!story}
           onChange={(e) => seek(Number(e.target.value))}
           className="min-w-0 flex-1 accent-fg"
         />
