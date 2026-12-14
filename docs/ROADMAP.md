@@ -204,9 +204,27 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 
 *Goal: other people build on Paperlume, and organisations adopt it.*
 
-- **Platform:** a plugin API (add elements, panels and exporters, in a sandboxed iframe) and a public REST API that fills a template and returns an image (headless rendering with the same engine). An MCP server so AI agents can create designs. Webhooks and Zapier/Make integrations. An embeddable editor SDK for other apps.
-- **Teams and enterprise:** workspaces, roles and permissions, SSO (SAML/OIDC), audit logs, brand governance (locked templates with editable regions), usage analytics, data residency and retention controls.
-- **Trust and safety:** content reporting on public pages, abuse limits on AI and publishing, licence tracking for every asset, takedown flow, GDPR export and deletion, terms for the marketplace.
+**Platform**
+- A plugin API: add elements, panels and exporters, in a sandboxed iframe (done 2026-12-15; three sample plugins ship, your own install from a manifest and HTML kept in this browser, a hosted directory awaits a server)
+- A public REST API that fills a template and returns an image, headless rendering with the same engine
+- An MCP server so AI agents can create designs
+- Webhooks and Zapier/Make integrations
+- An embeddable editor SDK for other apps
+
+**Teams and enterprise**
+- Workspaces, roles and permissions
+- SSO (SAML/OIDC)
+- Audit logs
+- Brand governance: locked templates with editable regions
+- Usage analytics
+- Data residency and retention controls
+
+**Trust and safety**
+- Content reporting on public pages, and a takedown flow
+- Abuse limits on AI and publishing
+- Licence tracking for every asset
+- GDPR export and deletion
+- Terms for the marketplace
 
 ---
 

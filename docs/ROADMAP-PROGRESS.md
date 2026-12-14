@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-15 — Stage 10, Feature 1: the plugin API
+
+A new Platform tab opens the stage, loaded on demand like Publish. Plugins add elements, panels and exporters. A plugin is a manifest (what it adds, what it may do) plus one HTML document, and the document runs in a sandboxed iframe with an opaque origin: it cannot reach the editor, its storage or the person's designs except through a message bridge, and the bridge checks the manifest's permissions on every message. Permissions are named in plain words on the plugin's card: shows its own panel, adds elements, exports a file, reads the design's words, changes the design's words. Elements a plugin adds are sanitised before they land (known kinds, clamped numbers, checked colours, no image sources, so no tracking pixel or giant data URL can be smuggled into a design), and content writes reach words only, never structure. Plugin edits are ordinary undo steps.
+
+Three sample plugins ship so the API is real today: Quote of the day (a panel that drops a quote on the canvas), Badge maker (a star badge element contribution) and Design summary (an exporter that hands back a Markdown summary). Installing your own is pasting a manifest and its HTML; both stay in this browser, and the panel documents the `paperlume` object a plugin codes against. A hosted plugin directory awaits the user's own server, like the marketplace's real sales.
+
+- `src/lib/plugins.ts`: manifest types and validation, permissions, the bridge protocol and its checks, writable content paths, the design summary a plugin may read, element sanitising, the injected SDK, the sample plugins, and the installed-plugins store. `src/components/studio/panels/PlatformPanel.tsx`: the tab. `src/components/studio/panels/platform/PluginsSection.tsx`: plugin cards, the sandboxed frame and bridge host, exporter runs, installing your own. `src/components/studio/Studio.tsx`: the Platform tab, last in the rail. `src/lib/i18n.ts`: the tab's name in eleven languages.
+- `tests/plugins.spec.ts`: 5 tests. Manifest validation, the bridge honouring only permitted messages, element sanitising, design:write reaching words only, and through the real tab: add the badge, run the quote panel in its iframe, export the summary file, disable a plugin and lose its contributions.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 5/5, full suite green (443 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-15 — Stage 9 complete: Publishing and a business (v1.2)
 
 All four groups are in. Publish: scheduling and posting to seven platforms with best times, a content calendar and platform previews. Print: in-app print ordering with preflight and quotes, and product mockups for shops. Business model: Free is everything local, unlimited, no watermark, held by a test; Pro and Teams add only hosted things; a template marketplace pays designers 70%. Growth: onboarding that fills in your name, an opt-in "Made with Paperlume" credit with referral credits, a public gallery with a page per use case, and eleven languages with localised starter words.

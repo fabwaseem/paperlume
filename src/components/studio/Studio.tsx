@@ -2,6 +2,7 @@
 
 import {
   BadgeCheck,
+  Blocks,
   Clapperboard,
   Download,
   Ellipsis,
@@ -80,6 +81,11 @@ const PublishPanel = dynamic(() => import("./panels/PublishPanel").then((m) => m
   ssr: false,
   loading: () => <p className="p-4 text-[13px] text-fg-2">Loading Publish…</p>,
 })
+/** Platform loads on demand too: plugins, APIs and admin controls are only needed when the tab opens. */
+const PlatformPanel = dynamic(() => import("./panels/PlatformPanel").then((m) => m.PlatformPanel), {
+  ssr: false,
+  loading: () => <p className="p-4 text-[13px] text-fg-2">Loading Platform…</p>,
+})
 /** A share link renders the shared design instead of the editor; it loads only when the address carries one. */
 const SharedView = dynamic(() => import("./SharedView").then((m) => m.SharedView), { ssr: false })
 /** Comment pins load with the Share tab; they are chrome, never part of the design. */
@@ -116,6 +122,7 @@ const TABS = [
   { id: "motion", label: "Motion", short: "Motion", icon: Clapperboard, Panel: MotionPanel },
   { id: "share", label: "Share", short: "Share", icon: Share2, Panel: SharePanel },
   { id: "publish", label: "Publish", short: "Publish", icon: Megaphone, Panel: PublishPanel },
+  { id: "platform", label: "Platform", short: "Platform", icon: Blocks, Panel: PlatformPanel },
 ] as const
 
 type TabId = (typeof TABS)[number]["id"]
@@ -124,7 +131,7 @@ const TAB_KEYS: Record<TabId, StringKey> = {
   templates: "tab.templates", text: "tab.content", photo: "tab.photo", assets: "tab.assets",
   style: "tab.style", size: "tab.size", designs: "tab.designs", layers: "tab.layers",
   add: "tab.add", brand: "tab.brand", ai: "tab.ai", bulk: "tab.bulk",
-  motion: "tab.motion", share: "tab.share", publish: "tab.publish",
+  motion: "tab.motion", share: "tab.share", publish: "tab.publish", platform: "tab.platform",
 }
 
 function useIsPhone() {
