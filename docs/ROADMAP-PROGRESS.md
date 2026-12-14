@@ -3,6 +3,18 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 8, Feature 5: folders, tags, starred, search and trash
+
+The Designs panel learns to organise. The open design can be starred, filed in a folder, and tagged; the organisation lives on the design itself, so it syncs, backs up, and travels with share copies instead of sitting in a separate index. Filter chips gather All designs, Starred, each folder, each tag, and the Trash. Search now looks across all designs: name, template, folder, tags, and the words on the design, with every query word required to match somewhere.
+
+Delete is the trash now. A deleted design stays in the library hidden from the list, restorable from the Trash view with its days left showing, deletable for good from there, and purged automatically once it has been trashed 30 days. The delete toast's Undo restores it as before.
+
+- `src/lib/design.ts`: `folder`, `tags`, `starred`, `deletedAt` on the design, validated in `normalize`. `src/lib/organize.ts`: the pure rules — search, folder and tag lists, tag cleaning, the 30-day trash window and purge.
+- `src/components/studio/panels/DesignsPanel.tsx`: the organise controls for the open design (editor copy and saved copy move together), filter chips, the trash view, and purge-on-open.
+- `tests/organize.spec.ts`: 3 tests. Search across name, folder, tags and design words with trash never matching; the trash window and purge; and through the real panel: star, folder, tag, search by tag, filter by folder, trash, restore.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 3/3, full suite green (394 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-14 — Stage 8, Feature 4: real-time co-editing
 
 The Share tab gains Co-editing. Turn it on for the open design and the room fills: who else is here, their cursors moving over the canvas with name labels, and edits landing in both places as they are made. With the built-in demo the room is a BroadcastChannel, so two tabs of this browser genuinely co-edit with nothing leaving the machine. With the user's own server the same room rides a WebSocket to `{endpoint}/presence/<designId>`; a relay that forwards each message to the room's other members is the whole server side, and until that server exists cross-device co-editing is awaiting it, which the panel says.

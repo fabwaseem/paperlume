@@ -1,11 +1,21 @@
 "use client"
 
-import { Archive, ArchiveRestore, Copy, FileDown, FileUp, Plus, Search, Trash2 } from "lucide-react"
+import { Archive, ArchiveRestore, Copy, FileDown, FileUp, Plus, Search, Star, Trash2 } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { backupFileName, buildBackup, readAllVersions, totalVersions, validateBackup, writeBackupVersions, type BackupFile } from "@/lib/backup"
 import type { Design } from "@/lib/design"
 import { download, fileNameFor } from "@/lib/exporter"
 import { clearLibrary, readLibrary, useLibrary, writeLibrary } from "@/lib/library"
+import {
+  cleanTags,
+  foldersOf,
+  purgeTrash,
+  searchDesigns,
+  tagsOf,
+  trashDaysLeft,
+  trashStamp,
+  trashedDesigns,
+} from "@/lib/organize"
 import { useCurrent, useStudio } from "@/lib/store"
 import { ago } from "@/lib/time"
 import { toast } from "@/lib/toast"
@@ -14,7 +24,7 @@ import { getTemplate } from "@/templates/registry"
 import { Thumb } from "../Thumb"
 import { StorageMeter } from "../StorageMeter"
 import { VersionHistory } from "../VersionHistory"
-import { Button, cx, fieldCls, Modal, PanelHeader, Segmented } from "../ui"
+import { Button, Chip, cx, fieldCls, Modal, PanelHeader, Segmented, TextField } from "../ui"
 
 /**
  * The saved library. The list is read when this panel opens, never on page
@@ -28,48 +38,92 @@ export function DesignsPanel() {
   const library = useLibrary()
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<"recent" | "name">("recent")
+  const [filter, setFilter] = useState<{ kind: "all" | "starred" | "folder" | "tag" | "trash"; value?: string }>({
+    kind: "all",
+  })
+  const [now] = useState(() => Date.now())
   const [pendingBackup, setPendingBackup] = useState<BackupFile | null>(null)
   const file = useRef<HTMLInputElement>(null)
   const backupFile = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    void library.load()
+    void (async () => {
+      // Trash older than 30 days is purged for good when the panel opens.
+      const lib = await readLibrary().catch(() => null)
+      if (lib) {
+        const kept = purgeTrash(lib.designs)
+        if (kept.length !== lib.designs.length)
+          await writeLibrary({ designs: kept, currentId: lib.currentId })
+      }
+      await library.load()
+    })()
     // The panel mounts fresh each time its tab opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const designs = library.designs
+  const kept = useMemo(() => designs.filter((d) => d.deletedAt == null), [designs])
+  const trash = useMemo(() => trashedDesigns(designs, now), [designs, now])
+  const folders = useMemo(() => foldersOf(kept), [kept])
+  const tags = useMemo(() => tagsOf(kept), [kept])
   const list = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    const found = designs.filter((d) => !q || d.name.toLowerCase().includes(q) || getTemplate(d.templateId).name.toLowerCase().includes(q))
+    const found = searchDesigns(
+      designs,
+      {
+        query,
+        folder: filter.kind === "folder" ? filter.value : undefined,
+        tag: filter.kind === "tag" ? filter.value : undefined,
+        starredOnly: filter.kind === "starred",
+      },
+      (id) => getTemplate(id).name,
+    )
     return sort === "name" ? [...found].sort((a, b) => a.name.localeCompare(b.name)) : [...found].sort((a, b) => b.updatedAt - a.updatedAt)
-  }, [designs, query, sort])
+  }, [designs, query, sort, filter])
 
-  const del = async (d: Design) => {
+  /** Writes one design back into the library, organisation and trash included. */
+  const writeDesign = async (next: Design) => {
     const lib = await readLibrary().catch(() => null)
     if (!lib) return toast("Couldn't read your saved designs.", { tone: "error" })
-    const index = lib.designs.findIndex((x) => x.id === d.id)
+    await writeLibrary({
+      designs: lib.designs.map((d) => (d.id === next.id ? next : d)),
+      currentId: lib.currentId,
+    })
+    await useLibrary.getState().load()
+  }
+
+  /** Organises the open design: the editor copy and its saved copy move together. */
+  const organise = (patch: Partial<Design>) => {
+    useStudio.getState().update((d) => Object.assign(d, patch))
+    const saved = designs.find((d) => d.id === current.id)
+    if (saved) void writeDesign({ ...saved, ...patch })
+  }
+
+  const del = async (d: Design) => {
+    // Delete is the trash now: kept 30 days, restorable, then purged.
+    await writeDesign({ ...d, deletedAt: trashStamp() })
+    if (d.id === current.id) markUnsaved()
+    toast(`Moved “${d.name}” to the trash`, {
+      action: {
+        label: "Undo",
+        run: () => void writeDesign({ ...d, deletedAt: undefined }),
+      },
+    })
+  }
+
+  const restore = async (d: Design) => {
+    await writeDesign({ ...d, deletedAt: undefined })
+    toast(`Restored “${d.name}”`, { tone: "success" })
+  }
+
+  const deleteForever = async (d: Design) => {
+    const lib = await readLibrary().catch(() => null)
+    if (!lib) return toast("Couldn't read your saved designs.", { tone: "error" })
     await writeLibrary({
       designs: lib.designs.filter((x) => x.id !== d.id),
       currentId: lib.currentId === d.id ? null : lib.currentId,
     })
-    if (d.id === current.id) markUnsaved()
     await useLibrary.getState().load()
-    toast(`Deleted “${d.name}”`, {
-      action: {
-        label: "Undo",
-        run: () => {
-          void (async () => {
-            const back = await readLibrary().catch(() => null)
-            if (!back) return
-            const restored = [...back.designs]
-            restored.splice(Math.min(index, restored.length), 0, d)
-            await writeLibrary({ designs: restored, currentId: back.currentId })
-            await useLibrary.getState().load()
-          })()
-        },
-      },
-    })
+    toast(`Deleted “${d.name}” for good`, { tone: "success" })
   }
 
   const backUpAll = async () => {
@@ -194,9 +248,48 @@ export function DesignsPanel() {
       ) : (
         <>
           <div className="grid gap-2 px-5 pt-4">
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                onClick={() => organise({ starred: current.starred ? undefined : true })}
+                aria-pressed={!!current.starred}
+              >
+                <Star size={14} fill={current.starred ? "currentColor" : "none"} />
+                {current.starred ? "Starred" : "Star this design"}
+              </Button>
+              <span className="text-[12px] text-fg-3">Organise the open design; it travels with it.</span>
+            </div>
+            <OrganiseFields
+              key={`${current.id}:${current.folder ?? ""}:${(current.tags ?? []).join(",")}`}
+              folder={current.folder ?? ""}
+              tags={(current.tags ?? []).join(", ")}
+              onFolder={(folder) => organise({ folder: folder || undefined })}
+              onTags={(tags) => organise({ tags: cleanTags(tags.split(",")) })}
+            />
             <div className="relative">
               <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-3" />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${designs.length} designs`} className={cx(fieldCls, "h-10 pl-9")} />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${kept.length} designs`} className={cx(fieldCls, "h-10 pl-9")} />
+            </div>
+            <div className="flex flex-wrap gap-1.5" aria-label="Library filters">
+              <Chip on={filter.kind === "all"} onClick={() => setFilter({ kind: "all" })}>
+                All designs
+              </Chip>
+              <Chip on={filter.kind === "starred"} onClick={() => setFilter({ kind: "starred" })}>
+                Starred
+              </Chip>
+              {folders.map((f) => (
+                <Chip key={f} on={filter.kind === "folder" && filter.value === f} onClick={() => setFilter({ kind: "folder", value: f })}>
+                  {f}
+                </Chip>
+              ))}
+              {tags.map((t) => (
+                <Chip key={t} on={filter.kind === "tag" && filter.value === t} onClick={() => setFilter({ kind: "tag", value: t })}>
+                  #{t}
+                </Chip>
+              ))}
+              <Chip on={filter.kind === "trash"} onClick={() => setFilter({ kind: "trash" })}>
+                Trash{trash.length ? ` (${trash.length})` : ""}
+              </Chip>
             </div>
             <Segmented
               size="sm"
@@ -211,6 +304,34 @@ export function DesignsPanel() {
 
           {library.status === "loading" ? (
             <p className="px-5 py-6 text-center text-[13px] text-fg-3">Loading saved designs…</p>
+          ) : filter.kind === "trash" ? (
+            <>
+              <p className="px-5 pt-4 text-[12.5px] leading-[1.5] text-fg-3">
+                Deleted designs stay here for 30 days, then they are purged for good.
+              </p>
+              <ul className="grid gap-2 px-5 py-4">
+                {trash.map((d) => (
+                  <li key={d.id} className="flex items-center gap-3 rounded-[16px] border border-hair p-2.5">
+                    <span className="overflow-hidden rounded-[8px]">
+                      <Thumb design={d} width={56} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-[700]">{d.name}</span>
+                      <span className="block text-[11.5px] text-fg-3">
+                        {trashDaysLeft(d, now)} days left · deleted {d.deletedAt ? ago(d.deletedAt) : ""}
+                      </span>
+                    </span>
+                    <Button size="sm" onClick={() => void restore(d)} aria-label={`Restore ${d.name}`}>
+                      Restore
+                    </Button>
+                    <Button size="sm" variant="danger" onClick={() => void deleteForever(d)} aria-label={`Delete ${d.name} forever`}>
+                      Delete forever
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+              {trash.length === 0 && <p className="px-5 pb-6 text-center text-[13px] text-fg-3">The trash is empty.</p>}
+            </>
           ) : (
             <ul className="stagger grid grid-cols-2 gap-3 px-5 py-4">
               {list.map((d, i) => {
@@ -228,14 +349,19 @@ export function DesignsPanel() {
                           <Thumb design={d} width={124} />
                         </span>
                       </span>
-                      <span className="mt-2 block truncate text-[13px] font-[700]">{d.name}</span>
+                      <span className="mt-2 flex items-center gap-1 truncate text-[13px] font-[700]">
+                        {d.starred && <Star size={12} fill="currentColor" className="flex-none" />}
+                        <span className="truncate">{d.name}</span>
+                      </span>
                       <span className="block truncate text-[11.5px] text-fg-3">
                         {getTemplate(d.templateId).name} · {ago(d.updatedAt)}
+                        {d.folder ? ` · ${d.folder}` : ""}
+                        {d.tags?.length ? ` · ${d.tags.map((t) => `#${t}`).join(" ")}` : ""}
                       </span>
                     </button>
                     <button
                       type="button"
-                      title="Delete design"
+                      title="Move to trash"
                       aria-label={`Delete ${d.name}`}
                       onClick={() => void del(d)}
                       className="press absolute right-2 top-2 grid size-8 place-items-center rounded-[11px] bg-card/90 text-fg-2 opacity-0 shadow-[0_2px_8px_rgb(0_0_0/0.15)] backdrop-blur transition-opacity hover:text-red-500 focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100"
@@ -247,9 +373,9 @@ export function DesignsPanel() {
               })}
             </ul>
           )}
-          {library.status === "ready" && list.length === 0 && (
+          {library.status === "ready" && filter.kind !== "trash" && list.length === 0 && (
             <p className="px-5 pb-6 text-center text-[13px] text-fg-3">
-              {designs.length === 0 ? "No saved designs yet. Press Save in the header to save this one." : `No designs match “${query}”.`}
+              {kept.length === 0 ? "No saved designs yet. Press Save in the header to save this one." : `No designs match “${query}”.`}
             </p>
           )}
         </>
@@ -281,6 +407,32 @@ export function DesignsPanel() {
           </div>
         )}
       </Modal>
+    </div>
+  )
+}
+
+/** Folder and tags for the open design, committed on blur. Keyed by the design, so drafts never leak across. */
+function OrganiseFields({
+  folder,
+  tags,
+  onFolder,
+  onTags,
+}: {
+  folder: string
+  tags: string
+  onFolder: (folder: string) => void
+  onTags: (tags: string) => void
+}) {
+  const [folderDraft, setFolderDraft] = useState(folder)
+  const [tagsDraft, setTagsDraft] = useState(tags)
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <div onBlur={() => folderDraft.trim() !== folder && onFolder(folderDraft.trim())}>
+        <TextField label="Folder" value={folderDraft} onChange={setFolderDraft} placeholder="e.g. Clients" />
+      </div>
+      <div onBlur={() => tagsDraft !== tags && onTags(tagsDraft)}>
+        <TextField label="Tags" value={tagsDraft} onChange={setTagsDraft} placeholder="food, sale" />
+      </div>
     </div>
   )
 }

@@ -211,6 +211,14 @@ export type Design = {
   music?: DesignMusic
   /** Magic resize: sizes kept in step with a master size. */
   linked?: LinkedSizes
+  /** Library organisation (Stage 8): the folder it is filed in, if any. */
+  folder?: string
+  /** Library organisation: tags for finding it again. */
+  tags?: string[]
+  /** Library organisation: starred designs filter to the top shelf. */
+  starred?: boolean
+  /** In the trash since this time; purged after 30 days. Absent means kept. */
+  deletedAt?: number
   updatedAt: number
 }
 
@@ -360,6 +368,10 @@ export function normalize(d: Design): Design {
     motion: d.motion && typeof d.motion === "object" ? d.motion : undefined,
     music: d.music && typeof d.music === "object" && d.music.bpm > 0 ? d.music : undefined,
     linked: d.linked && typeof d.linked === "object" && d.linked.sizes && d.linked.variants ? d.linked : undefined,
+    folder: typeof d.folder === "string" && d.folder.trim() ? d.folder : undefined,
+    tags: Array.isArray(d.tags) ? d.tags.filter((t): t is string => typeof t === "string") : undefined,
+    starred: d.starred === true ? true : undefined,
+    deletedAt: typeof d.deletedAt === "number" && d.deletedAt > 0 ? d.deletedAt : undefined,
   }
 }
 
