@@ -224,9 +224,18 @@ export async function renderDesignFile(
   type: "png" | "jpg" | "webp" | "svg" | "pdf",
   width: number,
   quality = 0.92,
+  print?: { bleed?: boolean; marks?: boolean },
 ): Promise<Blob> {
   const { withOffscreen } = await import("@/components/studio/offscreen")
-  const o: ExportOptions = { type, width, quality, filename: fileNameFor(design.name), background: design.style.paper }
+  const o: ExportOptions = {
+    type,
+    width,
+    quality,
+    filename: fileNameFor(design.name),
+    background: design.style.paper,
+    bleed: print?.bleed,
+    marks: print?.marks,
+  }
   return withOffscreen(design, async (node) => {
     if (type === "svg") return buildSvg(node, design, o)
     if (type === "pdf") return buildPdf(node, design, o)

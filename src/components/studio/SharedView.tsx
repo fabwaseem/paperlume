@@ -194,6 +194,42 @@ export function SharedView({ onDone }: { onDone: () => void }) {
     )
   }
 
+  // A printer's download page: print-ready files, no account needed.
+  if (mode === "print") {
+    const grab = async (kind: "pdf" | "png") => {
+      try {
+        const { download, fileNameFor, renderDesignFile } = await import("@/lib/exporter")
+        const blob =
+          kind === "pdf"
+            ? await renderDesignFile(design, "pdf", 2400, 0.95, { bleed: true, marks: true })
+            : await renderDesignFile(design, "png", 2400)
+        download(blob, `${fileNameFor(design.name)}-print.${kind}`)
+      } catch {
+        toast("Couldn't make that file. Try again in a moment.", { tone: "error" })
+      }
+    }
+    return (
+      <main className="min-h-dvh bg-bg">
+        <div className="mx-auto grid max-w-[1080px] justify-items-center gap-5 px-4 py-10">
+          <Wordmark />
+          <h1 className="text-center text-[26px] font-[750] tracking-[-0.02em]">{design.name}</h1>
+          <p className="max-w-[560px] text-center text-[14.5px] leading-[1.6] text-fg-2">
+            {by ? `${by} sent this design for printing. ` : ""}The PDF is print-ready: 3&nbsp;mm bleed and crop
+            marks included, at the design&apos;s exact print size.
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button variant="volt" onClick={() => void grab("pdf")}>
+              Download print PDF
+            </Button>
+            <Button onClick={() => void grab("png")}>Download PNG</Button>
+          </div>
+          <Pages design={design} />
+          <p className="pb-4 text-center text-[12.5px] text-fg-3">Made with Paperlume.</p>
+        </div>
+      </main>
+    )
+  }
+
   const makeCopy = () => {
     useStudio.getState().importDesign(design)
     history.replaceState(null, "", location.pathname + location.search)

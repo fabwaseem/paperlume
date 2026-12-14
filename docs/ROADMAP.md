@@ -170,7 +170,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 | Real-time co-editing with cursors and presence (done 2026-12-14; the demo room co-edits across tabs in this browser, other devices await the user's server relay) | L |
 | Folders, tags, starred items and search across all designs; trash with 30-day restore (done 2026-12-14) | M |
 | Publish a design as a public page with an Open Graph image; a link-in-bio page from a design (done 2026-12-14; the OG card needs the tags hosted beside the image, which the panel hands over, or the user's own server) | M |
-| Print-ready download links for printers; send to Google Drive, Dropbox or OneDrive | M |
+| Print-ready download links for printers; send to Google Drive, Dropbox or OneDrive (done 2026-12-14; cloud sending uses the user's own token per service, kept in the browser) | M |
 
 ---
 

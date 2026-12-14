@@ -21,6 +21,7 @@ import { getSession as cloudSession } from "@/lib/cloud"
 import { pageIndexOf } from "@/lib/pages"
 import { usePresence } from "@/lib/presence"
 import { bioPageLink, ogImage, ogMetaTags, publicPageLink } from "@/lib/publish"
+import { CLOUD_DRIVES, getDriveToken, printerLink, saveDriveToken, sendToDrive, type CloudDriveId } from "@/lib/send"
 import { useCurrent } from "@/lib/store"
 import { ago } from "@/lib/time"
 import { toast } from "@/lib/toast"
@@ -41,6 +42,7 @@ export function SharePanel() {
       <div className="px-5">
         <LinksSection />
         <PublishSection />
+        <SendSection />
         <CommentsSection />
         <CoEditSection />
         <AccountSection />
@@ -349,6 +351,67 @@ function PublishSection() {
           </p>
         </div>
       )}
+    </Section>
+  )
+}
+
+function SendSection() {
+  const design = useCurrent()
+  const [link, setLink] = useState("")
+  const [tokens, setTokens] = useState<Record<CloudDriveId, string>>(() => ({
+    drive: getDriveToken("drive"),
+    dropbox: getDriveToken("dropbox"),
+    onedrive: getDriveToken("onedrive"),
+  }))
+  const [busy, setBusy] = useState<CloudDriveId | null>(null)
+
+  const send = async (id: CloudDriveId, name: string) => {
+    setBusy(id)
+    try {
+      const { fileNameFor, renderDesignFile } = await import("@/lib/exporter")
+      const blob = await renderDesignFile(design, "pdf", 2400, 0.95, { bleed: true, marks: true })
+      const where = await sendToDrive(id, blob, `${fileNameFor(design.name)}-print.pdf`)
+      toast(where, { tone: "success" })
+    } catch (e) {
+      toast(e instanceof Error ? e.message : `Couldn't send to ${name}.`, { tone: "error" })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <Section title="Send it out" icon={<CloudUpload size={15} />}>
+      <p className="text-[12.5px] leading-[1.5] text-fg-3">
+        A printer link opens a download page with the print-ready PDF (bleed and crop marks), no account needed. Or
+        send that PDF straight to your own cloud drive with your own token, kept in this browser only.
+      </p>
+      <Button
+        className="justify-center"
+        onClick={() => {
+          const value = printerLink(design, authorName())
+          setLink(value)
+          void copyText(value, "Printer link")
+        }}
+      >
+        <Link2 size={15} /> Copy printer link
+      </Button>
+      {link && <TextField label="Printer link" value={link} onChange={setLink} />}
+      {CLOUD_DRIVES.map((drive) => (
+        <div key={drive.id} className="grid gap-2">
+          <TextField
+            label={`${drive.name} token`}
+            value={tokens[drive.id]}
+            onChange={(v) => {
+              setTokens((t) => ({ ...t, [drive.id]: v }))
+              saveDriveToken(drive.id, v)
+            }}
+            placeholder={drive.tokenHint}
+          />
+          <Button className="justify-center" disabled={busy !== null} onClick={() => void send(drive.id, drive.name)}>
+            <CloudUpload size={15} /> {busy === drive.id ? "Sending…" : `Send to ${drive.name}`}
+          </Button>
+        </div>
+      ))}
     </Section>
   )
 }

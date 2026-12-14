@@ -3,6 +3,23 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 8, Feature 7: printer links and sending to cloud drives
+
+The Share tab gains Send it out, and with it Stage 8 closes. A printer link opens a download page carrying the design: the print-ready PDF with 3 mm bleed and crop marks at the exact print size, plus a PNG, so a printer needs no account and no attachment has to survive an inbox.
+
+Sending to Google Drive, Dropbox or OneDrive renders that same print PDF and uploads it with the person's own access token for the service, entered in the panel and stored in this browser only, the same pattern as the AI and stock-photo keys. There is no Paperlume account in the middle and no token in the code. Without a token the panel says so plainly and nothing pretends to have sent; a refused token is reported as refused. Real uploads need the user's own tokens, which only he can issue.
+
+- `src/lib/send.ts`: the three drives, token storage, the printer link, and the upload for each service (Drive multipart, Dropbox content upload into a Paperlume folder, OneDrive through Microsoft Graph). `src/lib/exporter.ts`: `renderDesignFile` takes print options (bleed, marks). `src/components/studio/SharedView.tsx`: the `print` download page. `src/components/studio/panels/SharePanel.tsx`: the Send section.
+- `tests/send.spec.ts`: 3 tests. Sending without a token says so instead of pretending; a printer link opens the download page and the print PDF downloads; cloud send asks for a token first and keeps it in this browser.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 3/3, full suite green (400 tests, including the 623 visual baselines, unchanged).
+
+## 2026-12-14 — Stage 8 complete: accounts, sync and sharing (v1.1)
+
+All seven features are in, each verified and pushed on its own. What works today with no server at all: share links (view-only, make a copy, template, embed), comments and the approve flow in this browser, co-editing across tabs, folders/tags/starred/search with the 30-day trash, public and link-in-bio pages, the OG image and its tags, and printer download links. Local-only stays free and fully working; nothing in the stage gates it.
+
+What awaits the user's own server setup, built against the provider interface and tested against the built-in demo: real account sign-in by magic link or passkey, cross-device sync, comment sync between people, and co-editing across devices through the relay. The client side and the exact server contract are in `src/lib/cloud.ts` and `src/lib/presence.ts`; the endpoint is entered in the Share panel and stored locally. Cloud-drive sending likewise awaits his own tokens. Stage 9 is next, not started here.
+
 ## 2026-12-14 — Stage 8, Feature 6: publish a page, an OG image, a link in bio
 
 The Share tab gains Publish. A design can be published as a public page: its own page with the name, the lede, every page of the design, and the links the design carries. Or as a link-in-bio page: the brand photo, name and role, and the design's own links (website, call to action, socials, email, phone, QR destination, de-duplicated) as a column of buttons, the shape link-in-bio services charge for. Both are share-link modes, so the design rides in the address and the pages work from any static hosting with no account.
