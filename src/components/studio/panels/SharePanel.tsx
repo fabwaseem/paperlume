@@ -1,6 +1,6 @@
 "use client"
 
-import { Check, CloudUpload, Code2, Copy, Eye, Fingerprint, LayoutTemplate, Link2, LogOut, Mail, MessageCircle, Pin, RefreshCw, RotateCcw, Trash2, X } from "lucide-react"
+import { Check, CloudUpload, Code2, Copy, Eye, Fingerprint, LayoutTemplate, Link2, LogOut, Mail, MessageCircle, Pin, Users, RefreshCw, RotateCcw, Trash2, X } from "lucide-react"
 import { useEffect, useState } from "react"
 import {
   authorName,
@@ -19,10 +19,11 @@ import { embedCode, LONG_LINK_CHARS, shareLink, templateLink } from "@/lib/share
 import { useComments } from "@/lib/comments"
 import { getSession as cloudSession } from "@/lib/cloud"
 import { pageIndexOf } from "@/lib/pages"
+import { usePresence } from "@/lib/presence"
 import { useCurrent } from "@/lib/store"
 import { ago } from "@/lib/time"
 import { toast } from "@/lib/toast"
-import { Button, PanelHeader, Section, Segmented, TextField } from "../ui"
+import { Button, PanelHeader, Section, Segmented, TextField, Toggle } from "../ui"
 
 /**
  * Share (Stage 8): the optional account and everything that hangs off
@@ -39,6 +40,7 @@ export function SharePanel() {
       <div className="px-5">
         <LinksSection />
         <CommentsSection />
+        <CoEditSection />
         <AccountSection />
       </div>
     </div>
@@ -443,6 +445,59 @@ function CommentsSection() {
           </Button>
         </div>
       </div>
+    </Section>
+  )
+}
+
+function CoEditSection() {
+  const design = useCurrent()
+  const enabled = usePresence((s) => s.enabled)
+  const roomId = usePresence((s) => s.designId)
+  const peers = usePresence((s) => s.peers)
+  const settings = getCloudSettings()
+  const onServer = settings.provider === "server" && !!settings.endpoint && !!cloudSession()
+
+  // The room follows the open design while co-editing is on.
+  useEffect(() => {
+    if (enabled && roomId !== design.id) usePresence.getState().start(design.id)
+  }, [enabled, roomId, design.id])
+
+  return (
+    <Section title="Co-editing" icon={<Users size={15} />} count={peers.length || undefined}>
+      <Toggle
+        label="Co-edit this design"
+        hint={
+          onServer
+            ? "Presence, cursors and edits travel through your server."
+            : "With the demo, open this design in another tab to co-edit. Other devices need your server."
+        }
+        checked={enabled}
+        onChange={(on) => (on ? usePresence.getState().start(design.id) : usePresence.getState().stop())}
+      />
+      {enabled &&
+        (peers.length === 0 ? (
+          <p className="text-[12.5px] text-fg-3">Nobody else here yet. Open the same saved design in another tab{onServer ? " or on another device" : ""} and turn co-editing on there too.</p>
+        ) : (
+          <div className="grid gap-1.5">
+            <p className="text-[12.5px] font-[650]">
+              {peers.length} other {peers.length === 1 ? "person" : "people"} also here
+            </p>
+            <ul className="flex flex-wrap gap-1.5">
+              {peers.map((p) => (
+                <li
+                  key={p.id}
+                  className="flex items-center gap-1.5 rounded-full bg-card-2 px-2.5 py-1 text-[12px] font-[650]"
+                >
+                  <span className="size-2 rounded-full" style={{ background: p.color }} />
+                  {p.name}
+                </li>
+              ))}
+            </ul>
+            <p className="text-[12px] leading-[1.45] text-fg-3">
+              Edits land in both places as you make them, newest version wins. Save still decides what is kept.
+            </p>
+          </div>
+        ))}
     </Section>
   )
 }

@@ -77,6 +77,8 @@ const SharePanel = dynamic(() => import("./panels/SharePanel").then((m) => m.Sha
 const SharedView = dynamic(() => import("./SharedView").then((m) => m.SharedView), { ssr: false })
 /** Comment pins load with the Share tab; they are chrome, never part of the design. */
 const CommentPins = dynamic(() => import("./CommentPins").then((m) => m.CommentPins), { ssr: false })
+/** Collaborator cursors load with the Share tab too. */
+const PresenceCursors = dynamic(() => import("./PresenceCursors").then((m) => m.PresenceCursors), { ssr: false })
 import { AssetsPanel } from "./panels/AssetsPanel"
 import { BrandPanel } from "./panels/BrandPanel"
 import { DesignsPanel } from "./panels/DesignsPanel"
@@ -614,6 +616,7 @@ function Workspace() {
       </Modal>
 
       {tab === "share" && <CommentPins onPick={() => setTab("share")} />}
+      {tab === "share" && <PresenceCursors />}
       <ExportDialog open={exporting} design={design} canvas={canvas} onClose={() => setExporting(false)} />
       <Toaster />
     </div>

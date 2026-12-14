@@ -50,6 +50,8 @@ type Studio = {
   save: () => Promise<boolean>
   /** Forgets the open design's saved copy, for when it was deleted from the library while open. */
   markUnsaved: () => void
+  /** Applies a co-editor's newer version of the open design (Stage 8). Not an undo step of your own. */
+  applyRemote: (d: Design) => void
 }
 
 const initial = createDesign("editorial", "My first flyer")
@@ -211,6 +213,11 @@ export const useStudio = create<Studio>()((set, get) => ({
   },
 
   markUnsaved: () => set({ savedRev: null }),
+
+  applyRemote: (d) => {
+    if (d.id !== get().design.id) return
+    set({ design: normalize(d), rev: get().rev + 1 })
+  },
 }))
 
 export const useCurrent = () => useStudio((s) => s.design)

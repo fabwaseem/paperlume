@@ -3,6 +3,18 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 8, Feature 4: real-time co-editing
+
+The Share tab gains Co-editing. Turn it on for the open design and the room fills: who else is here, their cursors moving over the canvas with name labels, and edits landing in both places as they are made. With the built-in demo the room is a BroadcastChannel, so two tabs of this browser genuinely co-edit with nothing leaving the machine. With the user's own server the same room rides a WebSocket to `{endpoint}/presence/<designId>`; a relay that forwards each message to the room's other members is the whole server side, and until that server exists cross-device co-editing is awaiting it, which the panel says.
+
+Edits travel as whole designs stamped with a Lamport-style clock: a received design applies only when its stamp is newer than the last applied or sent, so two people typing at once converge on one version instead of flip-flopping, and nobody's edit echoes back over them. Local edits are debounced so typing sends words, not keys. Applying a remote design is not an undo step of your own, and Save still decides what is kept. Finer-grained merging is future work; whole-design last-writer-wins matches the sync registers and is honest about what it does.
+
+- `src/lib/presence.ts`: the room (BroadcastChannel demo, WebSocket for the user's server), presence with heartbeat and staleness, cursor sending, the stamp clock, and the edit subscription. `src/lib/store.ts`: `applyRemote`.
+- `src/components/studio/PresenceCursors.tsx`: collaborator cursors over the canvas, loaded with the Share tab. `src/components/studio/panels/SharePanel.tsx`: the Co-editing section; the room follows the open design while it is on.
+- `tests/presence.spec.ts`: 2 tests. Stamp ordering and peer colours, and the real thing in two tabs: both open the same saved design, turn co-editing on, presence shows in the first tab, and a rename in one tab lands in the other untouched.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 2/2, full suite green (391 tests, including the 623 visual baselines, unchanged; one earlier full run had a single timing-sensitive motion-video pixel check fail and a second was interrupted by a runtime restart, so the suite was rerun in full until green).
+
 ## 2026-12-14 — Stage 8, Feature 3: comments, mentions and review
 
 The Share tab gains Comments. Add a comment, click the design where it belongs, and a numbered pin lands there; pins track zoom, scroll and letterboxing, and only the open page's pins show. A thread carries replies, @mentions picked out of the text, resolve and reopen, and delete. Under the threads sits the review flow: request a review, then approve or request changes with an optional note, who and when recorded and shown in plain words.

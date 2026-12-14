@@ -167,7 +167,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 | Optional account (passkey or magic link); designs sync with a local-first engine (CRDT, e.g. Yjs or Automerge) (done 2026-12-14; provider interface with a built-in demo and the client for the user's own server — real sign-in and cross-device sync await that server, see the progress log) | XL |
 | Share a view-only link, a link to a template ("make a copy"), an embed code for websites (done 2026-12-14; the design rides in the link itself, so links work with no server) | M |
 | Comments and @mentions on the canvas, a simple approve or request-changes flow (done 2026-12-14; threads sync through the account when signed in, local otherwise) | L |
-| Real-time co-editing with cursors and presence | L |
+| Real-time co-editing with cursors and presence (done 2026-12-14; the demo room co-edits across tabs in this browser, other devices await the user's server relay) | L |
 | Folders, tags, starred items and search across all designs; trash with 30-day restore | M |
 | Publish a design as a public page with an Open Graph image; a link-in-bio page from a design | M |
 | Print-ready download links for printers; send to Google Drive, Dropbox or OneDrive | M |
