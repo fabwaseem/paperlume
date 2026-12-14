@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 7, Feature 3: export MP4, WebM, GIF, APNG and animated WebP
+
+The Motion panel gains an Export section: pick a format, a size and a frame rate, and the whole story is composited frame by frame and encoded in the browser — nothing leaves the machine. MP4 (H.264) and WebM (VP9) go through WebCodecs with a muxer, picking the best profile the browser supports; where WebCodecs is missing they fall back to recording the canvas in real time, and the result line says which happened. GIF, APNG and animated WebP are assembled from still frames without re-encoding: the GIF encoder is hand-written (median-cut palette, dithering, LZW), APNG re-wraps the canvas's PNGs with control chunks, and animated WebP re-wraps its still WebPs. GIFs are capped at 720px and 15 fps so files stay sendable. The encoder code loads only when an export starts, so the first-load budget holds.
+
+- `src/lib/motion-export.ts`: `exportMotion` — frame loop over the story scene, WebCodecs video/audio encoding (sound lands with Feature 4; AAC where the browser has it, Opus otherwise, noted in the result), MediaRecorder fallback, still-frame paths.
+- `src/lib/gif.ts`, `src/lib/apng.ts`, `src/lib/webp-anim.ts`: the three assemblers. New dependencies `mp4-muxer` and `webm-muxer` (pure JavaScript, lazy-loaded).
+- `src/components/studio/panels/MotionPanel.tsx`: the Export section with progress and a result line (size, length, time taken, any fallback note).
+- `tests/motion-export.spec.ts`: 5 tests. The GIF encoder verified by decoding its output back to pixels; APNG and WebP chunk structure and sequence numbers; a seeded story exported through the real panel in all four still/video formats with magic bytes, frame counts and MP4 duration checked; and the stage bar timed.
+
+Verification: type check clean, lint clean, production build clean, targeted specs green, full suite green (370 tests, including the 623 visual baselines, unchanged). The stage bar — a 15-second animated story as MP4 in under 30 seconds on a mid-range laptop — measured here at 5.4 seconds for 720 × 1280 at 30 fps on this development VM, which is weaker than a mid-range laptop; the laptop itself was not tested. The seeded story is simple (one fading element per page); heavier designs composite more bitmaps but the encode dominates.
+
 ## 2026-12-14 — Stage 7, Feature 2: a timeline for multi-page stories
 
 The Motion panel gains a Timeline: every page with how long it stays and how it arrives from the one before — cut, fade, slide, slide up or wipe, with the transition's own timing. A duration left alone follows the page's animation (long enough for everything to enter and rest); setting one pins it, and a reset returns it to automatic. The preview now plays the whole story in order, with a segment bar per page that fills as it plays and seeks when tapped, and the current page named in the header. Inside a transition the outgoing page keeps its own clock while the incoming page starts its own, so elements can already be entering as the page arrives.

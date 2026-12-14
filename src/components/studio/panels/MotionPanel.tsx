@@ -1,9 +1,11 @@
 "use client"
 
-import { Play, RotateCcw, Sparkles, Trash2 } from "lucide-react"
+import { Download, Play, RotateCcw, Sparkles, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { kindOfKey, pathLabel, useEditor } from "@/lib/editor"
 import { elementName, findElement, updateElement, type CanvasElement } from "@/lib/elements"
+import { download, fileNameFor } from "@/lib/exporter"
+import { formatOf } from "@/lib/formats"
 import {
   DEFAULT_TRANSITION,
   DEFAULT_TRANSITION_DURATION,
@@ -17,6 +19,7 @@ import {
   type EnterPreset,
   type TransitionKind,
 } from "@/lib/motion"
+import { GIF_MAX_FPS, GIF_MAX_WIDTH, MOTION_FORMATS, type MotionFormat } from "@/lib/motion-export"
 import { pageDuration } from "@/lib/motion-scene"
 import { allPages, goToPage, pageCount, pageDesign, pageIndexOf, pageMotionOf, setPageMotion } from "@/lib/pages"
 import { useCurrent, useStudio } from "@/lib/store"
@@ -251,6 +254,8 @@ export function MotionPanel() {
 
         <TimelineSection />
 
+        <ExportSection />
+
         <div className="grid gap-2 pb-6 pt-4">
           <Button variant="primary" onClick={() => setPreviewOpen(true)}>
             <Play size={15} /> Play preview
@@ -359,6 +364,99 @@ function TimelineSection() {
 }
 
 const round2 = (v: number) => Math.round(v * 100) / 100
+
+const EXPORT_WIDTHS = [540, 720, 1080]
+
+/**
+ * Export the story as a moving file, encoded in the browser: MP4 and
+ * WebM through WebCodecs, GIF/APNG/animated WebP from still frames.
+ * The encoder code loads only when an export starts.
+ */
+function ExportSection() {
+  const design = useCurrent()
+  const [format, setFormat] = useState<MotionFormat>("mp4")
+  const [width, setWidth] = useState(720)
+  const [fps, setFps] = useState(30)
+  const [quality, setQuality] = useState(0.7)
+  const [busy, setBusy] = useState(false)
+  const [progress, setProgress] = useState(0)
+  const [result, setResult] = useState<string | null>(null)
+
+  const shape = formatOf(design)
+  const outWidth = format === "gif" ? Math.min(width, GIF_MAX_WIDTH) : width
+  const outHeight = Math.round((outWidth * shape.h) / shape.w / 2) * 2
+  const pages = allPages(design)
+  const total = pages.reduce((sum, _, i) => sum + pageDuration(pageDesign(design, i)), 0)
+  const picked = MOTION_FORMATS.find((f) => f.id === format)!
+
+  const run = async () => {
+    setBusy(true)
+    setProgress(0)
+    setResult(null)
+    try {
+      const { exportMotion } = await import("@/lib/motion-export")
+      const out = await exportMotion(design, { format, width, fps, quality, onProgress: setProgress })
+      download(out.blob, `${fileNameFor(design.name)}.${out.ext}`)
+      const size = out.blob.size > 1024 * 1024 ? `${(out.blob.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(out.blob.size / 1024))} KB`
+      setResult(
+        `${out.ext.toUpperCase()} saved — ${size}, ${secondsLabel(total)} long, made in ${out.seconds.toFixed(1)}s.${out.note ? ` ${out.note}` : ""}`,
+      )
+    } catch (e) {
+      setResult(e instanceof Error ? e.message : "The export could not be made.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Section title="Export">
+      <p className="-mt-1 text-[12.5px] leading-[1.45] text-fg-3">
+        The whole story as a moving file, made here in the browser. {picked.hint}.
+      </p>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Motion export format">
+        {MOTION_FORMATS.map((f) => (
+          <Chip key={f.id} on={format === f.id} title={f.hint} onClick={() => setFormat(f.id)}>
+            {f.label}
+          </Chip>
+        ))}
+      </div>
+      <Select
+        label="Size"
+        value={String(width)}
+        options={EXPORT_WIDTHS.map((w) => ({
+          value: String(w),
+          label: `${format === "gif" ? Math.min(w, GIF_MAX_WIDTH) : w} × ${Math.round(((format === "gif" ? Math.min(w, GIF_MAX_WIDTH) : w) * shape.h) / shape.w / 2) * 2}`,
+          hint: w === 540 ? "Lightest" : w === 720 ? "Good for stories" : "Sharpest",
+        }))}
+        onChange={(v: string) => setWidth(Number(v))}
+      />
+      <Segmented
+        label="Frames"
+        size="sm"
+        value={String(fps)}
+        options={[
+          { value: "24", label: "24 fps" },
+          { value: "30", label: "30 fps" },
+        ]}
+        onChange={(v: string) => setFps(Number(v))}
+      />
+      {format === "gif" && (
+        <p className="text-[12px] leading-[1.45] text-fg-3">GIFs are capped at {GIF_MAX_WIDTH}px wide and {GIF_MAX_FPS} fps so the file stays sendable.</p>
+      )}
+      {format !== "apng" && format !== "gif" && (
+        <Slider label="Quality" value={quality} min={0.2} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} defaultValue={0.7} onChange={setQuality} />
+      )}
+      <Button variant="primary" onClick={run} disabled={busy}>
+        <Download size={15} /> {busy ? `Making ${picked.label}… ${Math.round(progress * 100)}%` : `Export ${picked.label} · ${outWidth} × ${outHeight}`}
+      </Button>
+      {result && (
+        <p className="text-[12px] leading-[1.45] text-fg-3" role="status">
+          {result}
+        </p>
+      )}
+    </Section>
+  )
+}
 
 /** Patches timing fields on every picked key that is animated. */
 function patchKeys(keys: string[], patch: Partial<ElementAnimation>, coalesce?: string) {
