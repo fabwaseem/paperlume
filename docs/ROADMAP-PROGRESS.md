@@ -3,6 +3,15 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 9, Feature 2: platform previews
+
+The Publish tab gains Platform previews: the open design as each of the seven platforms will show it, before anything is posted. Feed shows the platform's chrome, the centre crop it applies, and the caption folded where that platform folds it, with a plain warning when the crop would cut a lot of the design away. Grid shows the design landing first in a profile grid where the platform has one. Story shows the full-screen frame with its interface overlay, progress bar, profile row and reply box, and dashed safe-zone guides so no word hides under the chrome. The panel says the previews are close to today's apps, not a promise, since platforms change their interfaces.
+
+- `src/lib/previews.ts`: per-platform feed aspects, caption fold points, story and grid availability, story safe zones, crop maths and warnings. `src/components/studio/panels/publish/PreviewsSection.tsx`: the feed, grid and story renderings from the cached thumbnail. `src/components/studio/panels/PublishPanel.tsx`: the section joins the tab.
+- `tests/previews.spec.ts`: 4 tests. Preview shapes per platform, caption folding, crop maths and warnings, and through the real panel: feed, grid and story for Instagram, then LinkedIn offering the feed only.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 4/4, full suite green (410 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-14 — Stage 9, Feature 1: schedule and post, with a content calendar
 
 A new Publish tab opens the stage. The open design's caption is drafted from its own words, the seven platforms are one tap each, and the best posting times for the picked platforms sit beside the date field, one tap to use. Scheduling puts the post on a content calendar grouped by day; the queue lives in IndexedDB, so it survives reloads. Caption limits are named before a post is refused anywhere: a caption over X's 280 characters says so in the panel.

@@ -21,6 +21,7 @@ import {
 import { useCurrent } from "@/lib/store"
 import { toast } from "@/lib/toast"
 import { Button, Chip, PanelHeader, Section, TextField } from "../ui"
+import { PreviewsSection } from "./publish/PreviewsSection"
 
 /**
  * Publish (Stage 9): scheduling, platform previews, print ordering,
@@ -38,6 +39,7 @@ export function PublishPanel() {
       />
       <div className="px-5">
         <ScheduleSection />
+        <PreviewsSection />
         <CalendarSection />
         <TokensSection />
       </div>

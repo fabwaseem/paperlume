@@ -180,7 +180,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 
 **Publish**
 - Schedule and post to Instagram, Facebook, LinkedIn, X, Pinterest, TikTok and Threads, with a content calendar and the best posting times (done 2026-12-14; the queue and calendar run in the browser, real posting uses the person's own platform tokens, hosted scheduling awaits a server)
-- Platform previews (feed, grid, story with its interface overlay) before posting.
+- Platform previews (feed, grid, story with its interface overlay) before posting (done 2026-12-14)
 
 **Print**
 - Order prints in the app (flyers, cards, posters, stickers) through a print-on-demand partner API, with a preflight check and a price quote.

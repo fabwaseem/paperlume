@@ -101,7 +101,7 @@ test("schedule a post, see it on the calendar, and post now with the demo", asyn
   const panel = page.locator("aside")
 
   await expect(panel.getByLabel("Caption")).toBeVisible()
-  await panel.getByRole("button", { name: "X", exact: true }).click()
+  await panel.getByRole("group", { name: "Platforms" }).getByRole("button", { name: "X", exact: true }).click()
   await expect(panel.getByText("Best times")).toBeVisible()
   await panel.getByRole("button", { name: "Schedule", exact: true }).click()
   await expect(panel.getByText("Content calendar")).toBeVisible()
