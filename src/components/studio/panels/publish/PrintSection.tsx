@@ -15,6 +15,7 @@ import {
   type PrintProductId,
 } from "@/lib/print-order"
 import { printerLink } from "@/lib/send"
+import { useT } from "@/lib/i18n"
 import { useCurrent } from "@/lib/store"
 import { toast } from "@/lib/toast"
 import { Button, Chip, Section, Segmented, Select, TextField } from "../../ui"
@@ -26,6 +27,7 @@ import { Button, Chip, Section, Segmented, Select, TextField } from "../../ui"
  * person's own print-on-demand account.
  */
 export function PrintSection() {
+  const t = useT()
   const design = useCurrent()
   const orders = usePrintOrders((s) => s.orders)
   const [productId, setProductId] = useState<PrintProductId>("flyer")
@@ -83,7 +85,7 @@ export function PrintSection() {
   }
 
   return (
-    <Section title="Order prints" icon={<Printer size={15} />}>
+    <Section title={t("publish.print")} icon={<Printer size={15} />}>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Print product">
         {PRINT_PRODUCTS.map((p) => (
           <Chip key={p.id} on={productId === p.id} onClick={() => pickProduct(p.id)}>

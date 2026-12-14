@@ -13,6 +13,7 @@ import {
   type TeamRole,
 } from "@/lib/plans"
 import { toast } from "@/lib/toast"
+import { useT } from "@/lib/i18n"
 import { Button, Section, Segmented, TextField } from "../../ui"
 
 /**
@@ -21,12 +22,13 @@ import { Button, Section, Segmented, TextField } from "../../ui"
  * connected, so choosing a plan previews it in this browser.
  */
 export function PlansSection() {
+  const t = useT()
   const plan = usePlan((s) => s.plan)
   const preview = usePlan((s) => s.preview)
   const credits = usePlan((s) => s.credits)
 
   return (
-    <Section title="Plans" icon={<CreditCard size={15} />}>
+    <Section title={t("publish.plans")} icon={<CreditCard size={15} />}>
       <p className="text-[12.5px] leading-[1.5] text-fg-2">
         Everything that runs in your browser is free, unlimited and without a watermark, on every plan. Pro and Teams
         only add hosted things.

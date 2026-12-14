@@ -42,6 +42,7 @@ import { useBrands } from "@/lib/brands"
 import { useMyTemplates } from "@/lib/my-templates"
 import { onIdle } from "@/lib/idle"
 import { useInstall, useOnline, useServiceWorker } from "@/lib/pwa"
+import { LANGUAGES, useLang, useT, type LangId, type StringKey } from "@/lib/i18n"
 import { useCurrent, useSaveState, useStudio } from "@/lib/store"
 import { useTabs } from "@/lib/tabs"
 import { toast } from "@/lib/toast"
@@ -119,6 +120,13 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"]
 
+const TAB_KEYS: Record<TabId, StringKey> = {
+  templates: "tab.templates", text: "tab.content", photo: "tab.photo", assets: "tab.assets",
+  style: "tab.style", size: "tab.size", designs: "tab.designs", layers: "tab.layers",
+  add: "tab.add", brand: "tab.brand", ai: "tab.ai", bulk: "tab.bulk",
+  motion: "tab.motion", share: "tab.share", publish: "tab.publish",
+}
+
 function useIsPhone() {
   const [phone, setPhone] = useState(false)
   useEffect(() => {
@@ -148,6 +156,8 @@ export function Studio() {
     // load, but the first client render still has to wait for mount: the
     // default design's id and timestamp differ from the server's.
     queueMicrotask(() => setHydrated(true))
+    // The chosen language, applied to the page itself (direction too).
+    useLang.getState().setLang(useLang.getState().lang)
     // The fonts the templates need, loaded on idle so the first visit
     // leaves them in the service worker cache for offline use.
     onIdle(() => warmFonts(TEMPLATES.flatMap((t) => [t.style.headingFont, t.style.bodyFont])))
@@ -283,6 +293,7 @@ const SHORTCUTS = [
 
 /** The header's save control: the state, and the button that saves. Nothing saves on its own. */
 function SaveControl() {
+  const t = useT()
   const state = useSaveState()
   const saveError = useStudio((s) => s.saveError)
   const save = () => {
@@ -313,13 +324,16 @@ function SaveControl() {
         {state === "saved" ? "Saved" : state === "dirty" ? "Unsaved changes" : "Not saved yet"}
       </span>
       <Button variant="soft" onClick={save} disabled={state === "saved"} title="Save (Ctrl+S)" className="max-md:size-10 max-md:px-0">
-        <Save size={15} /> <span className="max-md:hidden">Save</span>
+        <Save size={15} /> <span className="max-md:hidden">{t("save")}</span>
       </Button>
     </span>
   )
 }
 
 function Workspace() {
+  const tr = useT()
+  const lang = useLang((s) => s.lang)
+  const setLang = useLang((s) => s.setLang)
   const design = useCurrent()
   const { undo, redo } = useStudio.getState()
   const canUndo = useStudio((s) => s.history.past.length > 0)
@@ -475,13 +489,25 @@ function Workspace() {
         <div className="flex flex-none items-center justify-end gap-1.5 md:gap-2">
           {!online && (
             <span className="hidden items-center gap-1.5 rounded-full bg-card-2 px-2.5 py-1 text-[12px] font-[650] text-fg-2 lg:flex" title="Everything still works offline">
-              <WifiOff size={13} /> Offline
+              <WifiOff size={13} /> {tr("offline")}
             </span>
           )}
+          <select
+            aria-label={tr("language")}
+            value={lang}
+            onChange={(e) => setLang(e.target.value as LangId)}
+            className="h-9 max-w-[104px] rounded-[12px] border border-hair bg-card px-2 text-[12.5px] font-[650] text-fg-2 outline-none max-md:hidden"
+          >
+            {LANGUAGES.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
           <SaveControl />
           <MoreMenu onShortcuts={() => setShortcuts(true)} />
           <Button variant="volt" onClick={openExport} title="Export (Ctrl+E)" className="max-md:size-10 max-md:px-0">
-            <Upload size={15} /> <span className="max-md:hidden">Export</span>
+            <Upload size={15} /> <span className="max-md:hidden">{tr("export")}</span>
           </Button>
         </div>
       </div>
@@ -528,7 +554,7 @@ function Workspace() {
                 )}
               >
                 <t.icon size={19} strokeWidth={1.9} className={cx("transition-transform duration-300 ease-spring", on ? "scale-110 text-volt" : "group-hover:scale-110")} />
-                {t.label}
+                {tr(TAB_KEYS[t.id])}
               </button>
             )
           })}

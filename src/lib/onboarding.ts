@@ -9,6 +9,7 @@
  */
 
 import { createDesign, type Design } from "./design"
+import { LOCALISED_SAMPLE, type LangId } from "./i18n"
 
 export type OnboardingChoice = {
   id: string
@@ -36,10 +37,14 @@ export const choiceOf = (id: string): OnboardingChoice =>
  * filled in: the brand name, and the design named after them, so the
  * first thing they see is already theirs.
  */
-export function startDesign(choiceId: string, name: string): Design {
+export function startDesign(choiceId: string, name: string, lang: LangId = "en"): Design {
   const choice = choiceOf(choiceId)
   const clean = name.trim()
   const design = createDesign(choice.templateId, clean ? `${clean} — ${choice.label.replace(/^An? /, "").toLowerCase()}` : undefined)
+  const local = LOCALISED_SAMPLE[lang]
+  if (local?.headline) design.content.headline = { ...design.content.headline, ...local.headline }
+  if (local?.lede) design.content.lede = local.lede
+  if (local?.cta) design.content.cta = { ...design.content.cta, ...local.cta }
   if (clean) {
     design.content.brand.name = clean
     // Where the template greets by name, greet with theirs.

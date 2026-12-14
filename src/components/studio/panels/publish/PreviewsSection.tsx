@@ -3,6 +3,7 @@
 import { Eye, Heart, MessageCircle, MoreHorizontal, Send } from "lucide-react"
 import { useState } from "react"
 import type { Design } from "@/lib/design"
+import { useT } from "@/lib/i18n"
 import { formatOf } from "@/lib/formats"
 import { cropWarning, foldedCaption, PREVIEWS, STORY_SAFE, type PreviewKind } from "@/lib/previews"
 import { captionFor, PLATFORMS, platformOf, type PlatformId } from "@/lib/schedule"
@@ -16,6 +17,7 @@ import { Chip, Section, Segmented } from "../../ui"
  * before posting rather than after.
  */
 export function PreviewsSection() {
+  const t = useT()
   const design = useCurrent()
   const [platform, setPlatform] = useState<PlatformId>("instagram")
   const [kind, setKind] = useState<PreviewKind>("feed")
@@ -30,7 +32,7 @@ export function PreviewsSection() {
   const warning = shown === "feed" ? cropWarning(f.w / f.h, platform) : null
 
   return (
-    <Section title="Platform previews" icon={<Eye size={15} />}>
+    <Section title={t("publish.previews")} icon={<Eye size={15} />}>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Preview platform">
         {PLATFORMS.map((p) => (
           <Chip key={p.id} on={platform === p.id} onClick={() => setPlatform(p.id)}>

@@ -3,6 +3,7 @@
 import { Store } from "lucide-react"
 import { useEffect, useState } from "react"
 import { createDesign } from "@/lib/design"
+import { useT } from "@/lib/i18n"
 import {
   listingProblems,
   PACKS,
@@ -21,6 +22,7 @@ import { Button, Section, TextField } from "../../ui"
  * a server and payments are connected; free templates never move.
  */
 export function MarketplaceSection() {
+  const t = useT()
   const design = useCurrent()
   const owned = useMarketplace((s) => s.owned)
   const listings = useMarketplace((s) => s.listings)
@@ -36,7 +38,7 @@ export function MarketplaceSection() {
   const earned = sales.reduce((sum, s) => sum + s.designerEarns, 0)
 
   return (
-    <Section title="Template marketplace" icon={<Store size={15} />}>
+    <Section title={t("publish.marketplace")} icon={<Store size={15} />}>
       <p className="text-[12.5px] leading-[1.5] text-fg-2">
         Premium packs from designers. The designer keeps 70% of every sale. Buying here is a local demo until payments
         and a server are connected; the pack joins your picker either way, and every free template stays free.

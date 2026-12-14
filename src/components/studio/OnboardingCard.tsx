@@ -9,6 +9,7 @@ import {
   rememberedName,
   startDesign,
 } from "@/lib/onboarding"
+import { useLang, useT } from "@/lib/i18n"
 import { useStudio } from "@/lib/store"
 import { toast } from "@/lib/toast"
 import { Button, Chip, TextField } from "./ui"
@@ -19,6 +20,8 @@ import { Button, Chip, TextField } from "./ui"
  * it back. It never blocks the editor.
  */
 export function OnboardingCard() {
+  const t = useT()
+  const lang = useLang((s) => s.lang)
   const [open, setOpen] = useState(() => !onboardingDone())
   const [choice, setChoice] = useState("flyer")
   const [name, setName] = useState(() => rememberedName())
@@ -27,14 +30,14 @@ export function OnboardingCard() {
     return (
       <div className="px-5 pb-1">
         <Button size="sm" variant="ghost" onClick={() => setOpen(true)} className="px-0">
-          <Sparkles size={13} /> Help me start something
+          <Sparkles size={13} /> {t("welcome.help")}
         </Button>
       </div>
     )
   }
 
   const start = () => {
-    const design = startDesign(choice, name)
+    const design = startDesign(choice, name, lang)
     useStudio.getState().importDesign(design)
     markOnboardingDone(name)
     setOpen(false)
@@ -58,7 +61,7 @@ export function OnboardingCard() {
           <X size={14} />
         </button>
         <div>
-          <p className="text-[15.5px] font-[800] tracking-[-0.01em]">What are you making?</p>
+          <p className="text-[15.5px] font-[800] tracking-[-0.01em]">{t("welcome.title")}</p>
           <p className="mt-0.5 text-[12.5px] leading-[1.45] text-fg-3">
             Pick one and we will open the right template with your name already in it. Everything is free and stays in
             your browser.
@@ -71,9 +74,9 @@ export function OnboardingCard() {
             </Chip>
           ))}
         </div>
-        <TextField label="Business or brand" value={name} onChange={setName} placeholder="e.g. Sunrise Bakery" />
+        <TextField label={t("welcome.name")} value={name} onChange={setName} placeholder="e.g. Sunrise Bakery" />
         <Button variant="primary" onClick={start}>
-          <Sparkles size={15} /> Start designing
+          <Sparkles size={15} /> {t("welcome.start")}
         </Button>
       </div>
     </div>

@@ -3,6 +3,7 @@
 import { Download, Shirt } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { download, fileNameFor } from "@/lib/exporter"
+import { useT } from "@/lib/i18n"
 import { MOCKUPS, mockupOf, renderMockup, type MockupId } from "@/lib/mockups"
 import { useCurrent } from "@/lib/store"
 import { toast } from "@/lib/toast"
@@ -13,6 +14,7 @@ import { Button, Chip, Section } from "../../ui"
  * phone, previewed live and exported as a PNG for shop listings.
  */
 export function MockupsSection() {
+  const t = useT()
   const design = useCurrent()
   const [mockupId, setMockupId] = useState<MockupId>("tshirt")
   const [colourId, setColourId] = useState(mockupOf("tshirt").colours[0].id)
@@ -58,7 +60,7 @@ export function MockupsSection() {
   }
 
   return (
-    <Section title="Product mockups" icon={<Shirt size={15} />}>
+    <Section title={t("publish.mockups")} icon={<Shirt size={15} />}>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Mockup product">
         {MOCKUPS.map((m) => (
           <Chip key={m.id} on={mockupId === m.id} onClick={() => pick(m.id)}>

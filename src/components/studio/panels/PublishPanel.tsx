@@ -3,6 +3,7 @@
 import { CalendarClock, CalendarDays, KeyRound, Send, Trash2 } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { publicPageLink } from "@/lib/publish"
+import { useT } from "@/lib/i18n"
 import {
   bestSlotsOn,
   captionFor,
@@ -63,6 +64,7 @@ const toLocalInput = (d: Date) => {
 }
 
 function ScheduleSection() {
+  const t = useT()
   const design = useCurrent()
   const posts = useQueue((s) => s.posts)
   const [caption, setCaption] = useState(() => captionFor(design))
@@ -123,7 +125,7 @@ function ScheduleSection() {
   }
 
   return (
-    <Section title="Schedule a post" icon={<CalendarClock size={15} />}>
+    <Section title={t("publish.schedule")} icon={<CalendarClock size={15} />}>
       <TextField label="Caption" value={caption} onChange={setCaption} multiline placeholder="What the post says" />
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Platforms">
         {PLATFORMS.map((p) => (
@@ -194,10 +196,11 @@ function BestTimes({ picked, onPick }: { picked: PlatformId[]; onPick: (d: Date)
 }
 
 function CalendarSection() {
+  const t = useT()
   const posts = useQueue((s) => s.posts)
   const days = useMemo(() => groupByDay(posts), [posts])
   return (
-    <Section title="Content calendar" icon={<CalendarDays size={15} />} count={posts.length}>
+    <Section title={t("publish.calendar")} icon={<CalendarDays size={15} />} count={posts.length}>
       {days.length === 0 ? (
         <p className="text-[13px] leading-[1.5] text-fg-3">Nothing scheduled yet. Queue a post above and it lands here by day.</p>
       ) : (

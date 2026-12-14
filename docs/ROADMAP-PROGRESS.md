@@ -3,6 +3,25 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-15 — Stage 9 complete: Publishing and a business (v1.2)
+
+All four groups are in. Publish: scheduling and posting to seven platforms with best times, a content calendar and platform previews. Print: in-app print ordering with preflight and quotes, and product mockups for shops. Business model: Free is everything local, unlimited, no watermark, held by a test; Pro and Teams add only hosted things; a template marketplace pays designers 70%. Growth: onboarding that fills in your name, an opt-in "Made with Paperlume" credit with referral credits, a public gallery with a page per use case, and eleven languages with localised starter words.
+
+What awaits the user's own accounts, marked in the UI wherever it applies: real posting needs platform developer apps and tokens, real print orders need a print-on-demand partner account, and real Pro, Teams and marketplace money needs a server and a payment provider. Everything else works fully in the browser today, and nothing that was free was taken away or gated.
+
+Verification: type check clean, lint clean, production build clean, full suite green (438 tests, including the 623 visual baselines, unchanged).
+
+## 2026-12-15 — Stage 9, Feature 10: eleven languages
+
+The studio speaks eleven languages: English, Spanish, French, German, Portuguese, Italian, Dutch, Arabic, Urdu, Hindi and Japanese. A language picker in the header re-labels the rail, Save and Export, the Publish panel's sections and the welcome card, and the choice is remembered. Arabic and Urdu flip the page right-to-left. Every language carries every string, held by a test, so a missing translation fails loudly instead of blanking a label.
+
+Starter words localise too: beginning from the welcome card in Spanish, Urdu or any of the eleven fills the headline, lede and call to action in that language, with the person's name in place. A design's own words are never translated behind their back; the Stage 5 translate tool does that on request. Deeper panel copy still falls back to English until each string is translated, which the dictionary structure now makes a matter of adding lines.
+
+- `src/lib/i18n.ts`: the languages, dictionaries, direction, localised starter words and the language store. `src/components/studio/Studio.tsx`: the picker, translated rail and header, language applied on load. Publish sections and the welcome card read their titles from the dictionary; `src/lib/onboarding.ts` starts designs with localised words.
+- `tests/i18n.spec.ts`: 3 tests. Eleven languages with complete dictionaries, translations and direction, and through the real studio: switch to Spanish, then Urdu with the page flipped, and the choice survives a reload.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 3/3, full suite green (438 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-15 — Stage 9, Feature 9: the public gallery and SEO pages
 
 Paperlume now has a public face beyond the editor: a gallery at /templates and one page per use case under /maker, "free gym flyer maker", "free restaurant menu maker", wedding invitations, business cards, Instagram posts, stories, sale flyers, real-estate flyers, event posters, logos, certificates and LinkedIn banners. Twelve pages, each with its own title and description as a person would search for it, live template thumbnails, and links that open the editor with that template already loaded.
