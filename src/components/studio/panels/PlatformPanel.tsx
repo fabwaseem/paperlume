@@ -2,6 +2,7 @@
 
 import { PanelHeader } from "../ui"
 import { PluginsSection } from "./platform/PluginsSection"
+import { RestApiSection } from "./platform/RestApiSection"
 
 /**
  * Platform (Stage 10): other people build on Paperlume, and
@@ -19,6 +20,7 @@ export function PlatformPanel() {
       />
       <div className="px-5">
         <PluginsSection />
+        <RestApiSection />
       </div>
     </div>
   )

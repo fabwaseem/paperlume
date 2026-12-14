@@ -206,7 +206,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 
 **Platform**
 - A plugin API: add elements, panels and exporters, in a sandboxed iframe (done 2026-12-15; three sample plugins ship, your own install from a manifest and HTML kept in this browser, a hosted directory awaits a server)
-- A public REST API that fills a template and returns an image, headless rendering with the same engine
+- A public REST API that fills a template and returns an image, headless rendering with the same engine (done 2026-12-15; keys, catalogue and render contract live, the playground renders in the browser, server rendering awaits a render worker)
 - An MCP server so AI agents can create designs
 - Webhooks and Zapier/Make integrations
 - An embeddable editor SDK for other apps

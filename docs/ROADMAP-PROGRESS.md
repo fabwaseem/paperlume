@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-15 — Stage 10, Feature 2: the public REST API
+
+Other software can now fill a Paperlume template and get an image back. The contract is small: `GET /api/v1/templates` lists the catalogue with the fields each template takes, and `POST /api/v1/render` takes a template, field values, a format and a width, and returns the filled design and, when a render worker is connected, the image. Field writes reach the same writable words the plugin API allows, never structure, and requests are validated before anything renders, with errors that name the problem and carry an HTTP status.
+
+Keys are `pl_live_` plus 32 characters, shown once and stored only as a SHA-256 hash, in the panel and on the server. The server side is honest about what it needs: with no `PAPERLUME_API_KEYS` configured the render route answers 503 and says so, rather than pretending; with keys set it checks the bearer token, fills the template, and forwards to `PAPERLUME_RENDER_WORKER_URL` for the image when one is set. The Platform tab has a playground that renders right here with the same engine the editor exports with, a curl example, and a place to point at your own server and send a real request.
+
+- `src/lib/rest-api.ts`: key minting and matching, the render request contract and its validation, filling a template, the catalogue, the curl example, the keys store, and calling your own server. `src/app/api/v1/templates/route.ts` and `src/app/api/v1/render/route.ts`: the routes. `src/components/studio/panels/platform/RestApiSection.tsx`: keys, playground, own-server settings.
+- `tests/rest-api.spec.ts`: 5 tests. Key shape and hashing, request validation, filling, the routes' contract (including the honest 503), and through the real tab: create a key, render in the playground, download the image.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 5/5, full suite green (448 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-15 — Stage 10, Feature 1: the plugin API
 
 A new Platform tab opens the stage, loaded on demand like Publish. Plugins add elements, panels and exporters. A plugin is a manifest (what it adds, what it may do) plus one HTML document, and the document runs in a sandboxed iframe with an opaque origin: it cannot reach the editor, its storage or the person's designs except through a message bridge, and the bridge checks the manifest's permissions on every message. Permissions are named in plain words on the plugin's card: shows its own panel, adds elements, exports a file, reads the design's words, changes the design's words. Elements a plugin adds are sanitised before they land (known kinds, clamped numbers, checked colours, no image sources, so no tracking pixel or giant data URL can be smuggled into a design), and content writes reach words only, never structure. Plugin edits are ordinary undo steps.
