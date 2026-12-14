@@ -21,6 +21,7 @@ import {
   Ruler,
   Save,
   Shapes,
+  Share2,
   Sparkles,
   Sun,
   Table2,
@@ -67,6 +68,11 @@ const MotionPanel = dynamic(() => import("./panels/MotionPanel").then((m) => m.M
   ssr: false,
   loading: () => <p className="p-4 text-[13px] text-fg-2">Loading Motion…</p>,
 })
+/** Share loads on demand too: accounts and sync are optional, and local-only stays the default. */
+const SharePanel = dynamic(() => import("./panels/SharePanel").then((m) => m.SharePanel), {
+  ssr: false,
+  loading: () => <p className="p-4 text-[13px] text-fg-2">Loading Share…</p>,
+})
 import { AssetsPanel } from "./panels/AssetsPanel"
 import { BrandPanel } from "./panels/BrandPanel"
 import { DesignsPanel } from "./panels/DesignsPanel"
@@ -95,6 +101,7 @@ const TABS = [
   { id: "ai", label: "Smart help", short: "AI", icon: Sparkles, Panel: AiPanel },
   { id: "bulk", label: "Bulk", short: "Bulk", icon: Table2, Panel: BulkPanel },
   { id: "motion", label: "Motion", short: "Motion", icon: Clapperboard, Panel: MotionPanel },
+  { id: "share", label: "Share", short: "Share", icon: Share2, Panel: SharePanel },
 ] as const
 
 type TabId = (typeof TABS)[number]["id"]
@@ -288,7 +295,9 @@ function Workspace() {
   const saveError = useStudio((s) => s.saveError)
   const phone = useIsPhone()
   const online = useOnline()
-  const [tab, setTab] = useState<TabId>("templates")
+  const [tab, setTab] = useState<TabId>(() =>
+    typeof location !== "undefined" && location.hash.startsWith("#/auth/") ? "share" : "templates",
+  )
   const [sheet, setSheet] = useState<"closed" | "half" | "full">("closed")
   const [drag, setDrag] = useState<number | null>(null)
   const [zoom, setZoom] = useState<number | "fit">("fit")
@@ -469,7 +478,7 @@ function Workspace() {
       )}
 
       <main className="flex min-h-0 flex-1 max-md:flex-col">
-        {/* Rail: side on tablet and desktop. Thirteen tabs outgrow a short
+        {/* Rail: side on tablet and desktop. Fourteen tabs outgrow a short
             window, so the rail scrolls instead of pushing the canvas. */}
         <nav className="scroll-thin hidden w-[78px] flex-none flex-col items-center gap-1 overflow-y-auto border-r border-hair bg-bg py-3 md:flex" aria-label="Panels">
           {TABS.map((t, i) => {
@@ -544,7 +553,7 @@ function Workspace() {
           </section>
         )}
 
-        {/* Phone: bottom tab bar. Thirteen tabs do not fit a phone's width,
+        {/* Phone: bottom tab bar. Fourteen tabs do not fit a phone's width,
             so the bar scrolls sideways with full-size targets. */}
         <nav className="safe-b scroll-thin relative z-20 flex flex-none overflow-x-auto border-t border-hair bg-bg/90 px-1.5 backdrop-blur-xl md:hidden" aria-label="Panels">
           {TABS.map((t) => {
