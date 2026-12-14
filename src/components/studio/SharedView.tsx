@@ -6,6 +6,7 @@ import { DesignCanvas } from "@/components/DesignCanvas"
 import type { Design } from "@/lib/design"
 import { BASE_WIDTH, baseHeight, formatOf } from "@/lib/formats"
 import { allPages, pageDesign } from "@/lib/pages"
+import { bioLinks } from "@/lib/publish"
 import { parseShareHash, type SharePayload } from "@/lib/share"
 import { useStudio } from "@/lib/store"
 import { toast } from "@/lib/toast"
@@ -110,6 +111,85 @@ export function SharedView({ onDone }: { onDone: () => void }) {
     return (
       <main className="grid min-h-dvh place-items-center bg-transparent p-2">
         <Pages design={design} maxWidth={1200} />
+      </main>
+    )
+  }
+
+  // A published page: the design as a public page of its own.
+  if (mode === "page") {
+    const links = bioLinks(design)
+    return (
+      <main className="min-h-dvh bg-bg">
+        <div className="mx-auto grid max-w-[1080px] justify-items-center gap-5 px-4 py-10">
+          <Wordmark />
+          <h1 className="text-center text-[30px] font-[750] tracking-[-0.02em]">{design.name}</h1>
+          {design.content.lede && (
+            <p className="max-w-[640px] text-center text-[15px] leading-[1.6] text-fg-2">{design.content.lede}</p>
+          )}
+          <Pages design={design} />
+          {links.length > 0 && (
+            <nav className="flex flex-wrap justify-center gap-2" aria-label="Links">
+              {links.map((l) => (
+                <a
+                  key={l.url}
+                  href={l.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="press rounded-full border border-hair bg-card px-4 py-2 text-[13.5px] font-[650]"
+                >
+                  {l.label}
+                </a>
+              ))}
+            </nav>
+          )}
+          <p className="pb-4 text-center text-[12.5px] text-fg-3">
+            {by ? `Published by ${by} · ` : ""}Made with Paperlume.
+          </p>
+        </div>
+      </main>
+    )
+  }
+
+  // A link-in-bio page: the brand, the photo, and the design's own
+  // links as buttons.
+  if (mode === "bio") {
+    const links = bioLinks(design)
+    const brand = design.content.brand
+    const photo = design.content.photo.adjustedSrc || design.content.photo.src
+    return (
+      <main className="min-h-dvh bg-bg">
+        <div className="mx-auto grid max-w-[480px] justify-items-center gap-4 px-4 py-12">
+          {photo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={photo} alt="" className="size-24 rounded-full object-cover shadow-[0_18px_36px_-16px_rgb(0_0_0/0.45)]" />
+          ) : (
+            <span className="grid size-24 place-items-center rounded-full bg-card text-[30px] font-[750]">
+              {(brand.name || design.name).slice(0, 1)}
+            </span>
+          )}
+          <h1 className="text-center text-[26px] font-[750] tracking-[-0.02em]">{brand.name || design.name}</h1>
+          {brand.role && <p className="-mt-2 text-center text-[14px] text-fg-2">{brand.role}</p>}
+          {design.content.lede && (
+            <p className="text-center text-[13.5px] leading-[1.6] text-fg-3">{design.content.lede}</p>
+          )}
+          <nav className="grid w-full gap-2.5 pt-2" aria-label="Links">
+            {links.map((l) => (
+              <a
+                key={l.url}
+                href={l.url}
+                target="_blank"
+                rel="noreferrer"
+                className="press rounded-[16px] border border-hair bg-card px-5 py-3.5 text-center text-[15px] font-[650] shadow-[0_10px_24px_-18px_rgb(0_0_0/0.5)]"
+              >
+                {l.label}
+              </a>
+            ))}
+            {links.length === 0 && (
+              <p className="text-center text-[13px] text-fg-3">No links on this design yet.</p>
+            )}
+          </nav>
+          <p className="pt-4 text-center text-[12.5px] text-fg-3">Made with Paperlume.</p>
+        </div>
       </main>
     )
   }

@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 8, Feature 6: publish a page, an OG image, a link in bio
+
+The Share tab gains Publish. A design can be published as a public page: its own page with the name, the lede, every page of the design, and the links the design carries. Or as a link-in-bio page: the brand photo, name and role, and the design's own links (website, call to action, socials, email, phone, QR destination, de-duplicated) as a column of buttons, the shape link-in-bio services charge for. Both are share-link modes, so the design rides in the address and the pages work from any static hosting with no account.
+
+The Open Graph image renders in the browser at 1200×630, the design cover-cropped onto its own paper colour, and downloads beside the meta tags to paste into the hosting page. Said plainly in the panel and here: crawlers do not run the app, so a bare link pasted into a chat shows the app's own card until the page and image are hosted with those tags. With the user's own server the same page and image can be hosted properly; that part awaits his server setup.
+
+- `src/lib/publish.ts`: `bioLinks`, the page and bio links, `ogMetaTags`, and `ogImage`. `src/components/studio/SharedView.tsx`: the `page` and `bio` renderings. `src/components/studio/panels/SharePanel.tsx`: the Publish section.
+- `tests/publish.spec.ts`: 3 tests. Bio links from the design's own contact and socials, de-duplicated; the OG tags carry title, description, page and image; and through the real panel: copy the public page link and open it, copy the bio link and open it, download the OG image and see the tags.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 3/3, full suite green (397 tests, including the 623 visual baselines, unchanged; one full run was interrupted by a runtime restart during the visual spec, so it was rerun in full).
+
 ## 2026-12-14 — Stage 8, Feature 5: folders, tags, starred, search and trash
 
 The Designs panel learns to organise. The open design can be starred, filed in a folder, and tagged; the organisation lives on the design itself, so it syncs, backs up, and travels with share copies instead of sitting in a separate index. Filter chips gather All designs, Starred, each folder, each tag, and the Trash. Search now looks across all designs: name, template, folder, tags, and the words on the design, with every query word required to match somewhere.

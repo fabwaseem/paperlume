@@ -1,6 +1,6 @@
 "use client"
 
-import { Check, CloudUpload, Code2, Copy, Eye, Fingerprint, LayoutTemplate, Link2, LogOut, Mail, MessageCircle, Pin, Users, RefreshCw, RotateCcw, Trash2, X } from "lucide-react"
+import { Check, CloudUpload, Code2, Copy, Eye, Fingerprint, Globe, LayoutTemplate, Link2, LogOut, Mail, MessageCircle, Pin, Users, RefreshCw, RotateCcw, Trash2, X } from "lucide-react"
 import { useEffect, useState } from "react"
 import {
   authorName,
@@ -20,6 +20,7 @@ import { useComments } from "@/lib/comments"
 import { getSession as cloudSession } from "@/lib/cloud"
 import { pageIndexOf } from "@/lib/pages"
 import { usePresence } from "@/lib/presence"
+import { bioPageLink, ogImage, ogMetaTags, publicPageLink } from "@/lib/publish"
 import { useCurrent } from "@/lib/store"
 import { ago } from "@/lib/time"
 import { toast } from "@/lib/toast"
@@ -39,6 +40,7 @@ export function SharePanel() {
       />
       <div className="px-5">
         <LinksSection />
+        <PublishSection />
         <CommentsSection />
         <CoEditSection />
         <AccountSection />
@@ -276,6 +278,77 @@ function LinksSection() {
         </div>
       )}
       {embed && <TextField label="Embed code" value={embed} onChange={setEmbed} multiline />}
+    </Section>
+  )
+}
+
+function PublishSection() {
+  const design = useCurrent()
+  const [page, setPage] = useState("")
+  const [bio, setBio] = useState("")
+  const [tags, setTags] = useState("")
+  const [busy, setBusy] = useState(false)
+
+  const downloadOg = async () => {
+    setBusy(true)
+    try {
+      const { download, fileNameFor } = await import("@/lib/exporter")
+      const blob = await ogImage(design)
+      const name = `${fileNameFor(design.name)}-og.png`
+      download(blob, name)
+      const pageUrl = page || publicPageLink(design, authorName())
+      setTags(ogMetaTags(design, pageUrl, name))
+      toast("Open Graph image downloaded (1200×630).", { tone: "success" })
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't make the Open Graph image.", { tone: "error" })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Section title="Publish" icon={<Globe size={15} />}>
+      <p className="text-[12.5px] leading-[1.5] text-fg-3">
+        Publish the design as a public page, or turn it into a link-in-bio page from its own brand and links. Both
+        links carry the design, so they work from any hosting.
+      </p>
+      <div className="grid gap-2">
+        <Button
+          className="justify-center"
+          onClick={() => {
+            const link = publicPageLink(design, authorName())
+            setPage(link)
+            void copyText(link, "Public page link")
+          }}
+        >
+          <Globe size={15} /> Copy public page link
+        </Button>
+        <Button
+          className="justify-center"
+          onClick={() => {
+            const link = bioPageLink(design, authorName())
+            setBio(link)
+            void copyText(link, "Link-in-bio link")
+          }}
+        >
+          <Link2 size={15} /> Copy link-in-bio link
+        </Button>
+        <Button className="justify-center" disabled={busy} onClick={() => void downloadOg()}>
+          <Eye size={15} /> {busy ? "Making the image…" : "Download OG image"}
+        </Button>
+      </div>
+      {page && <TextField label="Public page" value={page} onChange={setPage} />}
+      {bio && <TextField label="Link in bio" value={bio} onChange={setBio} />}
+      {tags && (
+        <div className="grid gap-1.5">
+          <TextField label="Open Graph tags" value={tags} onChange={setTags} multiline />
+          <p className="text-[12px] leading-[1.45] text-fg-3">
+            Paste these tags into the page that hosts your design, beside the downloaded image, so chats and feeds
+            show the right card. Crawlers do not run the app, so a bare link shows the app&apos;s own card until the
+            page is hosted with the tags — your own server can host both properly.
+          </p>
+        </div>
+      )}
     </Section>
   )
 }
