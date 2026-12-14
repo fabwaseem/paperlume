@@ -193,7 +193,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 - A template marketplace with revenue share for designers, after the template format settles in stage 4 (done 2026-12-14; catalogue, 70% designer share and listing work locally, real sales and payouts await a server and payments)
 
 **Growth**
-- Onboarding that asks what you're making and opens the right template with your name filled in.
+- Onboarding that asks what you're making and opens the right template with your name filled in (done 2026-12-14)
 - "Made with Paperlume" as an opt-in link on shared pages; referral credits.
 - A public gallery of templates and SEO pages, one per use case ("free gym flyer maker").
 - The app available in 10+ languages, with templates localised for each region.

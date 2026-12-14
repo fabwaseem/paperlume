@@ -3,6 +3,15 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 9, Feature 7: onboarding
+
+The Templates panel opens with a welcome card: what are you making, and your name or business. Eight choices (flyer, social post, story, banner, business card, menu, invitation, logo) each open the right template with the name already filled into the brand and the design named after them, so the first thing a new person sees is already theirs. It shows once, can be dismissed, and a small "Help me start something" button brings it back. It never blocks the editor: ignoring it and picking a template by hand works exactly as before, which is also why it is a card in the panel rather than a modal over the canvas.
+
+- `src/lib/onboarding.ts`: the choices and their templates, starting a named design, and the once-only flag with the remembered name. `src/components/studio/OnboardingCard.tsx`: the card. `src/components/studio/panels/TemplatesPanel.tsx`: the card at the top of the panel.
+- `tests/onboarding.spec.ts`: 3 tests. Every choice opens a real template, the name is filled in before a word is typed, and through the real panel: start a named menu, the card stays away after reload, and it reopens on request.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 3/3, full suite green (428 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-14 — Stage 9, Feature 6: the template marketplace
 
 The Publish tab gains the Template marketplace, now that the template format settled in Stage 4. Premium packs sit on a shelf with live thumbnails, prices, and what the designer earns from each sale: 70% of the price, shown on the card before anyone buys. The starter packs are built from templates already in the catalogue, so the shelf is real to browse today. Buying a pack joins it to the picker and records the sale with the designer's share; selling lists the open design as a template at a chosen price, and it joins the picker straight away.

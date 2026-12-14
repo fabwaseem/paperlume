@@ -11,6 +11,7 @@ import { toast } from "@/lib/toast"
 import { useVersions } from "@/lib/versions"
 import { categoriesInUse, isNewTemplate, KIND_ORDER, searchTemplates, TEMPLATES, templatesThisMonth } from "@/templates/registry"
 import { KINDS, type Kind } from "@/templates/types"
+import { OnboardingCard } from "../OnboardingCard"
 import { Thumb } from "../Thumb"
 import { Button, Chip, cx, fieldCls, PanelHeader, Toggle } from "../ui"
 
@@ -93,6 +94,7 @@ export function TemplatesPanel() {
   return (
     <div>
       <PanelHeader title="Templates" sub={`${TEMPLATES.length} layouts. Your words stay put when you switch.`} />
+      <OnboardingCard />
       <div className="grid gap-3 px-5 pb-1">
         <div className="grid grid-cols-2 gap-2">
           <Button
