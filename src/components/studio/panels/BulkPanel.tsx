@@ -1,6 +1,6 @@
 "use client"
 
-import { Download, FileSpreadsheet, Images, Link2, Loader2, Upload, X } from "lucide-react"
+import { Download, FileSpreadsheet, Images, Layers, Link2, Loader2, Upload, X } from "lucide-react"
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react"
 import {
   applyRow,
@@ -18,9 +18,11 @@ import {
   type SheetData,
 } from "@/lib/bulk"
 import type { Design } from "@/lib/design"
-import { download, fileNameFor, renderBlob, renderDesignsPdf, zip } from "@/lib/exporter"
+import { BATCH_FORMATS, batchPlan, designForBatchSize, type BatchFormat, type BatchSizes } from "@/lib/batch"
+import { download, fileNameFor, renderBlob, renderDesignFile, renderDesignsPdf, zip } from "@/lib/exporter"
 import { formatOf, nativeWidth } from "@/lib/formats"
 import { imageToDataUrl } from "@/lib/images"
+import { useLibrary } from "@/lib/library"
 import { BUILT_IN_VARIABLES, designVariables, rowValues, squashKey } from "@/lib/variables"
 import { useCurrent, useStudio } from "@/lib/store"
 import { toast } from "@/lib/toast"
@@ -71,6 +73,39 @@ export function BulkPanel() {
   } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const imageInput = useRef<HTMLInputElement>(null)
+
+  // Batch export: chosen designs × sizes × formats, named by a pattern.
+  const library = useLibrary()
+  const [batchCurrent, setBatchCurrent] = useState(true)
+  const [batchSaved, setBatchSaved] = useState<string[]>([])
+  const [batchSizes, setBatchSizes] = useState<BatchSizes>("current")
+  const [batchFormats, setBatchFormats] = useState<BatchFormat[]>(["png"])
+  const [batchPattern, setBatchPattern] = useState("{design}-{size}")
+  const [batchBusy, setBatchBusy] = useState<{ done: number; total: number } | null>(null)
+  useEffect(() => {
+    void useLibrary.getState().load()
+  }, [])
+  const savedDesigns = library.designs.filter((d) => d.id !== design.id)
+  const batchDesigns = [...(batchCurrent ? [design] : []), ...savedDesigns.filter((d) => batchSaved.includes(d.id))]
+  const batchFiles = batchPlan(batchDesigns, batchSizes, batchFormats, batchPattern)
+
+  const exportBatch = async () => {
+    if (batchFiles.length === 0 || batchBusy) return
+    setBatchBusy({ done: 0, total: batchFiles.length })
+    try {
+      const files: Record<string, Blob> = {}
+      for (const [i, file] of batchFiles.entries()) {
+        files[file.filename] = await renderDesignFile(designForBatchSize(file.design, file.size), file.format, width)
+        setBatchBusy({ done: i + 1, total: batchFiles.length })
+      }
+      download(await zip(files), "paperlume-batch.zip")
+      toast(`Batch exported: ${batchFiles.length} ${batchFiles.length === 1 ? "file" : "files"} in one ZIP.`, { tone: "success" })
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "The batch could not be exported.", { tone: "error", duration: 8000 })
+    } finally {
+      setBatchBusy(null)
+    }
+  }
 
   const needsImages = imageColumns(mapping).length > 0
   const qrMapped = Object.values(mapping).includes("qr.url")
@@ -538,6 +573,84 @@ export function BulkPanel() {
           </p>
         </Section>
       )}
+
+      <Section title="Batch export" icon={<Layers size={15} />} count={batchFiles.length}>
+        <p className="text-[12.5px] leading-[1.5] text-fg-2">
+          Every chosen design, at every chosen size, in every chosen format, in one ZIP.
+        </p>
+        <div className="grid gap-1.5">
+          <Label>Designs</Label>
+          <label className="flex cursor-pointer items-center gap-2 text-[13px]">
+            <input type="checkbox" checked={batchCurrent} onChange={(e) => setBatchCurrent(e.target.checked)} className="size-4 accent-current" />
+            This design ({design.name})
+          </label>
+          {savedDesigns.map((d) => (
+            <label key={d.id} className="flex cursor-pointer items-center gap-2 text-[13px]">
+              <input
+                type="checkbox"
+                checked={batchSaved.includes(d.id)}
+                onChange={(e) => setBatchSaved((s) => (e.target.checked ? [...s, d.id] : s.filter((id) => id !== d.id)))}
+                className="size-4 accent-current"
+              />
+              {d.name}
+            </label>
+          ))}
+          {savedDesigns.length === 0 && <p className="text-[11.5px] text-fg-3">Saved designs appear here once you save some.</p>}
+        </div>
+        <Segmented<BatchSizes>
+          label="Sizes"
+          value={batchSizes}
+          onChange={setBatchSizes}
+          options={[
+            { value: "current", label: "Current size" },
+            { value: "template", label: "Template sizes" },
+            { value: "linked", label: "Linked sizes" },
+          ]}
+        />
+        <div className="grid gap-1.5">
+          <Label>Formats</Label>
+          <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+            {BATCH_FORMATS.map((f) => (
+              <label key={f.id} className="flex cursor-pointer items-center gap-2 text-[13px]">
+                <input
+                  type="checkbox"
+                  checked={batchFormats.includes(f.id)}
+                  onChange={(e) =>
+                    setBatchFormats((s) => (e.target.checked ? [...s, f.id] : s.filter((id) => id !== f.id)))
+                  }
+                  className="size-4 accent-current"
+                />
+                {f.label}
+              </label>
+            ))}
+          </div>
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="batch-pattern">File naming pattern</Label>
+          <input
+            id="batch-pattern"
+            value={batchPattern}
+            onChange={(e) => setBatchPattern(e.target.value)}
+            className={fieldCls}
+            aria-label="File naming pattern"
+          />
+          <p className="text-[11.5px] leading-[1.45] text-fg-3">
+            {"{design}"} {"{size}"} {"{format}"} {"{n}"} fill in per file.
+            {batchFiles[0] ? (
+              <>
+                {" "}
+                First file: <code className="font-mono text-[11px]">{batchFiles[0].filename}</code>
+              </>
+            ) : null}
+          </p>
+        </div>
+        <Button variant="volt" size="lg" className="w-full" onClick={() => void exportBatch()} disabled={!!batchBusy || batchFiles.length === 0}>
+          {batchBusy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+          {batchBusy
+            ? `Rendering ${batchBusy.done} of ${batchBusy.total}…`
+            : `Export batch (${batchFiles.length} ${batchFiles.length === 1 ? "file" : "files"})`}
+        </Button>
+      </Section>
     </div>
   )
 }

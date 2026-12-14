@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-14 — Stage 6, Feature 5: batch export
+
+The Bulk panel gains a Batch export section: tick the designs (this one and any saved), pick the sizes (current size, the template's sizes, or the design's linked sizes with their own overrides), tick the formats (PNG, JPG, WebP, SVG, PDF), and name the files with a pattern: {design}, {size}, {format} and {n} fill in per file, the first file's name shows as an example, and two files that would share a name get -2, -3 so nothing in the ZIP overwrites another. The section counts the files before anything renders and reports progress as it goes. A PDF holds every page of its design; a raster or SVG holds the open page.
+
+- `src/lib/batch.ts`: the pure half. `expandPattern`, `batchSizesFor`, `batchPlan` (designs × sizes × formats with name de-duplication) and `designForBatchSize` (a linked size realised with its overrides, any other size reached by resizing elements under their constraints, as changing the page size does).
+- `src/lib/exporter.ts`: the SVG branch extracted as `buildSvg`, and `renderDesignFile` renders one design to one file without downloading it, the batch's building block.
+- `src/components/studio/panels/BulkPanel.tsx`: the Batch export section, saved designs read through the library store.
+- `tests/batch-export.spec.ts`: 5 tests. Pattern filling, the plan crossing and de-duplicating, size modes, resizing to a batch size, and a UI round trip: two seeded designs in PNG and PDF, four files in the ZIP with the pattern's names, the PNG and PDF bytes checked.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 5/5, full suite green (354 tests, including the 623 visual baselines).
+
 ## 2026-12-14 — Stage 6, Feature 4: certificates, badges, price tags and tickets as bulk templates
 
 A new Bulk & print shelf in the template picker holds the four designs people make by the hundred. The certificate moved there from Education and now declares its sheet columns; three templates are new, each at its real print size: a name badge (90 × 60 mm, photo in a circle, pass-type pill, QR check-in), a price tag (70 × 100 mm, photo, offer pill, big price, QR to the product page) and an event ticket (210 × 90 mm with a tear-off stub carrying the seat and QR entry). Every bulk template declares the columns one row fills, in order, with an example value each. The Bulk panel offers a sample sheet for the current template, a CSV with exactly those headers, and when a sheet comes in, columns matching the template's own labels map straight to their fields before the usual header spellings run. The catalogue is now 167 templates at 623 sizes.

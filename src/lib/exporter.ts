@@ -180,12 +180,7 @@ export async function exportDesign(node: HTMLElement, design: Design, o: ExportO
   }
 
   if (o.type === "svg") {
-    await ready(node, design)
-    const { domToForeignObjectSvg } = await screenshot()
-    const svg = await domToForeignObjectSvg(node, { font: { preferredFormat: "woff2" }, onCloneEachNode: cleanClone, width: BASE_WIDTH, height: baseHeight(formatOf(design)) })
-    const alt = effectiveAltText(design, node, o.altText)
-    const withAlt = svgWithAlt(new XMLSerializer().serializeToString(svg), design.name, alt)
-    const blob = new Blob([designHasAIImages(design) ? svgWithAiLabel(withAlt) : withAlt], { type: "image/svg+xml" })
+    const blob = await buildSvg(node, design, o)
     download(blob, filename)
     return blob.size
   }
@@ -209,6 +204,35 @@ export async function exportDesign(node: HTMLElement, design: Design, o: ExportO
 
 const BLEED_MM = 3
 const SLUG_MM = 9
+
+async function buildSvg(node: HTMLElement, design: Design, o: ExportOptions) {
+  await ready(node, design)
+  const { domToForeignObjectSvg } = await screenshot()
+  const svg = await domToForeignObjectSvg(node, { font: { preferredFormat: "woff2" }, onCloneEachNode: cleanClone, width: BASE_WIDTH, height: baseHeight(formatOf(design)) })
+  const alt = effectiveAltText(design, node, o.altText)
+  const withAlt = svgWithAlt(new XMLSerializer().serializeToString(svg), design.name, alt)
+  return new Blob([designHasAIImages(design) ? svgWithAiLabel(withAlt) : withAlt], { type: "image/svg+xml" })
+}
+
+/**
+ * Renders one design to one file, without downloading it: the batch
+ * export's building block. A PDF holds every page; a raster or SVG
+ * holds the open page.
+ */
+export async function renderDesignFile(
+  design: Design,
+  type: "png" | "jpg" | "webp" | "svg" | "pdf",
+  width: number,
+  quality = 0.92,
+): Promise<Blob> {
+  const { withOffscreen } = await import("@/components/studio/offscreen")
+  const o: ExportOptions = { type, width, quality, filename: fileNameFor(design.name), background: design.style.paper }
+  return withOffscreen(design, async (node) => {
+    if (type === "svg") return buildSvg(node, design, o)
+    if (type === "pdf") return buildPdf(node, design, o)
+    return render(node, design, o, type)
+  })
+}
 
 /**
  * One PDF page per design page, each a rendered image at the exact print
