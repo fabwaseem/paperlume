@@ -212,7 +212,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 - An embeddable editor SDK for other apps (done 2026-12-15; one script tag, origin-checked messages both ways, live demo in the panel)
 
 **Teams and enterprise**
-- Workspaces, roles and permissions
+- Workspaces, roles and permissions (done 2026-12-15; four roles, twelve permissions, the matrix readable in the panel, enforcement across the platform sections)
 - SSO (SAML/OIDC)
 - Audit logs
 - Brand governance: locked templates with editable regions

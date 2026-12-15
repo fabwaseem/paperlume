@@ -6,6 +6,7 @@ import { McpSection } from "./platform/McpSection"
 import { PluginsSection } from "./platform/PluginsSection"
 import { RestApiSection } from "./platform/RestApiSection"
 import { WebhooksSection } from "./platform/WebhooksSection"
+import { WorkspacesSection } from "./platform/WorkspacesSection"
 
 /**
  * Platform (Stage 10): other people build on Paperlume, and
@@ -27,6 +28,7 @@ export function PlatformPanel() {
         <McpSection />
         <WebhooksSection />
         <EmbedSection />
+        <WorkspacesSection />
       </div>
     </div>
   )

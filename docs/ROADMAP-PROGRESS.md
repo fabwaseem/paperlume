@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-15 — Stage 10, Feature 6: workspaces, roles and permissions
+
+Teams and enterprise opens with the shape everything else hangs on. A workspace holds a team's designs, brand and members, and every member has one of four roles: owner, admin, editor, viewer. Twelve permissions name what can be done, in plain words in the panel: create, edit, delete and publish designs, edit the brand, invite and manage members, manage the workspace, plugins, API keys and billing, read the audit log. The matrix is a table anyone can read, and the platform sections ask it before offering an action: a viewer reads the moderation queue but cannot act, only owners and admins set abuse limits or invite members.
+
+Your own workspace starts with you as owner. A demo workspace, Acme Studio, shows the member's seat: you are an editor there, the invite form is gone and the panel says why, and a role switcher lets you see the same workspace as admin or viewer, labelled as a demo of the permissions rather than a way around them. Invites, role changes and removals are permission-checked in the store itself, not just hidden in the UI, and the owner cannot be demoted or removed by anyone else. Workspaces live in this browser until a server holds them for the whole team; the panel says so, and nothing about working alone changes or costs anything.
+
+- `src/lib/workspaces.ts`: roles, permissions and the matrix, the workspaces store with permission-checked member operations, and the `usePermission` hook sections ask. `src/components/studio/panels/platform/WorkspacesSection.tsx`: workspace switcher, members and roles, invites, the demo role switcher, the matrix table.
+- `tests/workspaces.spec.ts`: 2 tests. The matrix holds its shape (owners can do everything, viewers only read), and through the real tab: invite as owner, lose the invite as editor in the demo workspace, regain it as admin, create a workspace, read the matrix.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 2/2, full suite green (462 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-15 — Stage 10, Feature 5: the embeddable editor SDK
 
 Other apps can put the Paperlume editor inside their own page. One script tag loads `paperlume-sdk.js`, and `Paperlume.embed(element, options)` drops the editor in an iframe with callbacks: onReady, onOpen, onExport, onSave, onDesign. The host can open a template with fields filled, ask for an export in a format and width, or ask for the current design; the editor answers with the image as a data URL, the saved design, or the design on request. Calls made before the editor is ready queue and run when it is.
