@@ -1,6 +1,7 @@
 "use client"
 
 import { PanelHeader } from "../ui"
+import { McpSection } from "./platform/McpSection"
 import { PluginsSection } from "./platform/PluginsSection"
 import { RestApiSection } from "./platform/RestApiSection"
 
@@ -21,6 +22,7 @@ export function PlatformPanel() {
       <div className="px-5">
         <PluginsSection />
         <RestApiSection />
+        <McpSection />
       </div>
     </div>
   )

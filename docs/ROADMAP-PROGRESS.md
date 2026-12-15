@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-15 — Stage 10, Feature 3: the MCP server
+
+AI agents can create Paperlume designs through the Model Context Protocol. Five tools: `list_templates` and `get_template` for the catalogue, `create_design` fills a template from field values and hands back the design plus a link that opens it in the editor, `render_design` returns the image itself, and `list_formats` names the sizes. The handler speaks JSON-RPC the way MCP clients expect: initialize, tools/list, tools/call, ping, notifications answered with silence, unknown methods refused with the right error code. Tool errors come back as tool results an agent can read and correct, not as protocol failures.
+
+It runs three ways. In the Platform tab, a console calls the same handler an agent would, and rendering there makes a real image with the editor's engine. On a server, `POST /api/mcp` speaks Streamable HTTP behind the same API keys as the REST API, honestly off until keys are configured, forwarding renders to the render worker when one is set and saying plainly when it cannot make pixels. For clients that launch a local command, `scripts/paperlume-mcp.mjs` bridges stdio to that endpoint. The panel shows the client configuration to paste.
+
+- `src/lib/mcp.ts`: the tools and the JSON-RPC handler. `src/app/api/mcp/route.ts`: the HTTP transport. `scripts/paperlume-mcp.mjs`: the stdio bridge. `src/components/studio/panels/platform/McpSection.tsx`: tool list, console, client configuration.
+- `tests/mcp.spec.ts`: 5 tests. The protocol handshake, tool listing, creating a design an agent can open, rendering with and without a worker, error shapes, and the console through the real tab.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 5/5, full suite green (453 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-15 — Stage 10, Feature 2: the public REST API
 
 Other software can now fill a Paperlume template and get an image back. The contract is small: `GET /api/v1/templates` lists the catalogue with the fields each template takes, and `POST /api/v1/render` takes a template, field values, a format and a width, and returns the filled design and, when a render worker is connected, the image. Field writes reach the same writable words the plugin API allows, never structure, and requests are validated before anything renders, with errors that name the problem and carry an HTTP status.
