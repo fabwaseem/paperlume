@@ -1,6 +1,7 @@
 "use client"
 
 import { PanelHeader } from "../ui"
+import { EmbedSection } from "./platform/EmbedSection"
 import { McpSection } from "./platform/McpSection"
 import { PluginsSection } from "./platform/PluginsSection"
 import { RestApiSection } from "./platform/RestApiSection"
@@ -25,6 +26,7 @@ export function PlatformPanel() {
         <RestApiSection />
         <McpSection />
         <WebhooksSection />
+        <EmbedSection />
       </div>
     </div>
   )

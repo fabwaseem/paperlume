@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react"
 import { create } from "zustand"
-import type { Content, ElementStyle } from "./design"
+import type { Content, Design, ElementStyle } from "./design"
 import { fontStack, otfSettings, variationSettings } from "./fonts"
 import { textFillCss } from "./text-effects"
 import { layoutCss } from "./text-fit"
@@ -158,4 +158,31 @@ export function elementCss(o: ElementStyle | undefined): CSSProperties {
     Object.assign(css, fx)
   }
   return css
+}
+
+/**
+ * Content fields outside code may set: plugins with design:write, the
+ * REST API, MCP, the embed SDK, brand governance. Words only, never
+ * structure. Lives here, in a module first load already carries, so
+ * none of those features pull the plugin catalogue in with them.
+ */
+export const WRITABLE_PATHS = [
+  "brand.name", "brand.role", "headline.lead", "headline.accent", "lede", "badge",
+  "greeting.title", "greeting.subtitle", "areasTitle", "moreLine",
+  "statement.lead", "statement.accent", "stepsTitle", "cta.title", "cta.body",
+  "cta.button", "promise", "contact.website", "contact.email", "contact.phone",
+  "event.title", "event.date", "event.time", "event.place",
+] as const
+
+/** Sets a writable content path on a design draft. False when the path is not writable. */
+export function setContentPath(design: Design, path: string, value: string): boolean {
+  if (!(WRITABLE_PATHS as readonly string[]).includes(path)) return false
+  const [head, tail] = path.split(".")
+  const target = (design.content as unknown as Record<string, unknown>)[head]
+  if (tail === undefined) {
+    ;(design.content as unknown as Record<string, unknown>)[head] = value
+  } else if (target && typeof target === "object") {
+    ;(target as Record<string, unknown>)[tail] = value
+  } else return false
+  return true
 }

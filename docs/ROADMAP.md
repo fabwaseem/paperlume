@@ -209,7 +209,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 - A public REST API that fills a template and returns an image, headless rendering with the same engine (done 2026-12-15; keys, catalogue and render contract live, the playground renders in the browser, server rendering awaits a render worker)
 - An MCP server so AI agents can create designs (done 2026-12-15; five tools over Streamable HTTP plus a stdio bridge, console in the Platform tab, server rendering awaits a render worker)
 - Webhooks and Zapier/Make integrations (done 2026-12-15; signed deliveries for saved, exported and posted events, delivery log in the panel)
-- An embeddable editor SDK for other apps
+- An embeddable editor SDK for other apps (done 2026-12-15; one script tag, origin-checked messages both ways, live demo in the panel)
 
 **Teams and enterprise**
 - Workspaces, roles and permissions

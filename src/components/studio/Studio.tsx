@@ -179,6 +179,12 @@ export function Studio() {
     // Arriving from the public gallery: open the template they picked.
     const wanted = new URLSearchParams(location.search).get("template")
     if (wanted && TEMPLATES.some((t) => t.id === wanted)) useStudio.getState().newDesign(wanted)
+    // Embedded in another app: start the host bridge. The check is
+    // inline so a normal visit does not even fetch the bridge code.
+    const embedded =
+      new URLSearchParams(location.search).get("embed") === "1" ||
+      location.pathname.replace(/\/$/, "").endsWith("/embed")
+    if (embedded) void import("@/lib/embed").then(({ startEmbedBridge }) => void startEmbedBridge())
     // Arriving through someone's referral link: welcome credits, once.
     void import("@/lib/referral").then(({ claimReferral }) => {
       const granted = claimReferral(new URLSearchParams(location.search).get("ref"))

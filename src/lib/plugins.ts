@@ -172,27 +172,8 @@ export function pluginMay(manifest: PluginManifest, message: PluginMessage): boo
   return !needed || manifest.permissions.includes(needed)
 }
 
-/** Content fields a plugin with design:write may set. Words only, never structure. */
-export const WRITABLE_PATHS = [
-  "brand.name", "brand.role", "headline.lead", "headline.accent", "lede", "badge",
-  "greeting.title", "greeting.subtitle", "areasTitle", "moreLine",
-  "statement.lead", "statement.accent", "stepsTitle", "cta.title", "cta.body",
-  "cta.button", "promise", "contact.website", "contact.email", "contact.phone",
-  "event.title", "event.date", "event.time", "event.place",
-] as const
-
-/** Sets a writable content path on a design draft. False when the path is not writable. */
-export function setContentPath(design: Design, path: string, value: string): boolean {
-  if (!(WRITABLE_PATHS as readonly string[]).includes(path)) return false
-  const [head, tail] = path.split(".")
-  const target = (design.content as unknown as Record<string, unknown>)[head]
-  if (tail === undefined) {
-    ;(design.content as unknown as Record<string, unknown>)[head] = value
-  } else if (target && typeof target === "object") {
-    ;(target as Record<string, unknown>)[tail] = value
-  } else return false
-  return true
-}
+/** Writable content paths live in editor.ts; re-exported for plugin code. */
+export { setContentPath, WRITABLE_PATHS } from "./editor"
 
 /** What a plugin with design:read is told about the open design: its words, not its file. */
 export function designSummary(design: Design) {

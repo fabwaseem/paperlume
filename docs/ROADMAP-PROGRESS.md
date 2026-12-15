@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-15 — Stage 10, Feature 5: the embeddable editor SDK
+
+Other apps can put the Paperlume editor inside their own page. One script tag loads `paperlume-sdk.js`, and `Paperlume.embed(element, options)` drops the editor in an iframe with callbacks: onReady, onOpen, onExport, onSave, onDesign. The host can open a template with fields filled, ask for an export in a format and width, or ask for the current design; the editor answers with the image as a data URL, the saved design, or the design on request. Calls made before the editor is ready queue and run when it is.
+
+Both directions are checked. The SDK only accepts messages from the editor's origin, and the editor only listens to its parent window, validating every host message before acting: unknown templates, formats and field paths are refused, and field writes reach words only, the same rule as plugins and the API. Embed mode is a query flag or the `/embed` route, and the bridge code loads on demand so ordinary visits never pay for it. The Platform tab carries the snippet to paste and a live demo: the editor embedded in the panel, with a button that asks it for an export and shows what came back.
+
+- `public/paperlume-sdk.js`: the SDK host apps load. `src/lib/embed.ts`: the message protocol and its checks, embed detection, the snippet builder, and the editor-side bridge. `src/app/embed/page.tsx`: the embed route. `src/components/studio/Studio.tsx`: starts the bridge in embed mode. `src/components/studio/panels/platform/EmbedSection.tsx`: snippet and live demo.
+- `tests/embed.spec.ts`: 3 tests. Message validation, a host page embedding the real editor through the SDK and receiving an export, and the panel demo.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 3/3, full suite green (460 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-15 — Stage 10, Feature 4: webhooks, Zapier and Make
 
 Paperlume now tells other software when things happen. Five events: a design saved, a design exported, a scheduled post posted, a post failed, and a test ping. Each delivery is a signed JSON payload with an event id and timestamp, sent with `X-Paperlume-Event`, `X-Paperlume-Delivery` and an HMAC-SHA256 `X-Paperlume-Signature` the receiver can verify against the subscription's secret, which is minted per subscription and shown for copying into the receiving end. URLs must be https (http only for localhost development), and every attempt lands in a delivery log capped at fifty, with the status or the failure named.
