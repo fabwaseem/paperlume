@@ -86,7 +86,17 @@ export async function saveVersion(design: Design, name: string, auto = false): P
 /** Stores a version record as-is, for the delete undo. */
 export async function putVersion(version: DesignVersion): Promise<void> {
   const list = await readAll(version.designId)
-  await writeAll(version.designId, pruneVersions([version, ...list.filter((v) => v.id !== version.id)]))
+  // Retention (Stage 10) sets how many versions each design keeps.
+  // Read directly so this file stays light on the editing path.
+  let keep = VERSION_LIMIT
+  try {
+    const raw = JSON.parse(localStorage.getItem("paperlume:retention") ?? "null") as { versionKeep?: number } | null
+    if (raw?.versionKeep && Number.isFinite(raw.versionKeep))
+      keep = Math.min(100, Math.max(1, Math.round(raw.versionKeep)))
+  } catch {
+    // The default stands.
+  }
+  await writeAll(version.designId, pruneVersions([version, ...list.filter((v) => v.id !== version.id)], keep))
 }
 
 /** Replaces a design's whole version list, for backup restore. */

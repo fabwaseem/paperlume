@@ -217,7 +217,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 - Audit logs (done 2026-12-15; security-relevant actions recorded as they happen, filter, search, CSV and JSON export, gated by permission)
 - Brand governance: locked templates with editable regions (done 2026-12-15; per-template policies enforced in the store, reverted edits named)
 - Usage analytics (done 2026-12-15; day-bucketed counters in this browser, opt-out switch, top templates and formats)
-- Data residency and retention controls
+- Data residency and retention controls (done 2026-12-15; local-only by default, region choice for hosting, retention applied to trash, versions, audit and deliveries)
 
 **Trust and safety**
 - Content reporting on public pages, and a takedown flow

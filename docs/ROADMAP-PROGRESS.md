@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-15 — Stage 10, Feature 11: data residency and retention
+
+Where data lives, and how long it stays. Residency starts at local-only, which is the truth today: designs, brand kits and records are in this browser and nowhere else. Choosing EU, US or Asia-Pacific records where hosted data must live when a server is connected, with the panel plain that the choice binds the hosting setup rather than moving anything by itself.
+
+Retention is enforced, not just displayed. Trash days (30 by default) drive the trash purge, versions kept per design (20) drive version pruning as new versions land, audit days (365) and delivery-log days (90) prune those records, and Apply now runs the whole policy and reports what it removed. Settings clamp to sane ranges, so a typo cannot set retention to zero days or a million. The trash and version code read the setting directly, keeping first load light.
+
+- `src/lib/retention.ts`: residency options, retention settings and clamping, applying the policy across trash, audit and deliveries. `src/components/studio/panels/platform/RetentionSection.tsx`: residency choice, the four retention numbers, Apply now with its result. `src/lib/organize.ts` and `src/lib/versions.ts`: trash and version pruning follow the setting.
+- `tests/retention.spec.ts`: 3 tests. Settings clamp, trash retention follows the setting rather than a constant, and residency with retention through the real tab.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 3/3, full suite green (477 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-15 — Stage 10, Feature 10: usage analytics
 
 What the workspace actually does, counted plainly. Designs created, designs exported by format, posts published, AI calls, and templates used are counted into day buckets in this browser, kept for ninety days, and shown over the last 7, 14 or 30 days: totals, a daily bar chart, the most-used templates and export formats. Counting happens at the real moments (a new design, the export dialog, the scheduler, every AI provider call) and never blocks or changes the action it counts. The analytics code loads on demand where it would otherwise weigh on first load.

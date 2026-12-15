@@ -23,21 +23,21 @@ export const isTrashed = (d: Design) => d.deletedAt != null
 export const trashStamp = () => Date.now()
 
 /** Designs still in the trash inside their 30 days, newest deletion first. */
-export function trashedDesigns(designs: Design[], now = Date.now()): Design[] {
+export function trashedDesigns(designs: Design[], now = Date.now(), days = TRASH_DAYS): Design[] {
   return designs
-    .filter((d) => d.deletedAt != null && now - d.deletedAt < TRASH_DAYS * DAY_MS)
+    .filter((d) => d.deletedAt != null && now - d.deletedAt < days * DAY_MS)
     .sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0))
 }
 
 /** The library with trash older than 30 days purged for good. */
-export function purgeTrash(designs: Design[], now = Date.now()): Design[] {
-  return designs.filter((d) => d.deletedAt == null || now - d.deletedAt < TRASH_DAYS * DAY_MS)
+export function purgeTrash(designs: Design[], now = Date.now(), days = TRASH_DAYS): Design[] {
+  return designs.filter((d) => d.deletedAt == null || now - d.deletedAt < days * DAY_MS)
 }
 
 /** Whole days a trashed design has left before it is purged. */
-export function trashDaysLeft(d: Design, now = Date.now()): number {
-  if (d.deletedAt == null) return TRASH_DAYS
-  return Math.max(0, TRASH_DAYS - Math.floor((now - d.deletedAt) / DAY_MS))
+export function trashDaysLeft(d: Design, now = Date.now(), days = TRASH_DAYS): number {
+  if (d.deletedAt == null) return days
+  return Math.max(0, days - Math.floor((now - d.deletedAt) / DAY_MS))
 }
 
 /** Folder names in use, alphabetical. */
