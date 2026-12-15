@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-15 — Stage 10, Feature 8: audit logs
+
+Who did what, when, is now recorded as it happens. Twenty-three actions land in the log: workspace created, renamed and deleted; members invited, role-changed and removed; plugins installed, enabled, disabled and removed; API keys created and revoked; webhooks added and removed; SSO settings changed and sign-ins and outs; publishing and unpublishing, reports and takedowns, data exported and deleted. Each entry names the actor (the SSO session when there is one), the workspace, the target and the time, so an admin can answer "who changed this?" without guessing. Recording happens inside the stores themselves, so no path through the UI can skip it, and the log is append-only from the app's side: there is no edit or delete button.
+
+The panel groups entries (workspaces, members, plugins, keys, webhooks, SSO, publishing, data), searches them, and exports CSV or JSON for the organisation's own records. Reading needs the audit:view permission in the current workspace; editors and viewers are told why they cannot see it. The log keeps the latest five hundred entries in this browser, retention controls govern how long they stay, and a server collects them from every member once hosting is connected.
+
+- `src/lib/audit.ts`: the action catalogue, recording, filtering, pruning and CSV export. `src/components/studio/panels/platform/AuditSection.tsx`: groups, search, the list, export. Recording wired into `src/lib/workspaces.ts`, `src/lib/plugins.ts`, `src/lib/rest-api.ts`, `src/lib/webhooks.ts` and `src/lib/sso.ts`.
+- `tests/audit.spec.ts`: 2 tests. Filtering, pruning and CSV shape, and through the real tab: create a workspace and find `workspace.created` in the log, then export the CSV.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 2/2, full suite green (469 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-15 — Stage 10, Feature 7: SSO with SAML and OIDC
 
 Organisations sign in with their own identity provider. The Platform tab configures either protocol: OIDC with an issuer and client id, SAML with the IdP entity id, sign-on URL and signing certificate. Configuration problems are named in plain words before sign-in is offered (a missing issuer, a certificate that is not PEM, an enforced domain that is not a domain), an enforced email domain can require SSO for that organisation's people, and new members are provisioned with a chosen role.

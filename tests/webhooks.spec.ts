@@ -78,7 +78,7 @@ test("add a subscription and ping it, through the real tab", async ({ page }) =>
   await waitForStudio(page)
   await page.getByRole("button", { name: "Platform", exact: true }).click()
   const panel = page.locator("aside")
-  await panel.getByRole("button", { name: /Webhooks/ }).click()
+  await panel.getByRole("button", { name: /Webhooks/ }).first().click()
 
   await panel.getByLabel("Name", { exact: true }).fill("My server")
   await panel.getByLabel("URL", { exact: true }).fill("https://hooks.example/paperlume")

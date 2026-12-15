@@ -122,7 +122,7 @@ test("configure OIDC and demo sign-in, through the real tab", async ({ page }) =
   await panel.getByLabel("Work email").fill("sam@acme.example")
   await panel.getByRole("button", { name: "Sign in with SSO (demo)" }).click()
   await expect(panel.getByText(/Signed in as/)).toBeVisible()
-  await expect(panel.getByText("sam@acme.example")).toBeVisible()
+  await expect(panel.getByText("sam@acme.example").first()).toBeVisible()
   await panel.getByRole("button", { name: "Sign out" }).click()
   await expect(panel.getByLabel("Work email")).toBeVisible()
 })

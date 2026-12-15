@@ -21,6 +21,7 @@
 import { create } from "zustand"
 import { uid, type Design } from "./design"
 import { newElement, type CanvasElement, type ElementKind } from "./elements"
+import { recordAudit } from "./audit"
 
 export type PluginPermission = "panel" | "elements" | "exporter" | "design:read" | "design:write"
 
@@ -454,14 +455,17 @@ export const usePlugins = create<PluginState>()((set, get) => ({
     stored.installed = [...stored.installed, { manifest, html, enabled: true }]
     persist(stored)
     set({ plugins: merged(stored) })
+    recordAudit("plugin.installed", manifest.name, manifest.id)
     return null
   },
 
   remove: (id) => {
+    const name = get().plugins.find((p) => p.manifest.id === id)?.manifest.name ?? id
     const stored = readStored()
     stored.installed = stored.installed.filter((p) => p.manifest.id !== id)
     persist(stored)
     set({ plugins: merged(stored) })
+    recordAudit("plugin.removed", name, id)
   },
 
   setEnabled: (id, enabled) => {
@@ -475,5 +479,7 @@ export const usePlugins = create<PluginState>()((set, get) => ({
     }
     persist(stored)
     set({ plugins: merged(stored) })
+    recordAudit(enabled ? "plugin.enabled" : "plugin.disabled",
+      get().plugins.find((p) => p.manifest.id === id)?.manifest.name ?? id, id)
   },
 }))

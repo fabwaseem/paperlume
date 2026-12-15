@@ -19,6 +19,7 @@
 
 import { create } from "zustand"
 import { uid } from "./design"
+import { recordAudit } from "./audit"
 
 export const WEBHOOK_EVENTS = [
   { id: "design.saved", label: "A design is saved" },
@@ -170,13 +171,16 @@ export const useWebhooks = create<WebhookState>()((set, get) => ({
     const subscriptions = [...get().subscriptions, sub]
     write(SUBS_KEY, subscriptions)
     set({ subscriptions })
+    recordAudit("webhook.added", sub.name, kind)
     return null
   },
 
   remove: (id) => {
+    const removed = get().subscriptions.find((s) => s.id === id)
     const subscriptions = get().subscriptions.filter((s) => s.id !== id)
     write(SUBS_KEY, subscriptions)
     set({ subscriptions })
+    if (removed) recordAudit("webhook.removed", removed.name, removed.kind)
   },
 
   setEnabled: (id, enabled) => {

@@ -214,7 +214,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 **Teams and enterprise**
 - Workspaces, roles and permissions (done 2026-12-15; four roles, twelve permissions, the matrix readable in the panel, enforcement across the platform sections)
 - SSO (SAML/OIDC) (done 2026-12-15; configuration, PKCE sign-in start, SP metadata and response parsing in the browser, token verification awaits a server)
-- Audit logs
+- Audit logs (done 2026-12-15; security-relevant actions recorded as they happen, filter, search, CSV and JSON export, gated by permission)
 - Brand governance: locked templates with editable regions
 - Usage analytics
 - Data residency and retention controls

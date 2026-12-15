@@ -22,6 +22,7 @@ import { createDesign, uid, type Design } from "./design"
 import { setContentPath, WRITABLE_PATHS } from "./plugins"
 import { FORMATS } from "./formats"
 import { TEMPLATES } from "@/templates/registry"
+import { recordAudit } from "./audit"
 
 /* ------------------------------------------------------------------ */
 /* API keys.                                                          */
@@ -212,13 +213,16 @@ export const useApi = create<ApiState>()((set, get) => ({
     const keys = [...get().keys, record]
     if (typeof localStorage !== "undefined") localStorage.setItem(KEYS_KEY, JSON.stringify(keys))
     set({ keys })
+    recordAudit("api-key.created", record.name, record.prefix)
     return key
   },
 
   revokeKey: (id) => {
+    const revoked = get().keys.find((k) => k.id === id)
     const keys = get().keys.filter((k) => k.id !== id)
     if (typeof localStorage !== "undefined") localStorage.setItem(KEYS_KEY, JSON.stringify(keys))
     set({ keys })
+    if (revoked) recordAudit("api-key.revoked", revoked.name, revoked.prefix)
   },
 
   setEndpoint: (endpoint) => {

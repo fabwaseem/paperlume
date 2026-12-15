@@ -22,6 +22,7 @@ import { create } from "zustand"
 import { deflateSync, strToU8 } from "fflate"
 import { uid } from "./design"
 import type { Role } from "./workspaces"
+import { recordAudit } from "./audit"
 
 export type SsoProtocol = "none" | "oidc" | "saml"
 
@@ -285,6 +286,7 @@ export const useSso = create<SsoState>()((set, get) => ({
     const settings = { ...get().settings, ...patch }
     if (typeof localStorage !== "undefined") localStorage.setItem(SSO_KEY, JSON.stringify(settings))
     set({ settings })
+    recordAudit("sso.settings-changed", settings.protocol)
   },
 
   demoSignIn: (email) => {
@@ -298,11 +300,14 @@ export const useSso = create<SsoState>()((set, get) => ({
     }
     if (typeof localStorage !== "undefined") localStorage.setItem(SSO_SESSION_KEY, JSON.stringify(session))
     set({ session })
+    recordAudit("sso.signed-in", clean, "demo")
   },
 
   signOut: () => {
+    const email = get().session?.email
     if (typeof localStorage !== "undefined") localStorage.removeItem(SSO_SESSION_KEY)
     set({ session: null })
+    if (email) recordAudit("sso.signed-out", email)
   },
 }))
 

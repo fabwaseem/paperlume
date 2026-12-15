@@ -2,6 +2,7 @@
 
 import { PanelHeader } from "../ui"
 import { EmbedSection } from "./platform/EmbedSection"
+import { AuditSection } from "./platform/AuditSection"
 import { SsoSection } from "./platform/SsoSection"
 import { McpSection } from "./platform/McpSection"
 import { PluginsSection } from "./platform/PluginsSection"
@@ -31,6 +32,7 @@ export function PlatformPanel() {
         <EmbedSection />
         <WorkspacesSection />
         <SsoSection />
+        <AuditSection />
       </div>
     </div>
   )

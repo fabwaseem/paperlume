@@ -17,6 +17,7 @@
 
 import { create } from "zustand"
 import { uid } from "./design"
+import { recordAudit } from "./audit"
 
 export type Role = "owner" | "admin" | "editor" | "viewer"
 
@@ -149,23 +150,27 @@ export const useWorkspaces = create<WorkspaceState>()((set, get) => {
         currentId: workspace.id,
         myRoles: { ...get().myRoles, [workspace.id]: "owner" },
       })
+      recordAudit("workspace.created", workspace.name)
     },
 
     renameWorkspace: (id, name) => {
       if (!name.trim()) return
       save({ workspaces: get().workspaces.map((w) => (w.id === id ? { ...w, name: name.trim() } : w)) })
+      recordAudit("workspace.renamed", name.trim())
     },
 
     deleteWorkspace: (id) => {
       if (get().workspaces.length <= 1) return "Keep at least one workspace."
       if (!can(get().myRoles[id] ?? "viewer", "workspace:manage"))
         return "Only an owner or admin can delete this workspace."
+      const deletedName = get().workspaces.find((w) => w.id === id)?.name ?? id
       const workspaces = get().workspaces.filter((w) => w.id !== id)
       save({
         workspaces,
         members: get().members.filter((m) => m.workspaceId !== id),
         currentId: get().currentId === id ? workspaces[0].id : get().currentId,
       })
+      recordAudit("workspace.deleted", deletedName)
       return null
     },
 
@@ -183,20 +188,27 @@ export const useWorkspaces = create<WorkspaceState>()((set, get) => {
       save({
         members: [...get().members, { id: uid(), workspaceId, email: clean, role, status: "invited" }],
       })
+      recordAudit("member.invited", clean, role)
       return null
     },
 
     setMemberRole: (memberId, role) => {
+      const member = get().members.find((m) => m.id === memberId)
       save({
         members: get().members.map((m) =>
           // The owner stays the owner; handing over ownership is its own flow.
           m.id === memberId && m.role !== "owner" && m.email !== "you" ? { ...m, role } : m,
         ),
       })
+      if (member && member.role !== "owner" && member.email !== "you")
+        recordAudit("member.role-changed", member.email, role)
     },
 
     removeMember: (memberId) => {
+      const member = get().members.find((m) => m.id === memberId)
       save({ members: get().members.filter((m) => m.id !== memberId || m.email === "you" || m.role === "owner") })
+      if (member && member.email !== "you" && member.role !== "owner")
+        recordAudit("member.removed", member.email)
     },
 
     setMyRole: (workspaceId, role) => {

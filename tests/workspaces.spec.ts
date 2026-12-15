@@ -27,18 +27,18 @@ test("workspaces, members and roles through the real tab", async ({ page }) => {
   await waitForStudio(page)
   await page.getByRole("button", { name: "Platform", exact: true }).click()
   const panel = page.locator("aside")
-  await panel.getByRole("button", { name: /Workspaces/ }).click()
+  await panel.getByRole("button", { name: "Workspaces", exact: true }).first().click()
 
   await expect(panel.getByText("— you are the owner")).toBeVisible()
   await panel.getByLabel("Invite by email").fill("teammate@example.com")
   await panel.getByRole("button", { name: "Invite", exact: true }).click()
-  await expect(panel.getByText("teammate@example.com")).toBeVisible()
+  await expect(panel.getByText("teammate@example.com").first()).toBeVisible()
 
   // The demo workspace shows the member's seat: an editor cannot invite.
   await panel.getByRole("button", { name: /Acme Studio \(demo\)/ }).click()
   await expect(panel.getByText(/you are an editor/)).toBeVisible()
   await expect(panel.getByText(/cannot invite members/)).toBeVisible()
-  await expect(panel.getByText("priya@acme.example")).toBeVisible()
+  await expect(panel.getByText("priya@acme.example").first()).toBeVisible()
 
   // Seeing it as admin brings the invite back.
   await panel.getByRole("button", { name: "Admin", exact: true }).click()
@@ -47,7 +47,7 @@ test("workspaces, members and roles through the real tab", async ({ page }) => {
   // A new workspace is yours, as owner.
   await panel.getByLabel("New workspace").fill("Client work")
   await panel.getByRole("button", { name: "Create", exact: true }).click()
-  await expect(panel.getByText(/Client work — you are the owner/)).toBeVisible()
+  await expect(panel.getByText(/Client work — you are the owner/).first()).toBeVisible()
 
   // The matrix is there to read.
   await panel.getByRole("button", { name: /Show what each role may do/ }).click()
