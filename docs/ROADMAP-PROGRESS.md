@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-15 — Stage 10, Feature 7: SSO with SAML and OIDC
+
+Organisations sign in with their own identity provider. The Platform tab configures either protocol: OIDC with an issuer and client id, SAML with the IdP entity id, sign-on URL and signing certificate. Configuration problems are named in plain words before sign-in is offered (a missing issuer, a certificate that is not PEM, an enforced domain that is not a domain), an enforced email domain can require SSO for that organisation's people, and new members are provisioned with a chosen role.
+
+The client side is real. For OIDC the app builds the discovery address, mints a PKCE verifier and challenge with state and nonce, and starting sign-in fetches discovery and redirects to the provider's authorisation endpoint; the callback parameters and ID token claims decode and shape-check here. For SAML it builds the AuthnRequest, the redirect binding, and the SP metadata to hand the IdP, asking for signed assertions, and parses NameID and attributes from a response. What a browser cannot honestly do is verify token and assertion signatures against the provider; that check belongs on a server, the panel says so, and a clearly labelled demo sign-in shows the session shape until the user's server is connected. Settings and the session stay in this browser.
+
+- `src/lib/sso.ts`: settings and their problems, enforced-domain checks, OIDC discovery, PKCE and authorisation URL, callback and claim handling, SAML request, redirect, metadata and response parsing, the settings and session stores. `src/components/studio/panels/platform/SsoSection.tsx`: protocol setup, SP metadata, demo and real sign-in starts.
+- `tests/sso.spec.ts`: 5 tests. Problems named, the OIDC request carries PKCE, state and nonce, claims decode and shape-check, SAML request, metadata and parsing, and configuring OIDC with a demo sign-in through the real tab.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 5/5, full suite green (467 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-15 — Stage 10, Feature 6: workspaces, roles and permissions
 
 Teams and enterprise opens with the shape everything else hangs on. A workspace holds a team's designs, brand and members, and every member has one of four roles: owner, admin, editor, viewer. Twelve permissions name what can be done, in plain words in the panel: create, edit, delete and publish designs, edit the brand, invite and manage members, manage the workspace, plugins, API keys and billing, read the audit log. The matrix is a table anyone can read, and the platform sections ask it before offering an action: a viewer reads the moderation queue but cannot act, only owners and admins set abuse limits or invite members.
