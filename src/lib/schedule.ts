@@ -20,6 +20,7 @@ import { create } from "zustand"
 import { dbGet, dbPut } from "./db"
 import { uid, type Design } from "./design"
 import { emitWebhook } from "./webhooks"
+import { trackUsage } from "./analytics"
 
 export type PlatformId = "instagram" | "facebook" | "linkedin" | "x" | "pinterest" | "tiktok" | "threads"
 
@@ -357,6 +358,7 @@ export const useQueue = create<QueueState>()((set, get) => ({
     )
     set({ posts })
     void persist(posts)
+    if (ok) trackUsage("post.published")
     emitWebhook(ok ? "post.posted" : "post.failed", {
       designId: post.designId,
       designName: post.designName,

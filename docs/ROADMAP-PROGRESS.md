@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-15 — Stage 10, Feature 10: usage analytics
+
+What the workspace actually does, counted plainly. Designs created, designs exported by format, posts published, AI calls, and templates used are counted into day buckets in this browser, kept for ninety days, and shown over the last 7, 14 or 30 days: totals, a daily bar chart, the most-used templates and export formats. Counting happens at the real moments (a new design, the export dialog, the scheduler, every AI provider call) and never blocks or changes the action it counts. The analytics code loads on demand where it would otherwise weigh on first load.
+
+This is the organisation's own record, not telemetry: nothing leaves the browser, there is an off switch that stops counting entirely, and a reset that clears what is held. A server aggregates the same counters across members once hosting is connected, which is what makes them team analytics rather than one person's.
+
+- `src/lib/analytics.ts`: day buckets, counting, summaries with a daily series, pruning, the store and the opt-out. `src/components/studio/panels/platform/AnalyticsSection.tsx`: range, totals, chart, top templates and formats, the switch. Counting wired into `src/lib/store.ts`, `src/components/studio/ExportDialog.tsx`, `src/lib/schedule.ts` and `src/lib/ai.ts`.
+- `tests/analytics.spec.ts`: 3 tests. Events count into their day and summarize over a range, old buckets prune as new ones land, and the panel shows counts with the off switch working.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 3/3, full suite green (474 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-15 — Stage 10, Feature 9: brand governance
 
 Locked templates with editable regions. A policy per template names which fields are locked (the headline legal approved, the contact details, the event date), and optionally locks the style and the free elements too, with a note explaining why. Everything not locked stays editable; that is the point. Policies are set in the Platform tab by people with the brand:edit permission, and the panel reports what governs the open design.

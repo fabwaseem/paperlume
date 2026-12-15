@@ -14,6 +14,7 @@ import { impose, SHEET_PAPERS, type SheetPaper } from "@/lib/sheets"
 import { useStudio } from "@/lib/store"
 import { toast } from "@/lib/toast"
 import { emitWebhook } from "@/lib/webhooks"
+import { trackUsage } from "@/lib/analytics"
 import { getTemplate } from "@/templates/registry"
 import { KINDS, templateFormats } from "@/templates/types"
 import { withOffscreen } from "./offscreen"
@@ -143,6 +144,7 @@ function ExportBody({ design, canvas, onClose }: Props) {
         { type, width, quality, filename: filename || "design", background: design.style.paper, bleed, marks, altText: alt, sheet: { paper, gap: sheetGap, margin: sheetMargin } },
         (p) => setState((s) => ({ ...s, progress: p })),
       )
+      trackUsage("design.exported", type)
       emitWebhook("design.exported", {
         designId: design.id,
         designName: design.name,

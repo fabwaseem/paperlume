@@ -184,9 +184,27 @@ export type AIProvider = {
   social: (input: SocialInput) => Promise<SocialResult>
 }
 
-/** The provider the settings pick, or the demo when nothing is set up. */
+/**
+ * The provider the settings pick, or the demo when nothing is set up.
+ * Every call is counted for usage analytics (Stage 10); counting
+ * never blocks or changes the answer.
+ */
 export function getAIProvider(settings: AISettings = getAISettings()): AIProvider {
-  return settings.provider === "openai" && settings.key ? openAIProvider(settings) : demoProvider
+  const provider = settings.provider === "openai" && settings.key ? openAIProvider(settings) : demoProvider
+  const counted = <A extends unknown[], R>(fn: (...args: A) => Promise<R>) =>
+    async (...args: A): Promise<R> => {
+      void import("./analytics").then((a) => a.trackUsage("ai.called"))
+      return fn(...args)
+    }
+  return {
+    ...provider,
+    rewrite: counted(provider.rewrite),
+    translate: counted(provider.translate),
+    textToDesign: counted(provider.textToDesign),
+    generateImage: counted(provider.generateImage),
+    altText: counted(provider.altText),
+    social: counted(provider.social),
+  }
 }
 
 function firstSentence(text: string): string {

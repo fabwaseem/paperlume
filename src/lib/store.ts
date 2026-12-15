@@ -189,6 +189,10 @@ export const useStudio = create<Studio>()((set, get) => ({
   newDesign: (templateId = "editorial", name) => {
     const d = createDesign(templateId, name)
     set({ design: d, history: emptyHistory(), rev: get().rev + 1, savedRev: null })
+    void import("./analytics").then((a) => {
+      a.trackUsage("design.created")
+      a.trackUsage("template.used", templateId)
+    })
   },
 
   duplicateDesign: () => {

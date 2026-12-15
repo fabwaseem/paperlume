@@ -216,7 +216,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 - SSO (SAML/OIDC) (done 2026-12-15; configuration, PKCE sign-in start, SP metadata and response parsing in the browser, token verification awaits a server)
 - Audit logs (done 2026-12-15; security-relevant actions recorded as they happen, filter, search, CSV and JSON export, gated by permission)
 - Brand governance: locked templates with editable regions (done 2026-12-15; per-template policies enforced in the store, reverted edits named)
-- Usage analytics
+- Usage analytics (done 2026-12-15; day-bucketed counters in this browser, opt-out switch, top templates and formats)
 - Data residency and retention controls
 
 **Trust and safety**
