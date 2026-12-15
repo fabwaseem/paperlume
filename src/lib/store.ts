@@ -8,11 +8,16 @@ import { BASE_STYLE, createDesign, isSampleContent, normalize, SAMPLE_CONTENT, u
 import { applyPageResize } from "./elements"
 import { switchSize, unlinkSizes } from "./linked-sizes"
 import { pageSizeOf, type CustomSize } from "./formats"
+import { enforceGovernance } from "./governance"
+import { pathLabel } from "./editor"
+import { toast } from "./toast"
 import { readLibrary, useLibrary, writeLibrary } from "./library"
 
 const HISTORY_LIMIT = 100
 /** Edits to one field inside this window are one undo step, so typing a word is one step. */
 const COALESCE_MS = 800
+/** When governance last explained a reverted edit, so it does not repeat per keystroke. */
+let lastGovernanceToast = 0
 
 type History = { past: Design[]; future: Design[]; lastKey: string | null; lastAt: number }
 
@@ -67,6 +72,21 @@ export const useStudio = create<Studio>()((set, get) => ({
     const { design, history, rev } = get()
     const next = structuredClone(design)
     recipe(next)
+    // Brand governance (Stage 10): locked regions hold however an edit
+    // arrives. A reverted change is named, throttled so typing in a
+    // locked field does not toast per keystroke.
+    const reverted = enforceGovernance(design, next)
+    if (reverted.length) {
+      const now = Date.now()
+      if (now - lastGovernanceToast > 4000) {
+        lastGovernanceToast = now
+        const names = reverted.map((r) => (r === "style" ? "the style" : r === "elements" ? "free elements" : pathLabel(r)))
+        toast(`Locked by brand governance: ${names.join(", ")}. Everything else stays editable.`, {
+          tone: "error",
+          duration: 6000,
+        })
+      }
+    }
     next.updatedAt = Date.now()
     const now = Date.now()
     const merge = key != null && key === history.lastKey && now - history.lastAt < COALESCE_MS

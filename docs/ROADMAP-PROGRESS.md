@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-15 — Stage 10, Feature 9: brand governance
+
+Locked templates with editable regions. A policy per template names which fields are locked (the headline legal approved, the contact details, the event date), and optionally locks the style and the free elements too, with a note explaining why. Everything not locked stays editable; that is the point. Policies are set in the Platform tab by people with the brand:edit permission, and the panel reports what governs the open design.
+
+Enforcement lives in the store's update path, so it holds however an edit arrives: typing in Content, a plugin writing words, bulk fill, an agent through the API. A locked region that an edit tries to change is reverted in place and named in a toast, throttled so typing in a locked field does not toast per keystroke, and the rest of the edit lands normally. Switching templates is exempt, since a new template brings its own words. Policies live in this browser until a server shares them with the team; the enforcement itself needs no server.
+
+- `src/lib/governance.ts`: policies, the store, enforcement and the open-design report. `src/components/studio/panels/platform/GovernanceSection.tsx`: the report, field locks, style and element locks, saved policies. `src/lib/store.ts`: enforcement in the update path.
+- `tests/governance.spec.ts`: 2 tests. Enforcement reverts locked fields, style and elements while editable regions change, and through the real tab: lock the Editorial headline, watch a Content edit revert with the lock named, edit the intro freely.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 2/2, full suite green (471 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-15 — Stage 10, Feature 8: audit logs
 
 Who did what, when, is now recorded as it happens. Twenty-three actions land in the log: workspace created, renamed and deleted; members invited, role-changed and removed; plugins installed, enabled, disabled and removed; API keys created and revoked; webhooks added and removed; SSO settings changed and sign-ins and outs; publishing and unpublishing, reports and takedowns, data exported and deleted. Each entry names the actor (the SSO session when there is one), the workspace, the target and the time, so an admin can answer "who changed this?" without guessing. Recording happens inside the stores themselves, so no path through the UI can skip it, and the log is append-only from the app's side: there is no edit or delete button.
