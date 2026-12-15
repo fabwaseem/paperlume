@@ -186,13 +186,17 @@ export type AIProvider = {
 
 /**
  * The provider the settings pick, or the demo when nothing is set up.
- * Every call is counted for usage analytics (Stage 10); counting
- * never blocks or changes the answer.
+ * Every call is counted for usage analytics (Stage 10) and checked
+ * against the workspace abuse limit; a refused call throws the
+ * limit's own message, naming the numbers and the reset.
  */
 export function getAIProvider(settings: AISettings = getAISettings()): AIProvider {
   const provider = settings.provider === "openai" && settings.key ? openAIProvider(settings) : demoProvider
   const counted = <A extends unknown[], R>(fn: (...args: A) => Promise<R>) =>
     async (...args: A): Promise<R> => {
+      const { useAllowance } = await import("./limits")
+      const refusal = useAllowance("ai")
+      if (refusal) throw new Error(refusal)
       void import("./analytics").then((a) => a.trackUsage("ai.called"))
       return fn(...args)
     }

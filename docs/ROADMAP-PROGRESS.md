@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-15 — Stage 10, Feature 13: abuse limits
+
+Ceilings on the actions that can be abused at scale: AI calls and publishing. The defaults sit far past ordinary use (200 AI calls and 50 published posts a day), owners and admins set them for the workspace, and the panel shows today's usage against each limit with the counters resettable. This is policy an organisation sets for itself, never a paywall: nothing free becomes paid, and a person working alone never meets them.
+
+Enforcement sits where the actions happen. Every AI provider call passes the limit check first, and a refusal throws the limit's own message naming the numbers and when they reset at midnight. A scheduled post that would pass the publishing limit is marked failed with that same message on the post and the webhook fired, never silently skipped. Counters are per day in this browser; a server enforces the same policy across members once hosting is connected.
+
+- `src/lib/limits.ts`: settings, day counters, the check with its refusal message, and the allowance gate. `src/components/studio/panels/platform/LimitsSection.tsx`: usage bars and admin settings. Enforcement in `src/lib/ai.ts` and `src/lib/schedule.ts`.
+- `tests/limits.spec.ts`: 3 tests. Limits check, count and reset by day with publishing counted separately; defaults are generous and settings clamp; the panel shows today's usage.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 3/3, full suite green (483 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-15 — Stage 10, Feature 12: content reporting and takedowns
 
 Trust and safety opens where the public meets Paperlume. Every public page and link-in-bio page carries a Report link in its footer, with reasons in plain words (spam, harassment, impersonation, copyright, other) and room to say more, plus a takedown form for rights holders that asks for what a real process needs: who is claiming, a contact email, the work, the page, and a statement. Nothing changes until a person reviews it; the form says so.

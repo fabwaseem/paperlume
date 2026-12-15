@@ -7,6 +7,7 @@ import { GovernanceSection } from "./platform/GovernanceSection"
 import { AnalyticsSection } from "./platform/AnalyticsSection"
 import { RetentionSection } from "./platform/RetentionSection"
 import { ModerationSection } from "./platform/ModerationSection"
+import { LimitsSection } from "./platform/LimitsSection"
 import { SsoSection } from "./platform/SsoSection"
 import { McpSection } from "./platform/McpSection"
 import { PluginsSection } from "./platform/PluginsSection"
@@ -41,6 +42,7 @@ export function PlatformPanel() {
         <AnalyticsSection />
         <RetentionSection />
         <ModerationSection />
+        <LimitsSection />
       </div>
     </div>
   )

@@ -221,7 +221,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 
 **Trust and safety**
 - Content reporting on public pages, and a takedown flow (done 2026-12-15; report and takedown forms in public page footers, moderation queue, unpublishing honoured by the public view)
-- Abuse limits on AI and publishing
+- Abuse limits on AI and publishing (done 2026-12-15; generous daily ceilings set by admins, refusals name the numbers and the reset)
 - Licence tracking for every asset
 - GDPR export and deletion
 - Terms for the marketplace

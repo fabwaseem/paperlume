@@ -21,6 +21,7 @@ import { dbGet, dbPut } from "./db"
 import { uid, type Design } from "./design"
 import { emitWebhook } from "./webhooks"
 import { trackUsage } from "./analytics"
+import { useAllowance } from "./limits"
 
 export type PlatformId = "instagram" | "facebook" | "linkedin" | "x" | "pinterest" | "tiktok" | "threads"
 
@@ -351,6 +352,24 @@ export const useQueue = create<QueueState>()((set, get) => ({
   sendOne: async (id, link) => {
     const post = get().posts.find((p) => p.id === id)
     if (!post) return
+    // The workspace publishing limit (Stage 10): a refusal is recorded
+    // on the post with the numbers, never a silent skip.
+    const refusal = useAllowance("publish")
+    if (refusal) {
+      const posts = get().posts.map((p) =>
+        p.id === id ? { ...p, status: "failed" as PostStatus, note: refusal } : p,
+      )
+      set({ posts })
+      void persist(posts)
+      emitWebhook("post.failed", {
+        designId: post.designId,
+        designName: post.designName,
+        platforms: post.platforms,
+        caption: post.caption,
+        status: "failed",
+      })
+      return
+    }
     const outcomes = await sendPost(post, link)
     const ok = outcomes.every((o) => o.ok)
     const posts = get().posts.map((p) =>
