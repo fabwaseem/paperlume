@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-15 — Stage 10, Feature 12: content reporting and takedowns
+
+Trust and safety opens where the public meets Paperlume. Every public page and link-in-bio page carries a Report link in its footer, with reasons in plain words (spam, harassment, impersonation, copyright, other) and room to say more, plus a takedown form for rights holders that asks for what a real process needs: who is claiming, a contact email, the work, the page, and a statement. Nothing changes until a person reviews it; the form says so.
+
+Reports and takedown requests land in the moderation queue in the Platform tab, with the count on the section. Actioning unpublishes the page: the public view honours it with a plain notice, restoring republishes, and every step writes the audit log. Reading the queue is open to the workspace; acting needs the workspace:manage permission. Pages ride in their links here, so unpublishing is honoured by this browser; on a server it deletes the hosted page for everyone, and the panel says which is which.
+
+- `src/lib/moderation.ts`: reasons, reports, takedown validation, the queue store, unpublishing. `src/components/studio/SharedView.tsx`: the report and takedown footer, the unpublished notice. `src/components/studio/panels/platform/ModerationSection.tsx`: the queue with dismiss, action, reject and restore.
+- `tests/moderation.spec.ts`: 3 tests. Takedown validation, actioning unpublishes and restoring republishes, and end to end: report from the public page, unpublish from the queue, the page shows the notice.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 3/3, full suite green (480 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-15 — Stage 10, Feature 11: data residency and retention
 
 Where data lives, and how long it stays. Residency starts at local-only, which is the truth today: designs, brand kits and records are in this browser and nowhere else. Choosing EU, US or Asia-Pacific records where hosted data must live when a server is connected, with the panel plain that the choice binds the hosting setup rather than moving anything by itself.

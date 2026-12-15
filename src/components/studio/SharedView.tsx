@@ -7,6 +7,7 @@ import type { Design } from "@/lib/design"
 import { BASE_WIDTH, baseHeight, formatOf } from "@/lib/formats"
 import { allPages, pageDesign } from "@/lib/pages"
 import { bioLinks } from "@/lib/publish"
+import { isUnpublished, REPORT_REASONS, useModeration, type ReportReason } from "@/lib/moderation"
 import { parseShareHash, type SharePayload } from "@/lib/share"
 import { useStudio } from "@/lib/store"
 import { toast } from "@/lib/toast"
@@ -77,6 +78,110 @@ function Pages({ design, maxWidth }: { design: Design; maxWidth?: number }) {
   )
 }
 
+/**
+ * Reporting and takedown requests on a public page (Stage 10, Trust
+ * and safety). No account needed; a report changes nothing until a
+ * person reviews it in the moderation queue.
+ */
+function ReportFooter({ design }: { design: Design }) {
+  const [open, setOpen] = useState<"none" | "report" | "takedown" | "done">("none")
+  const [reason, setReason] = useState<ReportReason>("spam")
+  const [detail, setDetail] = useState("")
+  const [claimant, setClaimant] = useState("")
+  const [contact, setContact] = useState("")
+  const [work, setWork] = useState("")
+  const [statement, setStatement] = useState("")
+
+  const field =
+    "w-full rounded-[12px] border border-hair bg-card px-3 py-2 text-[13.5px] text-fg outline-none focus:border-fg/35"
+
+  if (open === "done") {
+    return (
+      <p className="pb-6 text-center text-[12.5px] text-fg-3">
+        Thank you. A person will review this; nothing changes until they do.
+      </p>
+    )
+  }
+  return (
+    <div className="grid w-full max-w-[480px] justify-items-center gap-3 pb-6">
+      <div className="flex gap-4 text-[12.5px] text-fg-3">
+        <button type="button" className="underline underline-offset-2" onClick={() => setOpen(open === "report" ? "none" : "report")}>
+          Report this page
+        </button>
+        <button type="button" className="underline underline-offset-2" onClick={() => setOpen(open === "takedown" ? "none" : "takedown")}>
+          Request a takedown
+        </button>
+      </div>
+      {open === "report" && (
+        <form
+          className="grid w-full gap-2.5 text-left"
+          onSubmit={(e) => {
+            e.preventDefault()
+            useModeration.getState().fileReport({ designId: design.id, designName: design.name, reason, detail })
+            setOpen("done")
+          }}
+        >
+          <label className="grid gap-1 text-[12.5px] font-[650] text-fg-2">
+            Why are you reporting it?
+            <select className={field} value={reason} onChange={(e) => setReason(e.target.value as ReportReason)}>
+              {REPORT_REASONS.map((r) => (
+                <option key={r.id} value={r.id}>{r.label}</option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1 text-[12.5px] font-[650] text-fg-2">
+            Anything else we should know?
+            <textarea className={field} rows={3} value={detail} onChange={(e) => setDetail(e.target.value)} />
+          </label>
+          <Button type="submit" variant="primary">Send report</Button>
+        </form>
+      )}
+      {open === "takedown" && (
+        <form
+          className="grid w-full gap-2.5 text-left"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const problem = useModeration.getState().fileTakedown({
+              claimant,
+              contact,
+              work,
+              url: location.href,
+              designId: design.id,
+              statement,
+            })
+            if (problem) return toast(problem, { tone: "error" })
+            setOpen("done")
+          }}
+        >
+          <label className="grid gap-1 text-[12.5px] font-[650] text-fg-2">
+            Your name or organisation
+            <input className={field} value={claimant} onChange={(e) => setClaimant(e.target.value)} />
+          </label>
+          <label className="grid gap-1 text-[12.5px] font-[650] text-fg-2">
+            Contact email
+            <input className={field} type="email" value={contact} onChange={(e) => setContact(e.target.value)} />
+          </label>
+          <label className="grid gap-1 text-[12.5px] font-[650] text-fg-2">
+            The work that is yours
+            <input className={field} value={work} onChange={(e) => setWork(e.target.value)} placeholder="My photograph of…" />
+          </label>
+          <label className="grid gap-1 text-[12.5px] font-[650] text-fg-2">
+            Your statement
+            <textarea
+              className={field}
+              rows={3}
+              value={statement}
+              onChange={(e) => setStatement(e.target.value)}
+              placeholder="I believe this use is not authorised by me or by law."
+            />
+          </label>
+          <Button type="submit" variant="primary">Send takedown request</Button>
+        </form>
+      )}
+    </div>
+  )
+}
+
 export function SharedView({ onDone }: { onDone: () => void }) {
   const [payload] = useState<SharePayload | null>(() =>
     typeof location === "undefined" ? null : parseShareHash(location.hash),
@@ -120,6 +225,25 @@ export function SharedView({ onDone }: { onDone: () => void }) {
 
   const { design, mode, by } = payload
 
+  // A page unpublished after a report or takedown (Stage 10) says so
+  // instead of showing the design.
+  if ((mode === "page" || mode === "bio") && isUnpublished(design.id)) {
+    return (
+      <main className="grid h-dvh place-items-center bg-bg px-6 text-center">
+        <div className="grid justify-items-center gap-3">
+          <Wordmark />
+          <p className="max-w-[420px] text-[14px] leading-[1.55] text-fg-2">
+            This page has been unpublished. If you published it and believe that is a mistake, the workspace owner can
+            restore it from the moderation queue.
+          </p>
+          <Button variant="primary" onClick={onDone}>
+            Open Paperlume
+          </Button>
+        </div>
+      </main>
+    )
+  }
+
   if (mode === "embed") {
     return (
       <main className="grid min-h-dvh place-items-center bg-transparent p-2">
@@ -157,6 +281,7 @@ export function SharedView({ onDone }: { onDone: () => void }) {
           )}
           {by && <p className="text-center text-[12.5px] text-fg-3">Published by {by}</p>}
           <CreditLine credit={payload.credit} />
+          <ReportFooter design={design} />
         </div>
       </main>
     )
@@ -203,6 +328,7 @@ export function SharedView({ onDone }: { onDone: () => void }) {
           <div className="pt-4">
             <CreditLine credit={payload.credit} />
           </div>
+          <ReportFooter design={design} />
         </div>
       </main>
     )

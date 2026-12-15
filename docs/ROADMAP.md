@@ -220,7 +220,7 @@ Each stage ends with a release that people can use. Effort sizes match the catal
 - Data residency and retention controls (done 2026-12-15; local-only by default, region choice for hosting, retention applied to trash, versions, audit and deliveries)
 
 **Trust and safety**
-- Content reporting on public pages, and a takedown flow
+- Content reporting on public pages, and a takedown flow (done 2026-12-15; report and takedown forms in public page footers, moderation queue, unpublishing honoured by the public view)
 - Abuse limits on AI and publishing
 - Licence tracking for every asset
 - GDPR export and deletion
