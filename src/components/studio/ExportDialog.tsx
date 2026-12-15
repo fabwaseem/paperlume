@@ -13,6 +13,7 @@ import { runPreflight, type PreflightIssue } from "@/lib/preflight"
 import { impose, SHEET_PAPERS, type SheetPaper } from "@/lib/sheets"
 import { useStudio } from "@/lib/store"
 import { toast } from "@/lib/toast"
+import { emitWebhook } from "@/lib/webhooks"
 import { getTemplate } from "@/templates/registry"
 import { KINDS, templateFormats } from "@/templates/types"
 import { withOffscreen } from "./offscreen"
@@ -142,6 +143,13 @@ function ExportBody({ design, canvas, onClose }: Props) {
         { type, width, quality, filename: filename || "design", background: design.style.paper, bleed, marks, altText: alt, sheet: { paper, gap: sheetGap, margin: sheetMargin } },
         (p) => setState((s) => ({ ...s, progress: p })),
       )
+      emitWebhook("design.exported", {
+        designId: design.id,
+        designName: design.name,
+        templateId: design.templateId,
+        type,
+        width,
+      })
       return size ? `Saved ${typeLabel} · ${kb(size)}` : "Print dialog opened: choose “Save as PDF”"
     })
 

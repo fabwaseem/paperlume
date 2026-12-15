@@ -4,6 +4,7 @@ import { PanelHeader } from "../ui"
 import { McpSection } from "./platform/McpSection"
 import { PluginsSection } from "./platform/PluginsSection"
 import { RestApiSection } from "./platform/RestApiSection"
+import { WebhooksSection } from "./platform/WebhooksSection"
 
 /**
  * Platform (Stage 10): other people build on Paperlume, and
@@ -23,6 +24,7 @@ export function PlatformPanel() {
         <PluginsSection />
         <RestApiSection />
         <McpSection />
+        <WebhooksSection />
       </div>
     </div>
   )

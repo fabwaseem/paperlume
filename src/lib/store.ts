@@ -209,6 +209,10 @@ export const useStudio = create<Studio>()((set, get) => ({
     }
     set({ savedRev: get().rev, saveError: null })
     void useLibrary.getState().load()
+    // Webhooks load on demand: saving must stay light for people who never use them.
+    void import("./webhooks").then((w) =>
+      w.emitWebhook("design.saved", { designId: design.id, designName: design.name, templateId: design.templateId }),
+    )
     return true
   },
 

@@ -19,6 +19,7 @@
 import { create } from "zustand"
 import { dbGet, dbPut } from "./db"
 import { uid, type Design } from "./design"
+import { emitWebhook } from "./webhooks"
 
 export type PlatformId = "instagram" | "facebook" | "linkedin" | "x" | "pinterest" | "tiktok" | "threads"
 
@@ -356,6 +357,13 @@ export const useQueue = create<QueueState>()((set, get) => ({
     )
     set({ posts })
     void persist(posts)
+    emitWebhook(ok ? "post.posted" : "post.failed", {
+      designId: post.designId,
+      designName: post.designName,
+      platforms: post.platforms,
+      caption: post.caption,
+      status: ok ? "posted" : "failed",
+    })
   },
 
   sendDue: async (linkFor) => {

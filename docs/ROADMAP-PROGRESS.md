@@ -3,6 +3,17 @@
 Stage 2 ("A real canvas", v0.5) and Stage 3 ("Type, image and brand craft", v0.6) work, one entry per feature as it lands.
 Each entry names the change, the files, and how it was verified.
 
+## 2026-12-15 — Stage 10, Feature 4: webhooks, Zapier and Make
+
+Paperlume now tells other software when things happen. Five events: a design saved, a design exported, a scheduled post posted, a post failed, and a test ping. Each delivery is a signed JSON payload with an event id and timestamp, sent with `X-Paperlume-Event`, `X-Paperlume-Delivery` and an HMAC-SHA256 `X-Paperlume-Signature` the receiver can verify against the subscription's secret, which is minted per subscription and shown for copying into the receiving end. URLs must be https (http only for localhost development), and every attempt lands in a delivery log capped at fifty, with the status or the failure named.
+
+Zapier and Make need no special code: both accept a webhook trigger, so a subscription is marked as one or the other, the panel walks through connecting each, and the sample payload is there to paste into their field mapping. Deliveries fire from the real moments (the save path, the export dialog, the scheduler) and never block them: a dead endpoint slows nothing down, it just shows in the log. The webhooks code loads on demand, so saving stays light for people who never subscribe.
+
+- `src/lib/webhooks.ts`: events, subscriptions, payload building, signing and verifying, URL checks, delivery and the log. `src/components/studio/panels/platform/WebhooksSection.tsx`: subscriptions, test ping, Zapier and Make guidance, the log. Emit points in `src/lib/store.ts`, `src/components/studio/ExportDialog.tsx` and `src/lib/schedule.ts`.
+- `tests/webhooks.spec.ts`: 4 tests. Signing round-trips and tampering fails, URL and subscriber checks, the log cap, and through the real tab with the endpoint intercepted: add a subscription, ping it, see the signed delivery arrive and the log record it.
+
+Verification: type check clean, lint clean, production build clean, targeted spec 4/4, full suite green (457 tests, including the 623 visual baselines, unchanged).
+
 ## 2026-12-15 — Stage 10, Feature 3: the MCP server
 
 AI agents can create Paperlume designs through the Model Context Protocol. Five tools: `list_templates` and `get_template` for the catalogue, `create_design` fills a template from field values and hands back the design plus a link that opens it in the editor, `render_design` returns the image itself, and `list_formats` names the sizes. The handler speaks JSON-RPC the way MCP clients expect: initialize, tools/list, tools/call, ping, notifications answered with silence, unknown methods refused with the right error code. Tool errors come back as tool results an agent can read and correct, not as protocol failures.
